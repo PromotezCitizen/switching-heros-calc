@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Box, Button, Group, List, LoadingOverlay, Paper, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Box, Button, Chip, Group, List, LoadingOverlay, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import { ACCOUNT_KEYS } from '@/account/accountKeys';
 import { CONSTS } from '@/CONSTS';
 import MasteryPanel from '@/calc/panels/MasteryPanel';
@@ -31,6 +31,7 @@ import { BATCH_CARD_TARGETS, BATCH_MASTERY_TARGETS, type BatchParts } from '@/ma
 import { DEFAULT_TARGETS_PER_SKILL, OPTIMIZER_KEYS } from '@/masteryOptimizer/optimizerKeys';
 import { readNumber } from '@/store/storedValues';
 import { useCalcStore } from '@/store/useCalcStore';
+import { useUiValue } from '@/store/useUiStore';
 
 const { TARGETS } = CONSTS.dpm;
 /** 최적화 대상 묶음 (대상 종류 순서: 일반 · 보스 · 히어로) */
@@ -47,6 +48,20 @@ const LOADING_MIN_HEIGHT = 120;
 const ESTIMATE_PREFIX = 'estimate';
 /** 일괄 계산 버튼 순서: 둘 다 · 특성만 · 몬스터 카드만 */
 const BATCH_PARTS: readonly BatchParts[] = ['all', 'mastery', 'cards'];
+/** 일괄 계산에서 고른 대상 (이 기기에 기억, JSON 배열). 없으면 전부 */
+const BATCH_MASTERY_PICK_KEY = 'optimizer.batch.masteryTargets';
+const BATCH_CARD_PICK_KEY = 'optimizer.batch.cardTargets';
+
+/** 기억한 대상 글 → 고른 대상 (목록에 있는 것만, 순서는 목록 순서). 글이 없거나 깨졌으면 전부 */
+function pickedTargets(text: string | undefined, all: readonly DamageTarget[]): DamageTarget[] {
+  if (text === undefined) return [...all];
+  try {
+    const picked = new Set(JSON.parse(text) as string[]);
+    return all.filter((target) => picked.has(target));
+  } catch {
+    return [...all];
+  }
+}
 /** 카드 조건부 효과 코드 (`conditionStatsNotCounted:<스탯>,<스탯>`, src/dpm/targetDamage.ts) */
 const CONDITION_STATS_KEY = 'conditionStatsNotCounted';
 /** 대미지 계산이 못 넣은 몫의 코드 중 "지원하지 않는 스킬" 앞부분 (src/dpm/targetDamage.ts) */
@@ -69,6 +84,10 @@ export default function OptimizerPage() {
   const descriptions = useJsonData<StatDescriptions>('statDescriptions.json');
   const recommendation = useRecommendation();
   const batch = useBatchRecommendation();
+  const [masteryPickText, setMasteryPickText] = useUiValue(BATCH_MASTERY_PICK_KEY);
+  const [cardPickText, setCardPickText] = useUiValue(BATCH_CARD_PICK_KEY);
+  const batchMasteryTargets = pickedTargets(masteryPickText, BATCH_MASTERY_TARGETS);
+  const batchCardTargets = pickedTargets(cardPickText, BATCH_CARD_TARGETS);
 
   // 계산에는 계산식 확인기 칸 (접두사 뗀 것) 과 VIP 레벨을 넘긴다 (src/dpm 이 읽는 형태)
   const chosenTarget: DamageTarget =
@@ -280,11 +299,23 @@ export default function OptimizerPage() {
                   key={parts}
                   variant={runningThis ? 'default' : 'light'}
                   onClick={
-                    runningThis ? batch.stop : () => tables.status === 'ready' && batch.start(tables.data, parts)
+                    runningThis
+                      ? batch.stop
+                      : () =>
+                          tables.status === 'ready' &&
+                          batch.start(tables.data, parts, { mastery: batchMasteryTargets, cards: batchCardTargets })
                   }
                   disabled={
                     !runningThis &&
-                    (batch.running || tables.status !== 'ready' || userLevel <= 0 || running || cardRunning)
+                    (batch.running ||
+                      tables.status !== 'ready' ||
+                      userLevel <= 0 ||
+                      running ||
+                      cardRunning ||
+                      // 고른 대상이 없는 쪽만 계산하는 버튼은 끈다
+                      (parts !== 'cards' && parts !== 'all' && batchMasteryTargets.length === 0) ||
+                      (parts !== 'mastery' && parts !== 'all' && batchCardTargets.length === 0) ||
+                      (parts === 'all' && batchMasteryTargets.length + batchCardTargets.length === 0))
                   }
                 >
                   {translate(runningThis ? 'optimizer.batch.stop' : `optimizer.batch.start.${parts}`)}
@@ -292,10 +323,35 @@ export default function OptimizerPage() {
               );
             })}
           </Group>
+          {/* 일괄 계산할 대상 고르기 (특성 묶음, 카드 묶음 따로). 계산 중에는 못 바꾼다 */}
+          {(
+            [
+              ['mastery', BATCH_MASTERY_TARGETS, batchMasteryTargets, setMasteryPickText],
+              ['cards', BATCH_CARD_TARGETS, batchCardTargets, setCardPickText],
+            ] as const
+          ).map(([kind, all, picked, setPicked]) => (
+            // 이름표는 왼쪽에 고정하고, 칩은 오른쪽 칸 안에서만 줄바꿈된다
+            <Group key={kind} gap="xs" align="flex-start" wrap="nowrap">
+              <Text size="sm" miw="5rem" style={{ flexShrink: 0 }}>
+                {translate(`optimizer.batch.pick.${kind}`)}
+              </Text>
+              <Group gap={6} style={{ flex: 1, minWidth: 0 }}>
+                <Chip.Group multiple value={picked} onChange={(next) => setPicked(JSON.stringify(next))}>
+                  {all.map((target) => (
+                    <Chip key={target} value={target} size="xs" disabled={batch.running}>
+                      {translate(`optimizer.targetGroups.${TARGETS[target].UNIT}`) +
+                        ' ' +
+                        translate(`optimizer.targets.${target}`)}
+                    </Chip>
+                  ))}
+                </Chip.Group>
+              </Group>
+            </Group>
+          ))}
           <Text size="sm">
             {translate('optimizer.batch.help', {
-              mastery: BATCH_MASTERY_TARGETS.length,
-              cards: BATCH_CARD_TARGETS.length,
+              mastery: batchMasteryTargets.length,
+              cards: batchCardTargets.length,
             })}
           </Text>
           {batch.progress && (
@@ -304,9 +360,9 @@ export default function OptimizerPage() {
                 `optimizer.batch.${batch.progress.phase === 'done' ? 'done' : 'running'}.${batch.progress.parts}`,
                 {
                   masteryDone: batch.progress.masteryDone,
-                  mastery: BATCH_MASTERY_TARGETS.length,
+                  mastery: batch.progress.masteryTotal,
                   cardsDone: batch.progress.cardsDone,
-                  cards: BATCH_CARD_TARGETS.length,
+                  cards: batch.progress.cardsTotal,
                   targets:
                     batch.progress.running
                       .map(

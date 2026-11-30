@@ -374,7 +374,11 @@
         "mastery": "특성만 일괄 계산 끝: {{masteryDone}}/{{mastery}}",
         "cards": "몬스터 카드만 일괄 계산 끝: {{cardsDone}}/{{cards}}"
       },
-      "failed": "계산하지 못한 대상: {{list}}"
+      "failed": "계산하지 못한 대상: {{list}}",
+      "pick": {
+        "mastery": "특성 대상",
+        "cards": "카드 대상"
+      }
     },
     "lockedWhileRunning": "계산하는 동안에는 최적화 대상과 자동 교체를 바꿀 수 없어요. 계산이 끝나면 바꿀 수 있어요.",
     "recommendRunning": "계산 중… 한 번에 옮기는 포인트 {{block}} · 계산해 본 배분 {{evaluations}}개 · 지금까지 찾은 가장 높은 대미지 {{damage}}",

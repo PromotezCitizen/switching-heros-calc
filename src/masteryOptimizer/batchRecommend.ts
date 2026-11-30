@@ -23,7 +23,17 @@ const { BATCH } = CONSTS.dpm;
 function representatives(pick: (target: DamageTarget) => DamageTarget): DamageTarget[] {
   return [...new Set(DAMAGE_TARGETS.map(pick))];
 }
-export const BATCH_MASTERY_TARGETS = representatives(masteryBundleTarget);
+/** 특성 일괄 계산 대상의 순서 (화면 칩 순서, 계산 순서) */
+const MASTERY_TARGET_ORDER: readonly DamageTarget[] = [
+  'stage',
+  'stageBoss',
+  'attributeHero',
+  'globalRaidNormal',
+  'pvp',
+];
+export const BATCH_MASTERY_TARGETS = representatives(masteryBundleTarget).sort(
+  (left, right) => MASTERY_TARGET_ORDER.indexOf(left) - MASTERY_TARGET_ORDER.indexOf(right),
+);
 export const BATCH_CARD_TARGETS = representatives(bundleTarget);
 
 /** 일괄 계산 범위: 둘 다 (특성 → 카드) / 특성만 / 몬스터 카드만 */
@@ -34,6 +44,9 @@ export interface BatchProgress {
   phase: 'mastery' | 'cards' | 'done';
   masteryDone: number;
   cardsDone: number;
+  /** 이번에 계산하는 대상 수 (고른 대상만) */
+  masteryTotal: number;
+  cardsTotal: number;
   /** 지금 계산 중인 대상 */
   running: DamageTarget[];
   failed: string[];
@@ -45,6 +58,9 @@ export interface BatchOptions {
   tables: StatTables;
   /** 계산 범위 (기본 둘 다) */
   parts?: BatchParts;
+  /** 계산할 특성, 카드 대상 (기본 묶음 앞 대상 전부) */
+  masteryTargets?: readonly DamageTarget[];
+  cardTargets?: readonly DamageTarget[];
   save: (key: string, value: string) => void;
   onProgress: (progress: BatchProgress) => void;
 }
@@ -67,7 +83,15 @@ export interface BatchHandle {
   stop: () => void;
 }
 
-export function startBatch({ storeValues, tables, parts = 'all', save, onProgress }: BatchOptions): BatchHandle {
+export function startBatch({
+  storeValues,
+  tables,
+  parts = 'all',
+  masteryTargets = BATCH_MASTERY_TARGETS,
+  cardTargets = BATCH_CARD_TARGETS,
+  save,
+  onProgress,
+}: BatchOptions): BatchHandle {
   const workers = new Set<Worker>();
   let stopped = false;
   const runsMastery = parts !== 'cards';
@@ -77,6 +101,8 @@ export function startBatch({ storeValues, tables, parts = 'all', save, onProgres
     phase: runsMastery ? 'mastery' : 'cards',
     masteryDone: 0,
     cardsDone: 0,
+    masteryTotal: runsMastery ? masteryTargets.length : 0,
+    cardsTotal: runsCards ? cardTargets.length : 0,
     running: [],
     failed: [],
   };
@@ -137,7 +163,7 @@ export function startBatch({ storeValues, tables, parts = 'all', save, onProgres
 
   const done = (async (): Promise<BatchProgress> => {
     report();
-    await runPool(runsMastery ? BATCH_MASTERY_TARGETS : [], BATCH.MASTERY_LANES, (target) =>
+    await runPool(runsMastery ? [...masteryTargets] : [], BATCH.MASTERY_LANES, (target) =>
       withRunning(target, async () => {
         const request: RecommendRequest = {
           values: optimizerValuesFor(storeValues, target),
@@ -162,7 +188,7 @@ export function startBatch({ storeValues, tables, parts = 'all', save, onProgres
     if (stopped) return progress;
     progress.phase = 'cards';
     report();
-    await runPool(runsCards ? BATCH_CARD_TARGETS : [], BATCH.CARD_LANES, (target) =>
+    await runPool(runsCards ? [...cardTargets] : [], BATCH.CARD_LANES, (target) =>
       withRunning(target, async () => {
         const base: CardRecommendRequest = {
           values: optimizerValuesFor(storeValues, target),

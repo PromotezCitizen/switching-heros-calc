@@ -148,6 +148,15 @@ export default function UsbImportSection() {
         >
           {translate('usb.rawExport.button')}
         </Button>
+        <Button
+          variant="subtle"
+          component="a"
+          href={CONSTS.usb.RAW_EXPORT.REPORT_FORM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {translate('usb.rawExport.report')}
+        </Button>
       </Group>
       <Text size="xs">{translate('usb.rawExport.help')}</Text>
       {step === 'connected' && <Text size="sm">{translate('usb.overwriteWarning')}</Text>}

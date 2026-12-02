@@ -104,11 +104,11 @@ export function rawExportOf(parsed: Partial<Record<SaveFileKind, Record<string, 
   };
 }
 
-/** 내려받는 파일 이름: <앞부분>-YYYYMMDD-HHmm.json */
-export function rawExportFileName(now: Date): string {
+/** 내려받는 파일 이름: <앞부분>-YYYYMMDD-HHmm-<무작위 UUID>.json (여러 사람이 같은 분에 받아도 이름이 겹치지 않게) */
+export function rawExportFileName(now: Date, id: string = crypto.randomUUID()): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-  return `${RAW_EXPORT.FILE_PREFIX}-${date}-${pad(now.getHours())}${pad(now.getMinutes())}.json`;
+  return `${RAW_EXPORT.FILE_PREFIX}-${date}-${pad(now.getHours())}${pad(now.getMinutes())}-${id}.json`;
 }
 
 /** 묶음을 JSON 파일로 내려받는다 */

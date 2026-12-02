@@ -17,6 +17,8 @@ export const USB_CONSTS = {
     FILE_PREFIX: 'switching-heroes-raw',
     /** Dispatch 안의 길드 데이터 (길드 스킬 레벨과 음식 먹은 기록만 담는다) */
     GUILD_KEY: 'myGuildData',
+    /** 내려받은 파일을 보내는 제보 폼 (구글 폼) */
+    REPORT_FORM_URL: 'https://forms.gle/3GN8siXYFQz6A34F9',
   },
   /** 앱플레이어 (폴더) 불러오기 안내 단계 수 (번역 usb.folder.steps.1 ~) */
   FOLDER_STEP_COUNT: 4,

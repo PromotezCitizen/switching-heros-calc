@@ -10,6 +10,14 @@ export const USB_CONSTS = {
   IPAD_DESKTOP_PLATFORM: 'MacIntel',
   /** 불러오기 창 USB 안내 단계 수 (번역 usb.steps.1 ~) */
   STEP_COUNT: 5,
+  /** 분석용 원본 데이터 내려받기 (usb/saveImport/rawExport.ts) */
+  RAW_EXPORT: {
+    FORMAT: 'switching-heroes-raw-save',
+    FORMAT_VERSION: 1,
+    FILE_PREFIX: 'switching-heroes-raw',
+    /** Dispatch 안의 길드 데이터 (길드 스킬 레벨과 음식 먹은 기록만 담는다) */
+    GUILD_KEY: 'myGuildData',
+  },
   /** 앱플레이어 (폴더) 불러오기 안내 단계 수 (번역 usb.folder.steps.1 ~) */
   FOLDER_STEP_COUNT: 4,
   /** 앱플레이어용 저장 받기 실행 파일 (public 아래 경로) 과 내려받을 때 이름 */

@@ -11,7 +11,9 @@ import { CONSTS } from '@/CONSTS';
 import { useStatTables } from '@/data/statTables';
 import { useCalcStore } from '@/store/useCalcStore';
 import SaveImportNotes from '@/usb/SaveImportNotes';
-import { importSaveFiles, missingSaveKinds } from '@/usb/saveImport/readSaveFiles';
+import { importSaveFiles, missingSaveKinds, saveFileFor } from '@/usb/saveImport/readSaveFiles';
+import { SAVE_FILE_KINDS, type SaveFileKind } from '@/usb/saveImport/importSave';
+import { downloadRawExport, rawExportFileName, rawExportOf } from '@/usb/saveImport/rawExport';
 import { connectUsbAdb, listSaveFiles, readSaveFile, saveImportAvailability, type SaveFileEntry } from '@/usb/usbAdb';
 import { importRecordValues } from '@/load/importRecord';
 
@@ -19,7 +21,7 @@ const { SAVE_IMPORT_TABLES, STEP_COUNT } = CONSTS.usb;
 /** 안내 단계 번호 1 ~ STEP_COUNT (번역 usb.steps.<번호>) */
 const USB_STEP_NUMBERS = Array.from({ length: STEP_COUNT }, (_, index) => index + 1);
 
-type Step = 'idle' | 'connecting' | 'connected' | 'importing' | 'done';
+type Step = 'idle' | 'connecting' | 'connected' | 'importing' | 'exporting' | 'done';
 
 export default function UsbImportSection() {
   const { t: translate } = useTranslation();
@@ -91,6 +93,28 @@ export default function UsbImportSection() {
     }
   };
 
+  // 분석용 원본 데이터: 저장 파일을 읽어 계산에 쓰는 키만 JSON 하나로 내려받는다 (입력 칸은 바꾸지 않고, 연결도 그대로 둔다)
+  const onRawExport = async () => {
+    if (!adb) return;
+    setStep('exporting');
+    try {
+      const names = files.map((file) => file.name);
+      const parsed: Partial<Record<SaveFileKind, Record<string, unknown>>> = {};
+      for (const kind of SAVE_FILE_KINDS) {
+        const name = saveFileFor(names, kind);
+        if (!name) continue;
+        parsed[kind] = JSON.parse(new TextDecoder().decode(await readSaveFile(adb, name))) as Record<string, unknown>;
+      }
+      const now = new Date();
+      downloadRawExport(rawExportOf(parsed, now), rawExportFileName(now));
+      setMessage(translate('usb.rawExport.done'));
+    } catch (error) {
+      setMessage(translate('usb.failed', { error: String(error) }));
+    } finally {
+      setStep('connected');
+    }
+  };
+
   if (availability !== 'available') {
     return <Text size="sm">{translate(`usb.hint.${availability}`)}</Text>;
   }
@@ -114,6 +138,18 @@ export default function UsbImportSection() {
           {translate('usb.import')}
         </Button>
       </Group>
+      {/* 분석용 원본 데이터 내려받기: 채우기 (입력 칸) 와 다른 기능이라 따로 둔다 */}
+      <Group>
+        <Button
+          variant="default"
+          onClick={onRawExport}
+          loading={step === 'exporting'}
+          disabled={step !== 'connected' || missingKinds.length > 0}
+        >
+          {translate('usb.rawExport.button')}
+        </Button>
+      </Group>
+      <Text size="xs">{translate('usb.rawExport.help')}</Text>
       {step === 'connected' && <Text size="sm">{translate('usb.overwriteWarning')}</Text>}
       {step === 'connected' && missingKinds.length > 0 && (
         <Text c="red" size="sm">

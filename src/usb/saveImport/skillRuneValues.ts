@@ -10,7 +10,7 @@ import {
   type SaveImportResult,
 } from '@/usb/saveImport/saveDictionary';
 
-const { RUNE_CORE_MULTIPLIER, FIRST_SKILL_OPTION_SET, SKILL_PERK_TYPES, SKILL_PERK_TARGET_LEVELS } = CONSTS.usb;
+const { RUNE_CORE_MULTIPLIER, FIRST_SKILL_OPTION_SET, DEFAULT_SKILL_PERK_SET, SKILL_PERK_TYPES, SKILL_PERK_TARGET_LEVELS } = CONSTS.usb;
 
 export interface SkillSave {
   psSkillDic: SaveDictionary<number, { lv: number }>;
@@ -75,15 +75,15 @@ export function skillRuneValues(
     }
   });
 
-  // 스킬 문양: 스킬마다 쓰는 프리셋의 문양 세트에서 해금 레벨 칸마다 고른 문양 (스킬 번호별이라 1 · 2슬롯 히어로 스킬 모두 읽힌다).
+  // 스킬 문양: 스킬마다 쓰는 프리셋의 문양 세트 (프리셋 항목이 없으면 세트 0) 에서 해금 레벨 칸마다 고른 문양 (스킬 번호별이라 1 · 2슬롯 히어로 스킬 모두 읽힌다).
   // 문양을 한 번이라도 쓴 스킬은 7칸을 모두 쓴다: 안 고른 칸은 '' 로 비워 예전에 가져온 값이 남지 않게 한다
   runSection(notes, '스킬 문양', () => {
     if (!skill.equipPerkOptionDic) return;
     const presetNode = skill.presetPerkOptionDic && readDictionary(skill.presetPerkOptionDic).get(presetKey);
     const presetSets = presetNode ? readDictionary(presetNode) : new Map<number, number>();
     for (const [skillId, sets] of readDictionary(skill.equipPerkOptionDic)) {
-      const setId = presetSets.get(skillId);
-      const typeSlots = setId === undefined ? [] : (readDictionary(sets).get(setId)?.typeSlots ?? []);
+      const setId = presetSets.get(skillId) ?? DEFAULT_SKILL_PERK_SET;
+      const typeSlots = readDictionary(sets).get(setId)?.typeSlots ?? [];
       SKILL_PERK_TARGET_LEVELS.forEach((targetLevel, index) => {
         const number = typeSlots[index] ?? 0;
         const perkType = number > 0 ? SKILL_PERK_TYPES[number - 1] : '';

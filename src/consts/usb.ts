@@ -91,6 +91,8 @@ export const USB_CONSTS = {
   RUNE_CORE_MULTIPLIER: 10,
   /** 스킬 옵션 세트 번호: 프리셋별 선택 (eqSkillOptionDic) 이 없으면 이 세트 (catalog-skill-option.md 5-1) */
   FIRST_SKILL_OPTION_SET: 1,
+  /** 스킬 문양 세트 번호: 프리셋별 선택 (presetPerkOptionDic) 에 프리셋이나 스킬 항목이 없으면 이 세트 (skill-perk-preset-2026-12-03.md 1절) */
+  DEFAULT_SKILL_PERK_SET: 0,
   /**
    * 스킬 문양 번호 (저장 Skill 의 equipPerkOptionDic typeSlots 값, 1부터, 0 = 미적용) → SkillPerk 표 perkType.
    * Localized 표 skill_perk_desc_<perkType> 키가 나오는 순서와 같다. 1 · 5 는 저장 값과 화면으로 확인했고, 그 밖의 1~54 는 이 순서와 코드의 쓰임이 맞는다 (유력).

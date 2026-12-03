@@ -8,7 +8,7 @@ import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { skillRows } from '@/calc/sources/skill/skill';
 import { statDescription, statLabel, type StatDescriptions } from '@/calc/statText';
 import { formatLog } from '@/calc/gameNumber';
-import { valuesForTarget } from '@/usb/saveImport/contentPresets';
+import { ATTRIBUTE_DUNGEON_PRESET_FIELD, TARGET_PRESET_FIELD, valuesForTarget } from '@/usb/saveImport/contentPresets';
 import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
 import { FlagField, GroupedSelectField } from '@/components/StoreFields';
@@ -267,6 +267,9 @@ export default function OptimizerPage() {
         <Stack gap="sm">
           {/* 칸 이름은 위 제목 ("최적화 대상") 이 대신한다 */}
           <GroupedSelectField storeKey={TARGET_KEY} groups={targetGroups} disabled={locked} />
+          {TARGET_PRESET_FIELD[chosenTarget] === ATTRIBUTE_DUNGEON_PRESET_FIELD && (
+            <Text size="sm">{translate('optimizer.attributePresetHint')}</Text>
+          )}
           <FlagField
             storeKey={AUTO_SWAP_KEY}
             label={translate('optimizer.autoSwap')}

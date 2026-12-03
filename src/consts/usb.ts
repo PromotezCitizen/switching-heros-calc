@@ -93,6 +93,45 @@ export const USB_CONSTS = {
   FIRST_SKILL_OPTION_SET: 1,
   /** 스킬 문양 세트 번호: 프리셋별 선택 (presetPerkOptionDic) 에 프리셋이나 스킬 항목이 없으면 이 세트 (skill-perk-preset-2026-12-03.md 1절) */
   DEFAULT_SKILL_PERK_SET: 0,
+  /** 계정 페이지 프리셋 줄과 프리셋 내용 칸 (PresetFields) */
+  PRESET_VIEW: {
+    /**
+     * 연결된 콘텐츠로 보여 주는 칸 (이 순서). presetId = 스테이지 (게임 화면 E). 칸 → 콘텐츠 대응은 preset-dungeon-ids-2026-12-03.md
+     * (게임 코드의 콘텐츠 종류 → presetData 칸, 유력). stageId 는 쓰는 곳을 못 찾아 보여 주지 않는다
+     */
+    SHOWN_CONTENTS: [
+      'presetId',
+      'bossId',
+      'dungeonId1',
+      'dungeonId2',
+      'dungeonId3',
+      'dungeonId4',
+      'dungeonId5',
+      'dungeonId6',
+      'dungeonId7',
+      'dungeonId8',
+      'dungeonId9',
+      'dungeonId10',
+      'dungeonId11',
+      'pveId',
+      'guildRaidId',
+      'guildRaidGlobalId',
+    ],
+    BOSS_ICON: 'Atlas_commIcon/bossMonster',
+    BOSS_ICON_SIZE: 16,
+    HERO_ICON_SIZE: 56,
+    WEAPON_ICON_SIZE: 48,
+    SKILL_ICON_SIZE: 36,
+    CARD_ICON_SIZE: 48,
+    SET_ICON_SIZE: 24,
+    PET_ICON_SIZE: 40,
+    EXCLUSIVE_WEAPON_ICON_PREFIX: 'Atlas_Weapon_Exclusive/',
+    /** 프리셋 번호 칸 안쪽 여백 (px, 위아래 · 좌우) */
+    PRESET_TAB_PADDING_Y: 4,
+    PRESET_TAB_PADDING_X: 12,
+    /** 카드, 세트, 펫 한 칸 너비 (그림 아래 효과 글이 이 너비에서 줄바꿈) */
+    EFFECT_COLUMN_WIDTH: 150,
+  },
   /**
    * 스킬 문양 번호 (저장 Skill 의 equipPerkOptionDic typeSlots 값, 1부터, 0 = 미적용) → SkillPerk 표 perkType.
    * Localized 표 skill_perk_desc_<perkType> 키가 나오는 순서와 같다. 1 · 5 는 저장 값과 화면으로 확인했고, 그 밖의 1~54 는 이 순서와 코드의 쓰임이 맞는다 (유력).

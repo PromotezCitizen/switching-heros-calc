@@ -7,6 +7,7 @@ import { useCalcStore } from '@/store/useCalcStore';
 import { readNumber } from '@/store/storedValues';
 import { ACCOUNT_KEYS } from '@/account/accountKeys';
 import BattleBuffFields from '@/account/BattleBuffFields';
+import { PresetDetailFields } from '@/account/PresetFields';
 
 const GUILD_LEVEL_OPTIONS = Array.from({ length: CONSTS.guild.SKILL_MAX_LEVEL + 1 }, (_, level) => ({
   value: String(level),
@@ -28,7 +29,7 @@ function FairyFlag({ storeKey, label, adRemoved }: { storeKey: string; label: st
   );
 }
 
-/** 여러 페이지가 같이 쓰는 계정 값 (유저 레벨 · VIP · 길드 · 요정 · 전투 버프) 칸. 계정 페이지의 "기본 정보" 묶음에 그린다 */
+/** 여러 페이지가 같이 쓰는 계정 값 (유저 레벨 · VIP · 길드 · 요정 · 전투 버프) 칸과 프리셋 내용 칸. 계정 페이지의 "기본 정보" 묶음에 그린다 */
 export default function AccountFields() {
   const { t: translate } = useTranslation();
   const guildLevel = useCalcStore((state) => readNumber(state.values, ACCOUNT_KEYS.guildLevel));
@@ -38,76 +39,79 @@ export default function AccountFields() {
   );
 
   return (
-    <Paper withBorder>
-      <Stack>
-        <Text fw={600}>{translate('account.title')}</Text>
-        <Text size="xs">{translate('account.description')}</Text>
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
-          <NumberField storeKey={ACCOUNT_KEYS.userLevel} label={translate('account.userLevel')} min={0} />
-          <NumberField storeKey={ACCOUNT_KEYS.vipLevel} label={translate('account.vipLevel')} />
-          <NumberField storeKey={ACCOUNT_KEYS.guildLevel} label={translate('account.guildLevel')} />
-          <Stack gap={4}>
-            <NumberField storeKey={ACCOUNT_KEYS.fairyLevel} label={translate('account.fairyLevel')} />
-            <FairyFlag storeKey={ACCOUNT_KEYS.fairyOn} label={translate('account.fairyOn')} adRemoved={adRemoved} />
-          </Stack>
-        </SimpleGrid>
-        <Text fw={600} size="sm">
-          {translate('account.battleBuff')}
-        </Text>
-        <BattleBuffFields />
-        {/* 사냥 보상용 요정의 축복: 광고 제거면 경험치·골드 둘 다 상시 (스탯 축복도 상시), 아니면 칸마다 따로 켬 (정수는 요정 값 없음) */}
-        <Text fw={600} size="sm">
-          {translate('account.huntingFairy')}
-        </Text>
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <FlagField
-            storeKey={ACCOUNT_KEYS.adRemoved}
-            label={translate('account.adRemoved')}
-            hint={translate('account.adRemovedHint')}
-          />
-          {HUNTING_FAIRY_RESOURCES.map((resource) => (
-            <FairyFlag
-              key={resource}
-              storeKey={ACCOUNT_KEYS.huntingFairyOn(resource)}
-              label={translate('account.huntingFairyOn', { resource: translate(`hunting.resource.${resource}`) })}
-              adRemoved={adRemoved}
+    <Stack>
+      <Paper withBorder>
+        <Stack>
+          <Text fw={600}>{translate('account.title')}</Text>
+          <Text size="xs">{translate('account.description')}</Text>
+          <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
+            <NumberField storeKey={ACCOUNT_KEYS.userLevel} label={translate('account.userLevel')} min={0} />
+            <NumberField storeKey={ACCOUNT_KEYS.vipLevel} label={translate('account.vipLevel')} />
+            <NumberField storeKey={ACCOUNT_KEYS.guildLevel} label={translate('account.guildLevel')} />
+            <Stack gap={4}>
+              <NumberField storeKey={ACCOUNT_KEYS.fairyLevel} label={translate('account.fairyLevel')} />
+              <FairyFlag storeKey={ACCOUNT_KEYS.fairyOn} label={translate('account.fairyOn')} adRemoved={adRemoved} />
+            </Stack>
+          </SimpleGrid>
+          <Text fw={600} size="sm">
+            {translate('account.battleBuff')}
+          </Text>
+          <BattleBuffFields />
+          {/* 사냥 보상용 요정의 축복: 광고 제거면 경험치·골드 둘 다 상시 (스탯 축복도 상시), 아니면 칸마다 따로 켬 (정수는 요정 값 없음) */}
+          <Text fw={600} size="sm">
+            {translate('account.huntingFairy')}
+          </Text>
+          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <FlagField
+              storeKey={ACCOUNT_KEYS.adRemoved}
+              label={translate('account.adRemoved')}
+              hint={translate('account.adRemovedHint')}
             />
-          ))}
-        </SimpleGrid>
-        <Text fw={600} size="sm">
-          {translate('account.guildSkill')}
-        </Text>
-        {unlockedSkills.length === 0 ? (
-          <Text size="xs">{translate('account.guildSkillLocked', { level: FIRST_SKILL_UNLOCK })}</Text>
-        ) : (
-          <Stack gap="xs">
-            <SimpleGrid cols={3}>
-              {RESOURCES.map((resource) => (
-                <Text key={resource} size="xs" ta="center">
-                  {translate(`hunting.resource.${resource}`)}
-                </Text>
-              ))}
-            </SimpleGrid>
-            {unlockedSkills.map(({ skill, index }) => (
-              <Stack key={skill.unlock} gap={2}>
-                <Text size="xs">
-                  {translate('account.guildSkillRow', { number: index + 1, percent: skill.perLevel })}
-                </Text>
-                <SimpleGrid cols={3}>
-                  {RESOURCES.map((resource) => (
-                    <SelectField
-                      key={resource}
-                      storeKey={ACCOUNT_KEYS.guildSkill(resource, index)}
-                      label=""
-                      options={GUILD_LEVEL_OPTIONS}
-                    />
-                  ))}
-                </SimpleGrid>
-              </Stack>
+            {HUNTING_FAIRY_RESOURCES.map((resource) => (
+              <FairyFlag
+                key={resource}
+                storeKey={ACCOUNT_KEYS.huntingFairyOn(resource)}
+                label={translate('account.huntingFairyOn', { resource: translate(`hunting.resource.${resource}`) })}
+                adRemoved={adRemoved}
+              />
             ))}
-          </Stack>
-        )}
-      </Stack>
-    </Paper>
+          </SimpleGrid>
+          <Text fw={600} size="sm">
+            {translate('account.guildSkill')}
+          </Text>
+          {unlockedSkills.length === 0 ? (
+            <Text size="xs">{translate('account.guildSkillLocked', { level: FIRST_SKILL_UNLOCK })}</Text>
+          ) : (
+            <Stack gap="xs">
+              <SimpleGrid cols={3}>
+                {RESOURCES.map((resource) => (
+                  <Text key={resource} size="xs" ta="center">
+                    {translate(`hunting.resource.${resource}`)}
+                  </Text>
+                ))}
+              </SimpleGrid>
+              {unlockedSkills.map(({ skill, index }) => (
+                <Stack key={skill.unlock} gap={2}>
+                  <Text size="xs">
+                    {translate('account.guildSkillRow', { number: index + 1, percent: skill.perLevel })}
+                  </Text>
+                  <SimpleGrid cols={3}>
+                    {RESOURCES.map((resource) => (
+                      <SelectField
+                        key={resource}
+                        storeKey={ACCOUNT_KEYS.guildSkill(resource, index)}
+                        label=""
+                        options={GUILD_LEVEL_OPTIONS}
+                      />
+                    ))}
+                  </SimpleGrid>
+                </Stack>
+              ))}
+            </Stack>
+          )}
+        </Stack>
+      </Paper>
+      <PresetDetailFields />
+    </Stack>
   );
 }

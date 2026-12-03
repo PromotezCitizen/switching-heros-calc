@@ -11,7 +11,10 @@ import { charValues, type CharSave } from '@/usb/saveImport/charValues';
 import {
   CONTENT_PRESETS_FIELD,
   CONTENT_PRESET_KEYS,
+  CURRENT_PRESET_FIELD,
+  PRESET_NAMES_FIELD,
   PRESET_OVERRIDES_FIELD,
+  SHOWN_PRESET_FIELD,
   presetDiff,
 } from '@/usb/saveImport/contentPresets';
 import { collectionValues, type AlchemySave, type CollectionProgress } from '@/usb/saveImport/collectionValues';
@@ -70,6 +73,8 @@ export interface DefaultPicked {
   presetKey?: number;
   /** 콘텐츠별 프리셋 번호 (presetData 의 CONTENT_PRESET_KEYS 칸) */
   contentPresets?: Record<string, number>;
+  /** 프리셋 이름 (presetData.names, 키 → 이름) */
+  presetNames?: Record<number, string>;
   receivedMissionIds?: number[];
   /** 미션 묶음 (전용 무기 번호) → 다음에 깰 순번 (클리어 수 + 1, 없으면 1) */
   clearedMissionOrders?: Record<number, number>;
@@ -197,6 +202,9 @@ export function pickDefault(raw: DefaultRaw): DefaultPicked {
         ),
       ),
     ),
+    presetNames: attempt(() =>
+      Object.fromEntries(readDictionary(raw.presetData.names as SaveDictionary<number, string>)),
+    ),
     receivedMissionIds: attempt(() => [...raw.contentMissionData._receivedIds]),
     clearedMissionOrders: attempt(() =>
       Object.fromEntries(readDictionary(raw.contentMissionData._clearedOrderByGroupId!)),
@@ -276,19 +284,23 @@ export function importSave(files: SaveFiles, tables: StatTables, withPresets = t
     else values[key] = value;
   }
   if (unreadable.length > 0) notes.push(`읽지 못한 칸이 ${unreadable.length}개 있어서 비워 뒀어요`);
-  // 콘텐츠별 프리셋: 현재 프리셋과 다른 프리셋마다 다른 칸만
-  const contentPresets = files.Default.contentPresets;
-  if (withPresets && contentPresets) {
+  // 프리셋: 이름이 있는 프리셋 전부와 콘텐츠가 쓰는 프리셋마다, 현재 프리셋과 다른 칸만
+  const { contentPresets, presetNames } = files.Default;
+  if (withPresets && (contentPresets || presetNames)) {
     const overrides: Record<string, Record<string, string>> = {};
-    for (const preset of new Set(Object.values(contentPresets))) {
+    const presets = new Set([...Object.values(contentPresets ?? {}), ...Object.keys(presetNames ?? {}).map(Number)]);
+    for (const preset of presets) {
       if (preset === presetKey) continue;
       const other = attempt(() =>
         importSave({ ...files, Default: { ...files.Default, presetKey: preset } }, tables, false),
       );
       if (other) overrides[preset] = presetDiff(values, other.values);
-      else notes.push('콘텐츠별 프리셋 하나를 읽지 못해서, 그 콘텐츠는 지금 프리셋으로 계산해요');
+      else notes.push(`${preset + 1}번 프리셋을 읽지 못해서, 그 프리셋을 쓰는 콘텐츠는 지금 프리셋으로 계산해요`);
     }
-    values[CONTENT_PRESETS_FIELD] = JSON.stringify(contentPresets);
+    if (contentPresets) values[CONTENT_PRESETS_FIELD] = JSON.stringify(contentPresets);
+    if (presetNames) values[PRESET_NAMES_FIELD] = JSON.stringify(presetNames);
+    values[CURRENT_PRESET_FIELD] = String(presetKey);
+    values[SHOWN_PRESET_FIELD] = String(presetKey);
     values[PRESET_OVERRIDES_FIELD] = JSON.stringify(overrides);
   }
   // 공격력 이벤트 버프. 요정 레벨 · 광고 제거 (요정의 축복 상시) 는 공통 입력 칸으로 (아래)

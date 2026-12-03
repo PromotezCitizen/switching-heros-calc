@@ -92,15 +92,35 @@ describe('스킬 문양 가져오기 (skillRuneValues)', () => {
     expect(result.values['skillPerk_5_70']).toBe('SetValue');
   });
 
-  it('프리셋이 문양 세트를 고르지 않은 스킬은 7칸 모두 비운다', () => {
+  it('프리셋이 문양 세트를 고르지 않은 스킬은 세트 0 을 쓴다 (다른 세트로 대신하지 않음)', () => {
     const result = skillRuneValues(
-      skillSave([[LASER_SHOT, [[0, [5, 0, 0, 0, 0, 0, 0]]]]], []),
+      skillSave([[LASER_SHOT, [[0, [5, 0, 0, 0, 0, 0, 0]], [1, [1, 0, 0, 0, 0, 0, 0]]]]], []),
       RUNE,
       PRESET,
       SLOT1_HERO,
       SLOT2_HERO,
     );
-    for (const level of SKILL_PERK_TARGET_LEVELS) expect(result.values[`skillPerk_${LASER_SHOT}_${level}`]).toBe('');
+    expect(result.values[`skillPerk_${LASER_SHOT}_60`]).toBe('ChangeCharSkillDmg');
+  });
+
+  it('프리셋 사전이 아예 없어도 세트 0 을 쓰고, 세트 0 이 없으면 7칸 모두 비운다', () => {
+    const save = skillSave([[LASER_SHOT, [[0, [5, 0, 0, 0, 0, 0, 0]]]]], []);
+    const noPreset = skillRuneValues(
+      { ...save, presetPerkOptionDic: dictionary([]) },
+      RUNE,
+      PRESET,
+      SLOT1_HERO,
+      SLOT2_HERO,
+    );
+    expect(noPreset.values[`skillPerk_${LASER_SHOT}_60`]).toBe('ChangeCharSkillDmg');
+    const noSetZero = skillRuneValues(
+      skillSave([[LASER_SHOT, [[1, [5, 0, 0, 0, 0, 0, 0]]]]], []),
+      RUNE,
+      PRESET,
+      SLOT1_HERO,
+      SLOT2_HERO,
+    );
+    for (const level of SKILL_PERK_TARGET_LEVELS) expect(noSetZero.values[`skillPerk_${LASER_SHOT}_${level}`]).toBe('');
   });
 
   it('표에 없는 번호는 칸을 비우고 알려 준다', () => {

@@ -11,6 +11,7 @@ import { TAB_ITEM_STYLE, TAB_ROW_STYLE, TAB_STACK_STYLE, TAB_STACKS } from '@/ca
 import TabItem from '@/calc/TabItem';
 import CalcSideNavLayout from '@/calc/CalcSideNavLayout';
 import AccountFields from '@/account/AccountFields';
+import PresetFields from '@/account/PresetFields';
 import { SLIDE_TAB_STYLE } from '@/components/slideTabs';
 import SlideTabsList from '@/components/SlideTabsList';
 import CalcSettingsFields from '@/masteryOptimizer/CalcSettingsFields';
@@ -56,6 +57,7 @@ export default function CalcPage() {
     return (
       <Stack mt="md" gap="xs">
         {descriptions.status === 'failed' && <Alert color="red">{translate('calc.loadFailed')}</Alert>}
+        <PresetFields />
         <CalcSideNavLayout
           groupIds={groupIds}
           specialGroups={SPECIAL_GROUPS}
@@ -84,6 +86,8 @@ export default function CalcPage() {
           bg="var(--mantine-color-body)"
           style={{ zIndex: CONSTS.display.STICKY_HEADER_Z_INDEX - 1 }}
         >
+          {/* 프리셋 줄도 하위 탭 줄과 함께 위에 고정 */}
+          <PresetFields />
           <SlideTabsList>
             {groupIds.map((groupId) => (
               <Tabs.Tab key={groupId} value={groupId} style={SLIDE_TAB_STYLE}>

@@ -30,7 +30,8 @@ export const CURRENT_PRESET_FIELD = 'currentPreset';
  */
 export const SHOWN_PRESET_FIELD = 'shownPreset';
 /**
- * 기본 프리셋: 다른 입력값 (저장 불러오기, 다른 프리셋) 에 바뀌지 않고, 기본을 보면서 고친 칸과
+ * 기본 프리셋: 프리셋마다 달라지는 칸만 따로 갖고, 공통 칸은 다른 프리셋과 같이 쓴다 (presetFamilies).
+ * 다른 입력값 (저장 불러오기, 다른 프리셋) 에 바뀌지 않고, 기본을 보면서 고친 칸과
  * 다른 프리셋 값 가져오기 (loadDefaultChanges) 로만 바뀐다. 처음은 빈 값.
  * 보이는 동안은 계산기 칸 값이 기본 값이고, 떠날 때 (프리셋 바꾸기, 저장 불러오기) 그 값을 DEFAULT_PRESET_FIELD 에 JSON 으로 둔다.
  * 보이는 동안 DEFAULT_PRESET_FIELD 는 기본으로 들어올 때 값이라, 게임 프리셋 값의 기준으로 쓴다.
@@ -93,19 +94,45 @@ export function shownPresetKey(values: CalcValues): number {
   return text ? Number(text) : DEFAULT_PRESET_KEY;
 }
 
-/** 프리셋 정보 칸을 뺀 칸 값 (빈칸 제외): 기본 프리셋으로 둘 값 */
-export function defaultPresetText(values: CalcValues): string {
-  return JSON.stringify(
-    Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== '' && !PRESET_META_FIELDS.has(key))),
+/** 칸 종류: 숫자를 # 로 바꾼 이름 (mastery_12 → mastery_#) */
+export function keyFamily(key: string): string {
+  return key.replace(/\d+/g, '#');
+}
+
+/**
+ * 프리셋마다 달라지는 칸 종류: 게임 프리셋의 다른 칸과 기본 프리셋에 둔 칸의 종류.
+ * 그 밖의 칸 (계정 공통 값) 은 모든 프리셋이 같이 쓴다
+ */
+function presetFamilies(values: CalcValues): Set<string> {
+  const overrides = parseObject<Record<string, string>>(values[PRESET_OVERRIDES_FIELD]);
+  return new Set(
+    [
+      ...Object.values(overrides).flatMap((preset) => Object.keys(preset)),
+      ...Object.keys(parseObject(values[DEFAULT_PRESET_FIELD])),
+    ].map(keyFamily),
   );
 }
 
-/** 기본 프리셋 값: 둔 값, 없는 칸은 빈칸 (프리셋 정보 칸은 지금 값) */
+/** 프리셋마다 달라지는 칸 값 (빈칸 제외): 기본 프리셋으로 둘 값 */
+export function defaultPresetText(values: CalcValues): string {
+  const families = presetFamilies(values);
+  return JSON.stringify(
+    Object.fromEntries(
+      Object.entries(values).filter(
+        ([key, value]) => value !== '' && !PRESET_META_FIELDS.has(key) && families.has(keyFamily(key)),
+      ),
+    ),
+  );
+}
+
+/** 기본 프리셋 값: 프리셋마다 달라지는 칸은 둔 값 (없으면 빈칸), 공통 칸과 프리셋 정보 칸은 지금 값 */
 function defaultValues(values: CalcValues): CalcValues {
   const saved = parseObject<string>(values[DEFAULT_PRESET_FIELD]);
+  const families = presetFamilies(values);
   const result: CalcValues = { ...saved };
   for (const [key, value] of Object.entries(values)) {
-    result[key] = PRESET_META_FIELDS.has(key) ? value : (saved[key] ?? '');
+    const own = !PRESET_META_FIELDS.has(key) && families.has(keyFamily(key));
+    result[key] = own ? (saved[key] ?? '') : value;
   }
   return result;
 }

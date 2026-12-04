@@ -17,6 +17,7 @@ export default function CoinPowerPanel({ values, setValue, tables }: TabPanelPro
   return (
     <Stack gap="xs">
       <Text size="sm">{translate('calc.coinPower.help')}</Text>
+      <Text size="sm">{translate('calc.coinPower.formula')}</Text>
       <NumberInput
         w={LEVEL_INPUT_WIDTH}
         label={translate('calc.coinPower.level')}

@@ -89,7 +89,7 @@ const SKILL_OPTION_KEY = /^skillOption_\d+_\d+$/;
 const SKILL_PERK_KEY = /^skillPerk_\d+_\d+$/;
 /** 2슬롯 히어로의 장착 스킬 · 전용 무기 장착 (교체 DPM 용): 이것도 Python 변환에는 없는 칸이라 swapDamage.test.ts 에서 따로 대조한다 */
 const SECOND_HERO_KEY =
-  /^(contentPresets|presetOverrides|presetNames|presetFamilies|currentPreset|shownPreset|alchemySameGradeMax|weaponSssOptionCount2?|skillEquip2_\d+|exclusiveEquipped2|weaponOption2(Stat|Value)\d+|frameOwned_\d+|ancientMastered|ancientProgress|ancientCurrentConst|ancientCurrentStep|ancientStepLevel_d+|soulForgeLevel|soulForgeSlot_\d+|coreMasteryLevel|figureLevel_\d+|normalMonsterFood)$/;
+  /^(contentPresets|presetOverrides|presetNames|presetFamilies|coinPowerLevel|currentPreset|shownPreset|alchemySameGradeMax|weaponSssOptionCount2?|skillEquip2_\d+|exclusiveEquipped2|weaponOption2(Stat|Value)\d+|frameOwned_\d+|ancientMastered|ancientProgress|ancientCurrentConst|ancientCurrentStep|ancientStepLevel_d+|soulForgeLevel|soulForgeSlot_\d+|coreMasteryLevel|figureLevel_\d+|normalMonsterFood)$/;
 const NUMBER_KEY =
   /(^inheritValue|^weaponOptionValue|^petOption\d+_\d+Value|^artifactTotal(Smite|Barrier|DoubleAttack|SuperCritical|SwitchingBoost|SpearAttack|SkillCombo)$)/;
 const LOG_TOLERANCE = 1e-6;
@@ -298,6 +298,15 @@ describe('저장 데이터 → 입력 칸 (저장 파일 10종)', () => {
     const withLevel = importSave({ ...raw, Default: pickDefault({ ...raw.Default, userLv: 96052 }) }, tables, false);
     expect(withLevel.accountValues[ACCOUNT_KEYS.userLevel]).toBe('96052');
     expect(ACCOUNT_KEYS.userLevel in result.accountValues).toBe(false);
+  });
+  it('코인 파워 레벨 (Default.coinPowerData.lv) 은 코인 파워 칸으로, 없으면 (해금 전 저장) 빈칸', () => {
+    const withCoin = importSave(
+      { ...raw, Default: pickDefault({ ...raw.Default, coinPowerData: { lv: 75 } }) },
+      tables,
+      false,
+    );
+    expect(withCoin.values.coinPowerLevel).toBe('75');
+    expect(result.values.coinPowerLevel).toBe('');
   });
 });
 

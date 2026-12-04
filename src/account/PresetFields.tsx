@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Box, Group, Image, Paper, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { Badge, Box, Button, Group, Image, Paper, Select, Stack, Tabs, Text, Tooltip } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
 import { useCalcStore } from '@/store/useCalcStore';
-import { CALC_KEY_PREFIX, calcValuesOf } from '@/calc/storeKeys';
+import { CALC_KEY_PREFIX, calcValuesOf, storedCalcValuesOf } from '@/calc/storeKeys';
 import { tableRows, useStatTables, type StatTables } from '@/data/statTables';
 import type { CalcValues } from '@/calc/types';
 import { SLIDE_TAB_STYLE } from '@/components/slideTabs';
@@ -38,7 +38,13 @@ import { lineText, type StatDescriptions } from '@/calc/statText';
 import { useJsonData } from '@/data/useJsonData';
 import { iconUrl, PickerImage } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import { cardSetIcon, useCardNames } from '@/calc/panels/heroWeaponCardPet/cardPanelParts';
-import { presetEntries, switchPresetChanges, type PresetEntry } from '@/usb/saveImport/contentPresets';
+import {
+  DEFAULT_PRESET_KEY,
+  loadDefaultChanges,
+  presetEntries,
+  switchPresetChanges,
+  type PresetEntry,
+} from '@/usb/saveImport/contentPresets';
 
 const { HERO_1, HERO_2 } = CONSTS.hero.FIELDS;
 const { MASTERY_GROUPS } = CONSTS.masteryRuneBuff;
@@ -118,28 +124,35 @@ export default function PresetFields() {
   const { t: translate } = useTranslation();
   const linkedText = useLinkedText();
   const setValues = useCalcStore((state) => state.setValues);
-  const { values, entries } = usePresetState();
-  if (entries.length === 0) return null;
+  const { entries } = usePresetState();
+  const [loadSource, setLoadSource] = useState<string | null>(null);
   const shown = entries.find((entry) => entry.shown);
+  const shownKey = shown ? shown.key : DEFAULT_PRESET_KEY;
 
-  const switchTo = (preset: number) => {
-    const changes = switchPresetChanges(values, preset);
+  // 계정 공통 값을 붙이지 않은 칸 값으로 바꾼다 (공통 값이 프리셋 칸으로 들어가지 않게)
+  const apply = (changesOf: (values: CalcValues) => Record<string, string>) => {
+    const changes = changesOf(storedCalcValuesOf(useCalcStore.getState().values));
     setValues(Object.fromEntries(Object.entries(changes).map(([key, value]) => [CALC_KEY_PREFIX + key, value])));
+  };
+  const switchTo = (preset: number) => apply((values) => switchPresetChanges(values, preset));
+  const loadDefault = () => {
+    if (loadSource !== null) apply((values) => loadDefaultChanges(values, Number(loadSource)));
   };
 
   return (
     <Stack gap={4}>
       {/* 번호 줄은 하위 탭 줄과 같은 SlideTabsList: 넘치면 손가락으로 밀고, 마우스는 끌거나 휠로 민다.
           이름 풍선은 아래로 띄운다 (위로 띄우면 페이지 탭 줄 선에 걸친다) */}
-      <Tabs
-        value={shown ? String(shown.key) : null}
-        onChange={(next) => next !== null && switchTo(Number(next))}
-        variant="pills"
-      >
+      <Tabs value={String(shownKey)} onChange={(next) => next !== null && switchTo(Number(next))} variant="pills">
         <SlideTabsList>
           <Text fw={600} size="sm" style={{ ...SLIDE_TAB_STYLE, alignSelf: 'center' }} mr="xs">
             {translate('account.preset.title')}
           </Text>
+          <Tooltip label={translate('account.preset.defaultHint')} withArrow position="bottom">
+            <Tabs.Tab value={String(DEFAULT_PRESET_KEY)} style={{ ...SLIDE_TAB_STYLE, ...PRESET_TAB_STYLE }}>
+              {translate('account.preset.default')}
+            </Tabs.Tab>
+          </Tooltip>
           {entries.map((entry) => (
             <Tooltip key={entry.key} label={entry.name} withArrow disabled={!entry.name} position="bottom">
               <Tabs.Tab
@@ -157,6 +170,24 @@ export default function PresetFields() {
         <Text size="sm">
           {translate('account.preset.linked')}: {linkedText(shown)}
         </Text>
+      )}
+      {/* 기본 프리셋: 다른 프리셋 값을 가져오는 칸 (기본 값은 이것으로만 바뀐다) */}
+      {!shown && entries.length > 0 && (
+        <Group gap="xs">
+          <Select
+            size="xs"
+            placeholder={translate('account.preset.loadSource')}
+            value={loadSource}
+            onChange={setLoadSource}
+            data={entries.map((entry) => ({
+              value: String(entry.key),
+              label: entry.name ? `${entry.key + 1} ${entry.name}` : String(entry.key + 1),
+            }))}
+          />
+          <Button size="xs" disabled={loadSource === null} onClick={loadDefault}>
+            {translate('account.preset.load')}
+          </Button>
+        </Group>
       )}
     </Stack>
   );
@@ -419,25 +450,29 @@ export function PresetDetailFields() {
   const { values, entries } = usePresetState();
   const loaded = useStatTables(TABLE_NAMES);
   const descriptions = useJsonData<StatDescriptions>('statDescriptions.json');
+  // 게임 프리셋이 하나도 보이지 않으면 기본 프리셋 (이름, 표시, 적용 콘텐츠 없음)
   const shown = entries.find((entry) => entry.shown);
-  if (!shown) return null;
 
   return (
     <Paper withBorder>
       <Stack>
         <Group gap="xs">
           <Text fw={600}>
-            {translate('account.preset.detailTitle', {
-              number: shown.key + 1,
-              name: shown.name || translate('account.preset.noName'),
-            })}
+            {shown
+              ? translate('account.preset.detailTitle', {
+                  number: shown.key + 1,
+                  name: shown.name || translate('account.preset.noName'),
+                })
+              : translate('account.preset.defaultDetailTitle')}
           </Text>
-          <PresetMarks entry={shown} />
+          {shown && <PresetMarks entry={shown} />}
         </Group>
         <Text size="xs">{translate('account.preset.detailHint')}</Text>
-        <Text size="sm">
-          {translate('account.preset.linked')}: {linkedText(shown)}
-        </Text>
+        {shown && (
+          <Text size="sm">
+            {translate('account.preset.linked')}: {linkedText(shown)}
+          </Text>
+        )}
         {loaded.status === 'ready' && descriptions.status === 'ready' && (
           <PresetContents values={values} tables={loaded.data} descriptions={descriptions.data} />
         )}

@@ -3,8 +3,9 @@
  * 파일을 어디서 읽는지만 다르고 (read), 고르는 규칙 · 변환은 같다.
  */
 import { CONSTS } from '@/CONSTS';
-import { CALC_KEY_PREFIX } from '@/calc/storeKeys';
+import { CALC_KEY_PREFIX, storedCalcValuesOf } from '@/calc/storeKeys';
 import type { StatTables } from '@/data/statTables';
+import { PRESET_OVERRIDES_FIELD, leaveDefaultChanges } from '@/usb/saveImport/contentPresets';
 import {
   importSave,
   missingSaveKeys,
@@ -72,4 +73,38 @@ export async function importSaveFiles(
     notes: result.notes,
     count: Object.keys(result.values).length + Object.keys(result.accountValues).length,
   };
+}
+
+/** 칸 종류: 숫자를 # 로 바꾼 이름 (calc.mastery_12 → calc.mastery_#) */
+function keyFamily(key: string): string {
+  return key.replace(/\d+/g, '#');
+}
+
+/**
+ * 저장 값 기준으로 넣을 값: 불러온 칸과 같은 종류인데 이번 저장에 없는 칸 (지금 저장소에 있는 칸) 은 비운다.
+ * 종류는 불러온 칸과 다른 프리셋의 다른 칸 (PRESET_OVERRIDES_FIELD) 에서 모은다. 불러오지 않는 칸 (손 입력) 은 그대로 둔다
+ */
+export function replaceImportedValues(
+  current: Record<string, string>,
+  imported: Record<string, string>,
+): Record<string, string> {
+  const overrides = JSON.parse(imported[CALC_KEY_PREFIX + PRESET_OVERRIDES_FIELD] || '{}') as Record<
+    string,
+    Record<string, string>
+  >;
+  const families = new Set(
+    [
+      ...Object.keys(imported),
+      ...Object.values(overrides).flatMap((preset) => Object.keys(preset).map((key) => CALC_KEY_PREFIX + key)),
+    ].map(keyFamily),
+  );
+  const cleared: Record<string, string> = {};
+  for (const key of Object.keys(current)) {
+    if (!(key in imported) && families.has(keyFamily(key))) cleared[key] = '';
+  }
+  // 기본 프리셋을 보는 중이면 지금 칸 값이 기본 값이라, 덮기 전에 기본 값으로 둔다
+  for (const [key, value] of Object.entries(leaveDefaultChanges(storedCalcValuesOf(current)))) {
+    cleared[CALC_KEY_PREFIX + key] = value;
+  }
+  return { ...cleared, ...imported };
 }

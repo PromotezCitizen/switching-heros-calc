@@ -11,7 +11,7 @@ import { CONSTS } from '@/CONSTS';
 import { useStatTables } from '@/data/statTables';
 import { useCalcStore } from '@/store/useCalcStore';
 import SaveImportNotes from '@/usb/SaveImportNotes';
-import { importSaveFiles, missingSaveKinds, saveFileFor } from '@/usb/saveImport/readSaveFiles';
+import { importSaveFiles, missingSaveKinds, replaceImportedValues, saveFileFor } from '@/usb/saveImport/readSaveFiles';
 import { SAVE_FILE_KINDS, type SaveFileKind } from '@/usb/saveImport/importSave';
 import { downloadRawExport, rawExportFileName, rawExportOf } from '@/usb/saveImport/rawExport';
 import { connectUsbAdb, listSaveFiles, readSaveFile, saveImportAvailability, type SaveFileEntry } from '@/usb/usbAdb';
@@ -81,7 +81,10 @@ export default function UsbImportSection() {
           : []),
         ...outcome.notes,
       ];
-      setValues({ ...outcome.storeValues, ...importRecordValues(importNotes) });
+      setValues({
+        ...replaceImportedValues(useCalcStore.getState().values, outcome.storeValues),
+        ...importRecordValues(importNotes),
+      });
       setNotes(importNotes);
       setStep('done');
       setMessage(translate('usb.importDone', { count: outcome.count }));

@@ -18,12 +18,18 @@ const ACCOUNT_FIELD_ALIASES: Record<string, string> = {
   ),
 };
 
-/** 저장소 값 전체에서 계산식 확인기 칸만 접두사를 떼어 돌려주고, 계정 공통 값을 해당 칸 이름으로 붙인다 */
-export function calcValuesOf(storeValues: Record<string, string>): Record<string, string> {
+/** 저장소 값 전체에서 계산식 확인기 칸만 접두사를 떼어 돌려준다 (계정 공통 값은 붙이지 않음) */
+export function storedCalcValuesOf(storeValues: Record<string, string>): Record<string, string> {
   const result: Record<string, string> = {};
   for (const [key, text] of Object.entries(storeValues)) {
     if (key.startsWith(CALC_KEY_PREFIX)) result[key.slice(PREFIX_LENGTH)] = text;
   }
+  return result;
+}
+
+/** 저장소 값 전체에서 계산식 확인기 칸만 접두사를 떼어 돌려주고, 계정 공통 값을 해당 칸 이름으로 붙인다 */
+export function calcValuesOf(storeValues: Record<string, string>): Record<string, string> {
+  const result = storedCalcValuesOf(storeValues);
   for (const [fieldId, accountKey] of Object.entries(ACCOUNT_FIELD_ALIASES)) {
     if (storeValues[accountKey] !== undefined) result[fieldId] = storeValues[accountKey];
   }

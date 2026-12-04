@@ -29,6 +29,15 @@ export const CURRENT_PRESET_FIELD = 'currentPreset';
  * PRESET_OVERRIDES_FIELD 는 이 프리셋 값과 다른 칸이다
  */
 export const SHOWN_PRESET_FIELD = 'shownPreset';
+/**
+ * 기본 프리셋: 다른 입력값 (저장 불러오기, 다른 프리셋) 에 바뀌지 않고, 기본을 보면서 고친 칸과
+ * 다른 프리셋 값 가져오기 (loadDefaultChanges) 로만 바뀐다. 처음은 빈 값.
+ * 보이는 동안은 계산기 칸 값이 기본 값이고, 떠날 때 (프리셋 바꾸기, 저장 불러오기) 그 값을 DEFAULT_PRESET_FIELD 에 JSON 으로 둔다.
+ * 보이는 동안 DEFAULT_PRESET_FIELD 는 기본으로 들어올 때 값이라, 게임 프리셋 값의 기준으로 쓴다.
+ * 게임 프리셋을 불러온 적이 없으면 보이는 프리셋은 기본이다
+ */
+export const DEFAULT_PRESET_KEY = -1;
+export const DEFAULT_PRESET_FIELD = 'defaultPreset';
 /** 보스전 프리셋 칸 (게임 프리셋 화면의 보스 표시) */
 const BOSS_PRESET_KEY = 'bossId';
 /** 프리셋 정보 칸: 프리셋마다 다른 칸을 고를 때 뺀다 */
@@ -38,6 +47,7 @@ const PRESET_META_FIELDS = new Set([
   PRESET_NAMES_FIELD,
   CURRENT_PRESET_FIELD,
   SHOWN_PRESET_FIELD,
+  DEFAULT_PRESET_FIELD,
 ]);
 
 /**
@@ -77,41 +87,82 @@ export function targetPresetKey(values: CalcValues, target: string): number | nu
   return typeof preset === 'number' ? preset : null;
 }
 
-/** 계산기 칸 값이 지금 어느 프리셋 값인지 (모르면 null) */
-export function shownPresetKey(values: CalcValues): number | null {
+/** 계산기 칸 값이 지금 어느 프리셋 값인지 (게임 프리셋 정보가 없으면 기본 프리셋) */
+export function shownPresetKey(values: CalcValues): number {
   const text = values[SHOWN_PRESET_FIELD] || values[CURRENT_PRESET_FIELD];
-  return text ? Number(text) : null;
+  return text ? Number(text) : DEFAULT_PRESET_KEY;
 }
 
-/** 프리셋 하나의 입력값: 지금 값에 그 프리셋의 다른 칸을 덮는다 (보이는 프리셋이거나 다른 칸 정보가 없으면 그대로) */
-export function presetValues(values: CalcValues, preset: number): CalcValues {
-  if (preset === shownPresetKey(values)) return values;
-  const overrides = parseObject<Record<string, string>>(values[PRESET_OVERRIDES_FIELD])[String(preset)];
-  return overrides ? { ...values, ...overrides } : values;
+/** 프리셋 정보 칸을 뺀 칸 값 (빈칸 제외): 기본 프리셋으로 둘 값 */
+export function defaultPresetText(values: CalcValues): string {
+  return JSON.stringify(
+    Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== '' && !PRESET_META_FIELDS.has(key))),
+  );
+}
+
+/** 기본 프리셋 값: 둔 값, 없는 칸은 빈칸 (프리셋 정보 칸은 지금 값) */
+function defaultValues(values: CalcValues): CalcValues {
+  const saved = parseObject<string>(values[DEFAULT_PRESET_FIELD]);
+  const result: CalcValues = { ...saved };
+  for (const [key, value] of Object.entries(values)) {
+    result[key] = PRESET_META_FIELDS.has(key) ? value : (saved[key] ?? '');
+  }
+  return result;
 }
 
 /**
- * 프리셋 바꾸기: 계산기 칸을 그 프리셋 값으로 바꾸는 칸 목록 (계산 칸 이름, 접두사 없음).
- * 다른 프리셋의 "다른 칸" 도 새 프리셋 기준으로 다시 만든다 (지금 칸에 손으로 고친 값은 지금 프리셋 값으로 남는다)
+ * 프리셋 하나의 입력값. 보이는 프리셋은 지금 값 그대로, 보이지 않는 기본 프리셋은 둔 값.
+ * 게임 프리셋은 기준 값에 그 프리셋의 다른 칸을 덮는다 (다른 칸 정보가 없으면 기준 값).
+ * 기준 값은 지금 값이고, 기본을 보는 중이면 기본으로 들어올 때 값 (기본에서 고친 칸이 게임 프리셋에 들어가지 않게)
  */
-export function switchPresetChanges(values: CalcValues, preset: number): Record<string, string> {
+export function presetValues(values: CalcValues, preset: number): CalcValues {
   const shown = shownPresetKey(values);
-  if (shown === null || preset === shown) return {};
+  if (preset === shown) return values;
+  if (preset === DEFAULT_PRESET_KEY) return defaultValues(values);
+  const base = shown === DEFAULT_PRESET_KEY ? defaultValues(values) : values;
+  const overrides = parseObject<Record<string, string>>(values[PRESET_OVERRIDES_FIELD])[String(preset)];
+  return overrides ? { ...base, ...overrides } : base;
+}
+
+/** 칸을 target 값으로 바꾸고 next 프리셋을 보이게 하는 칸 목록. 게임 프리셋의 "다른 칸" 은 target 기준으로 다시 만든다 */
+function showChanges(values: CalcValues, target: CalcValues, next: number): Record<string, string> {
   const presets = new Set([
-    shown,
+    shownPresetKey(values),
     ...Object.keys(parseObject(values[PRESET_NAMES_FIELD])).map(Number),
     ...Object.keys(parseObject(values[PRESET_OVERRIDES_FIELD])).map(Number),
   ]);
-  const target = presetValues(values, preset);
+  presets.delete(DEFAULT_PRESET_KEY);
   const overrides: Record<string, Record<string, string>> = {};
   for (const other of presets) {
-    if (other !== preset) overrides[other] = presetDiff(target, presetValues(values, other));
+    if (other !== next) overrides[other] = presetDiff(target, presetValues(values, other));
   }
   return {
     ...presetDiff(values, target),
     [PRESET_OVERRIDES_FIELD]: JSON.stringify(overrides),
-    [SHOWN_PRESET_FIELD]: String(preset),
+    [SHOWN_PRESET_FIELD]: String(next),
+    ...leaveDefaultChanges(values),
   };
+}
+
+/** 기본을 보는 중이면 지금 칸 값 (기본에서 고친 값 포함) 을 기본 값으로 두는 칸 목록, 아니면 빈 목록 */
+export function leaveDefaultChanges(values: CalcValues): Record<string, string> {
+  return shownPresetKey(values) === DEFAULT_PRESET_KEY ? { [DEFAULT_PRESET_FIELD]: defaultPresetText(values) } : {};
+}
+
+/**
+ * 프리셋 바꾸기: 계산기 칸을 그 프리셋 값으로 바꾸는 칸 목록 (계산 칸 이름, 접두사 없음).
+ * 지금 프리셋에서 고친 칸은 그 프리셋 값으로 남는다
+ */
+export function switchPresetChanges(values: CalcValues, preset: number): Record<string, string> {
+  if (preset === shownPresetKey(values)) return {};
+  return showChanges(values, presetValues(values, preset), preset);
+}
+
+/** 기본 프리셋에 다른 프리셋 값을 가져온다: 기본 값을 바꾸고 기본을 보이게 하는 칸 목록 */
+export function loadDefaultChanges(values: CalcValues, preset: number): Record<string, string> {
+  const text = defaultPresetText(presetValues(values, preset));
+  const target = defaultValues({ ...values, [DEFAULT_PRESET_FIELD]: text });
+  return { ...showChanges(values, target, DEFAULT_PRESET_KEY), [DEFAULT_PRESET_FIELD]: text };
 }
 
 /** 대상의 프리셋 칸을 덮은 입력값. 대상 프리셋이 현재 프리셋이거나 정보가 없으면 그대로 */

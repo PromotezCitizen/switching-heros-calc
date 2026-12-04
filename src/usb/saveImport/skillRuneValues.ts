@@ -10,7 +10,13 @@ import {
   type SaveImportResult,
 } from '@/usb/saveImport/saveDictionary';
 
-const { RUNE_CORE_MULTIPLIER, FIRST_SKILL_OPTION_SET, DEFAULT_SKILL_PERK_SET, SKILL_PERK_TYPES, SKILL_PERK_TARGET_LEVELS } = CONSTS.usb;
+const {
+  RUNE_CORE_MULTIPLIER,
+  FIRST_SKILL_OPTION_SET,
+  DEFAULT_SKILL_PERK_SET,
+  SKILL_PERK_TYPES,
+  SKILL_PERK_TARGET_LEVELS,
+} = CONSTS.usb;
 
 export interface SkillSave {
   psSkillDic: SaveDictionary<number, { lv: number }>;

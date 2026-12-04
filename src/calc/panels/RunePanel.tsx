@@ -1,14 +1,16 @@
 import { useTranslation } from 'react-i18next';
-import { Box, Card, Group, Image, NumberInput, SimpleGrid, Stack, Text } from '@mantine/core';
+import type { RawTable } from '@/data/statTables';
+import { Box, Card, Group, Image, List, NumberInput, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { CONSTS } from '@/CONSTS';
-import HorizontalScrollRow from '@/components/HorizontalScrollRow';
 import SectionTitle from '@/components/SectionTitle';
 import { formatLog } from '@/calc/gameNumber';
 import {
   attributeRunes,
   runeFieldKey,
   runeLabField,
+  runeLabMaxLevel,
+  runeLabReward,
   runeLabUnlocked,
   runeLevel,
   runeLevelLimit,
@@ -91,6 +93,71 @@ function RuneCard({ rune, values, setValue, descriptions }: RuneCardProps) {
   );
 }
 
+/** 연구실 안내 줄 (calc.rune.labHow.<키>) */
+const LAB_HOW_KEYS = ['combine', 'single', 'others'] as const;
+
+interface LabCardProps {
+  attribute: string;
+  labTable: RawTable | undefined;
+  /** 같은 속성 공격력을 주는 속성 룬 (아이콘과 합친 값에 씀) */
+  rune: AttributeRune | undefined;
+  values: CalcValues;
+  setValue: TabPanelProps['setValue'];
+  descriptions: StatDescriptions;
+}
+
+/** 연구실 카드: 속성 아이콘, 이름, 효과, 레벨 칸 / 최대, 그 레벨 효과, 룬과 합친 값 (게임 누적 능력치 화면 값) */
+function LabCard({ attribute, labTable, rune, values, setValue, descriptions }: LabCardProps) {
+  const { t: translate } = useTranslation();
+  const name = translate('calc.rune.labLevelInput', { attribute: translate(`calc.rune.labAttributes.${attribute}`) });
+  const field = runeLabField(attribute);
+  const level = Math.floor(Number(values[field]) || MIN_LEVEL);
+  const reward = labTable ? runeLabReward(labTable, attribute, level) : null;
+  const maxLevel = labTable ? runeLabMaxLevel(labTable, attribute) : 0;
+  const stat = rune?.stat ?? '';
+  const runePercent = rune ? runeValue(rune, runeLevel(values, rune)) : 0;
+  // 룬과 연구실은 따로 곱해진다: (1 + 룬/100) × (1 + 연구실/100) − 1 을 % 로 (log 로 계산해 큰 수도 안전)
+  const combinedLog = reward ? Math.log10(1 + runePercent / 100) + Math.log10(1 + reward.value / 100) + 2 : null;
+  return (
+    <Card withBorder padding="xs" h="100%">
+      <Group gap="xs" wrap="nowrap" align="flex-start">
+        {rune && <Image src={runeIconPath(rune)} w={PANEL.ICON_SIZE} h={PANEL.ICON_SIZE} alt="" />}
+        <Stack gap={0}>
+          <Text fw={600} size="sm">
+            {name}
+          </Text>
+          <Text size="xs">{descriptions[stat] !== undefined ? statLabel(descriptions, stat) : stat}</Text>
+        </Stack>
+      </Group>
+      <Group gap="xs" mt="xs" wrap="nowrap">
+        <NumberInput
+          size="xs"
+          w={PANEL.LEVEL_INPUT_WIDTH}
+          hideControls
+          min={MIN_LEVEL}
+          max={maxLevel || undefined}
+          allowNegative={false}
+          allowDecimal={false}
+          aria-label={name}
+          value={values[field] ?? ''}
+          onChange={(next) => setValue(field, String(next))}
+        />
+        <Text size="xs">{translate('calc.rune.maxLevel', { max: maxLevel })}</Text>
+      </Group>
+      <Text size="xs" mt="xs">
+        {reward
+          ? translate('calc.rune.labEffect', { value: formatLog(Math.log10(reward.value)) })
+          : translate('calc.rune.labNoEffect')}
+      </Text>
+      {combinedLog !== null && (
+        <Text size="xs" fw={700}>
+          {translate('calc.rune.labCombined', { value: formatLog(combinedLog) })}
+        </Text>
+      )}
+    </Card>
+  );
+}
+
 /**
  * 룬 탭: 게임 화면처럼 가운데 코어 룬, 둘레 육각형 꼭짓점에 속성 룬 6개 (맨 위부터 시계 방향, 슬롯 순서).
  * 영역이 육각형 폭보다 좁으면 코어를 맨 앞에 둔 2열 · 1열 격자. 카드 아래 = 그 레벨의 누적 값
@@ -147,24 +214,29 @@ export default function RunePanel({ values, setValue, tables, descriptions }: Ta
       {labUnlocked ? (
         <>
           <Text size="sm">{translate('calc.rune.labHint')}</Text>
-          {/* 속성 3개 한 줄 (좁으면 가로 스크롤): 연구실 레벨, 비워 두면 입력 전 */}
-          <HorizontalScrollRow itemWidth={LAB.INPUT_WIDTH}>
+          <SimpleGrid type="container" cols={PANEL.LAB_GRID_COLUMNS} spacing="sm">
             {LAB.ATTRIBUTES.map((attribute) => (
-              <NumberInput
+              <LabCard
                 key={attribute}
-                size="xs"
-                hideControls
-                min={MIN_LEVEL}
-                allowNegative={false}
-                allowDecimal={false}
-                label={translate('calc.rune.labLevelInput', {
-                  attribute: translate(`calc.rune.labAttributes.${attribute}`),
-                })}
-                value={values[runeLabField(attribute)] ?? ''}
-                onChange={(next) => setValue(runeLabField(attribute), String(next))}
+                attribute={attribute}
+                labTable={tables[LAB.TABLE]}
+                rune={around.find((rune) => rune.stat === `_per_${attribute}Hero_AttackDamage`)}
+                values={values}
+                setValue={setValue}
+                descriptions={descriptions}
               />
             ))}
-          </HorizontalScrollRow>
+          </SimpleGrid>
+          <Stack gap={2}>
+            <Text size="sm" fw={600}>
+              {translate('calc.rune.labHowTitle')}
+            </Text>
+            <List size="sm" spacing={2}>
+              {LAB_HOW_KEYS.map((key) => (
+                <List.Item key={key}>{translate(`calc.rune.labHow.${key}`)}</List.Item>
+              ))}
+            </List>
+          </Stack>
         </>
       ) : (
         <Text size="sm">{translate('calc.rune.labLocked')}</Text>

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Accordion, Group, NumberInput, Stack, Table, Text } from '@mantine/core';
+import { Accordion, Group, List, NumberInput, Stack, Table, Text } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
 import { combineLines } from '@/calc/combine';
 import { formatLog } from '@/calc/gameNumber';
@@ -36,6 +36,9 @@ const PERCENT_LOG_SHIFT = 2;
  * 별자리 유물: 달성한 별자리 번호, 진행 중인 별자리 (번호 · 현재 단계 · 그 단계 칸 레벨, USB 가져오기가 채운다).
  * 현재 단계 앞은 다 찬 단계로 계산. 아래 "별자리 효과" 는 게임 화면과 같은 값이고 접어 둔다
  */
+/** 안내 줄 (calc.ancientRelic.help.<키>) */
+const HELP_KEYS = ['where', 'pick', 'before'] as const;
+
 export default function AncientRelicPanel({ values, setValue, tables, descriptions }: TabPanelProps) {
   const { t: translate } = useTranslation();
   const combined = Object.entries(combineLines(ancientRelicLines(values, tables, (key) => key)));
@@ -70,7 +73,11 @@ export default function AncientRelicPanel({ values, setValue, tables, descriptio
   };
   return (
     <Stack gap="xs">
-      <Text size="sm">{translate('calc.ancientRelic.help')}</Text>
+      <List size="sm" spacing={2}>
+        {HELP_KEYS.map((key) => (
+          <List.Item key={key}>{translate(`calc.ancientRelic.help.${key}`)}</List.Item>
+        ))}
+      </List>
       <Group gap="sm" align="flex-start">
         {/* 이름으로 고른다 (번호로는 알 수 없음) */}
         {/* 드롭다운은 공통 테마에 작은 크기 기본값이 없어 옆 숫자 칸 (테마 xs) 과 같은 크기를 직접 준다 */}

@@ -9,6 +9,15 @@
   "lineSource": "{{name}} Lv{{level}}",
   "labTitle": "속성 룬 연구실",
   "labHint": "속성마다 연구실 레벨을 넣으면 그 속성 히어로의 공격력이 올라요. 빈칸은 계산하지 않고, 1레벨은 효과가 없어요.",
+  "labEffect": "이 레벨 효과 +{{value}}%",
+  "labNoEffect": "1레벨은 효과가 없어요",
+  "labCombined": "룬과 합친 값 +{{value}}%",
+  "labHowTitle": "게임의 연구실 › 능력치 확인 › 누적 능력치 화면 값은 이렇게 나와요.",
+  "labHow": {
+    "combine": "속성 히어로 공격력 = (1 + 같은 속성 룬 값/100) × (1 + 연구실 값/100) − 1. 룬과 연구실은 더하지 않고 따로 곱해요. 카드의 \"룬과 합친 값\"이 이 값이에요.",
+    "single": "연구실 값은 지금 레벨의 값 하나예요. 낮은 레벨 값은 쌓이지 않아요.",
+    "others": "공격력 증가와 일반, 보스, 히어로 몬스터에게 주는 데미지 증가는 연구실이 아니라 룬 값 그대로예요."
+  },
   "labLevelInput": "{{attribute}} 연구실 레벨",
   "labSource": "속성 룬 연구실 {{attribute}} Lv{{level}}",
   "labAttributes": {

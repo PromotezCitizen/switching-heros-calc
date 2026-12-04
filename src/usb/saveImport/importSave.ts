@@ -14,7 +14,9 @@ import {
   CURRENT_PRESET_FIELD,
   PRESET_NAMES_FIELD,
   PRESET_OVERRIDES_FIELD,
+  PRESET_FAMILIES_FIELD,
   SHOWN_PRESET_FIELD,
+  overrideFamilies,
   presetDiff,
 } from '@/usb/saveImport/contentPresets';
 import { collectionValues, type AlchemySave, type CollectionProgress } from '@/usb/saveImport/collectionValues';
@@ -302,6 +304,7 @@ export function importSave(files: SaveFiles, tables: StatTables, withPresets = t
     values[CURRENT_PRESET_FIELD] = String(presetKey);
     values[SHOWN_PRESET_FIELD] = String(presetKey);
     values[PRESET_OVERRIDES_FIELD] = JSON.stringify(overrides);
+    values[PRESET_FAMILIES_FIELD] = JSON.stringify([...overrideFamilies(overrides)]);
   }
   // 공격력 이벤트 버프. 요정 레벨 · 광고 제거 (요정의 축복 상시) 는 공통 입력 칸으로 (아래)
   putDefined(values, 'attackEventBuff', files.Default.attackBuffOn);

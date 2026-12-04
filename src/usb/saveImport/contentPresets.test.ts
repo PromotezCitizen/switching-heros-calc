@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PRESET_KEY,
+  importIntoDefault,
   loadDefaultChanges,
   presetDiff,
   presetEntries,
@@ -112,7 +113,7 @@ describe('프리셋 바꾸기 (switchPresetChanges)', () => {
   });
 });
 
-describe('기본 프리셋', () => {
+describe('기본 프리셋 (웹 샌드박스)', () => {
   const imported = {
     charName: '티르',
     relic_1: '30',
@@ -120,40 +121,66 @@ describe('기본 프리셋', () => {
     currentPreset: '2',
     presetNames: JSON.stringify({ 2: '스테이지', 6: '각던' }),
     presetOverrides: JSON.stringify({ 6: { mastery_1: '0', mastery_2: '5' }, 3: { charName: '에이카' } }),
+    presetFamilies: JSON.stringify(['mastery_#', 'charName']),
   };
   const apply = (base: Record<string, string>, changes: Record<string, string>) => ({ ...base, ...changes });
   const toDefault = apply(imported, switchPresetChanges(imported, DEFAULT_PRESET_KEY));
 
-  it('처음은 빈 값, 게임 프리셋 값은 그대로 돌아온다', () => {
-    expect(toDefault).toMatchObject({ charName: '', mastery_1: '', shownPreset: String(DEFAULT_PRESET_KEY) });
+  it('처음은 공통 칸까지 빈 값, 게임 프리셋 값은 그대로 돌아온다', () => {
+    expect(toDefault).toMatchObject({
+      charName: '',
+      mastery_1: '',
+      relic_1: '',
+      shownPreset: String(DEFAULT_PRESET_KEY),
+    });
     expect(apply(toDefault, switchPresetChanges(toDefault, 6))).toMatchObject({
       charName: '티르',
+      relic_1: '30',
       mastery_1: '0',
       mastery_2: '5',
     });
   });
 
-  it('공통 칸 (프리셋마다 달라지지 않는 칸) 은 기본과 게임 프리셋이 같이 쓴다', () => {
-    expect(toDefault.relic_1).toBe('30');
-    const edited = { ...toDefault, relic_1: '31' };
-    expect(apply(edited, switchPresetChanges(edited, 6)).relic_1).toBe('31');
-    const loaded = apply(toDefault, loadDefaultChanges(toDefault, 6));
-    expect(JSON.parse(loaded.defaultPreset)).toEqual({ charName: '티르', mastery_1: '0', mastery_2: '5' });
-  });
-
-  it('기본에서 고친 값은 기본에 남고, 게임 프리셋에는 들어가지 않는다', () => {
-    const edited = { ...toDefault, mastery_9: '3' };
+  it('기본에서 고친 값 (공통 칸 포함) 은 기본에 남고, 계정 값에는 들어가지 않는다', () => {
+    const edited = { ...toDefault, mastery_9: '3', relic_1: '99' };
     const at2 = apply(edited, switchPresetChanges(edited, 2));
-    expect(at2.mastery_9).toBe('');
-    expect(apply(at2, switchPresetChanges(at2, DEFAULT_PRESET_KEY)).mastery_9).toBe('3');
+    expect(at2).toMatchObject({ mastery_9: '', relic_1: '30' });
+    expect(apply(at2, switchPresetChanges(at2, DEFAULT_PRESET_KEY))).toMatchObject({ mastery_9: '3', relic_1: '99' });
   });
 
-  it('불러오기: 다른 프리셋 값을 기본에 가져오고, 그 프리셋 값은 그대로', () => {
-    const loaded = apply(toDefault, loadDefaultChanges(toDefault, 6));
-    expect(loaded).toMatchObject({ charName: '티르', mastery_1: '0', mastery_2: '5' });
-    const edited = { ...loaded, mastery_1: '7' };
-    const at6 = apply(edited, switchPresetChanges(edited, 6));
-    expect(at6.mastery_1).toBe('0');
+  it('불러오기 버튼: 프리셋마다 달라지는 칸만 그 프리셋 값으로, 공통 칸은 기본 값 그대로', () => {
+    const edited = { ...toDefault, relic_1: '99' };
+    const loaded = apply(edited, loadDefaultChanges(edited, 6));
+    expect(loaded).toMatchObject({ charName: '티르', mastery_1: '0', mastery_2: '5', relic_1: '99' });
+    const at6 = apply({ ...loaded, mastery_1: '7' }, switchPresetChanges({ ...loaded, mastery_1: '7' }, 6));
+    expect(at6).toMatchObject({ mastery_1: '0', relic_1: '30' });
     expect(apply(at6, switchPresetChanges(at6, DEFAULT_PRESET_KEY)).mastery_1).toBe('7');
+  });
+
+  it('저장 불러오기: 공통 칸만 채우고, 기본 숫자가 더 크거나 숫자가 아닌 값이 있으면 기본 값', () => {
+    const own = JSON.stringify({
+      relic_1: '50',
+      relic_2: '10',
+      killerActive: 'false',
+      mastery_1: '3',
+      relic_4: '2.5aa',
+    });
+    const saved = {
+      relic_1: '40',
+      relic_2: '20',
+      relic_3: '7',
+      relic_4: '1ab',
+      killerActive: 'true',
+      mastery_1: '9',
+      presetFamilies: JSON.stringify(['mastery_#']),
+    };
+    expect(JSON.parse(importIntoDefault(own, saved))).toEqual({
+      relic_1: '50',
+      relic_2: '20',
+      relic_3: '7',
+      relic_4: '1ab',
+      killerActive: 'false',
+      mastery_1: '3',
+    });
   });
 });

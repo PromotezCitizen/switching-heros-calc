@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { NumberInput, Stack, Text } from '@mantine/core';
+import { List, NumberInput, Stack, Text } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
 import { formatLog } from '@/calc/gameNumber';
 import { coinPowerMaxLevel, coinPowerRow, tableValueLog } from '@/calc/sources/providers/coinPower';
@@ -16,8 +16,11 @@ export default function CoinPowerPanel({ values, setValue, tables }: TabPanelPro
   const shown = (column: string) => (row ? formatLog(tableValueLog(row[column])) : '-');
   return (
     <Stack gap="xs">
-      <Text size="sm">{translate('calc.coinPower.help')}</Text>
-      <Text size="sm">{translate('calc.coinPower.formula')}</Text>
+      <List size="sm" spacing={2}>
+        {(translate('calc.coinPower.help', { returnObjects: true }) as unknown as string[]).map((line) => (
+          <List.Item key={line}>{line}</List.Item>
+        ))}
+      </List>
       <NumberInput
         w={LEVEL_INPUT_WIDTH}
         label={translate('calc.coinPower.level')}

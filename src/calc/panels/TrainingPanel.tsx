@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Stack, Text, TextInput } from '@mantine/core';
+import { List, Stack, TextInput } from '@mantine/core';
 import SectionTitle from '@/components/SectionTitle';
 import { CONSTS } from '@/CONSTS';
 import {
@@ -27,6 +27,11 @@ export default function TrainingPanel({ values, setValue, tables, descriptions }
     <Stack gap="md">
       <Stack gap="xs">
         <SectionTitle>{translate('calc.training.stageTitle')}</SectionTitle>
+        <List size="sm" spacing={2}>
+          {(translate('calc.training.stageHelp', { returnObjects: true }) as unknown as string[]).map((line) => (
+            <List.Item key={line}>{line}</List.Item>
+          ))}
+        </List>
         <TextInput
           type="number"
           inputMode="numeric"
@@ -36,11 +41,15 @@ export default function TrainingPanel({ values, setValue, tables, descriptions }
           value={values[TRAINING_STAGE_FIELD] ?? ''}
           onChange={(event) => setValue(TRAINING_STAGE_FIELD, event.currentTarget.value)}
         />
-        <Text size="sm">{translate('calc.training.stageHelp')}</Text>
       </Stack>
 
       <Stack gap="xs">
         <SectionTitle>{translate('calc.training.levelsTitle')}</SectionTitle>
+        <List size="sm" spacing={2}>
+          {(translate('calc.training.levelsHelp', { returnObjects: true }) as unknown as string[]).map((line) => (
+            <List.Item key={line}>{line}</List.Item>
+          ))}
+        </List>
         {/* 항목 라벨이 길어 (예: "전용 스킬 데미지 N% 증가 레벨 (0~3000)") 한 줄에 하나씩 위아래로 */}
         <Stack gap="xs">
           {TRAINING_LEVEL_FIELDS.map((fieldId, index) => {
@@ -67,7 +76,6 @@ export default function TrainingPanel({ values, setValue, tables, descriptions }
             );
           })}
         </Stack>
-        <Text size="sm">{translate('calc.training.levelsHelp')}</Text>
       </Stack>
     </Stack>
   );

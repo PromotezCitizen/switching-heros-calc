@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Group, Image, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Box, Card, Group, Image, List, Stack, Text, TextInput } from '@mantine/core';
 import AutoGrid from '@/components/AutoGrid';
 import ChoiceChips from '@/components/ChoiceChips';
+import LazySelect from '@/components/LazySelect';
 import SectionTitle from '@/components/SectionTitle';
 import { CONSTS } from '@/CONSTS';
 import {
@@ -24,7 +25,9 @@ import { CALC_KEY_PREFIX } from '@/calc/storeKeys';
 import { useCalcStore } from '@/store/useCalcStore';
 import type { TabPanelProps } from '@/calc/types';
 
-const { UNOWNED_OPACITY, OWNED_OPACITY, ICON_SIZE } = CONSTS.trainingRelic.relic;
+const { UNOWNED_OPACITY, OWNED_OPACITY, ICON_SIZE, MAX_GRADE_SELECT_WIDTH } = CONSTS.trainingRelic.relic;
+/** 한 줄의 글을 고르기 칸 아래쪽에 맞추는 아래 여백 (px) */
+const ROW_TEXT_PADDING_BOTTOM = 6;
 const MIN_LEVEL = CONSTS.emptyInput.LEVEL;
 const { CARD_MIN_WIDTH } = CONSTS.display;
 
@@ -67,60 +70,65 @@ export default function RelicPanel({ values, setValue, tables, descriptions }: T
   return (
     <Stack gap="md">
       <Stack gap="xs">
-        <SectionTitle>{translate('calc.relic.maxGradeTitle')}</SectionTitle>
-        <ChoiceChips
-          label={translate('calc.relic.maxGradeLabel')}
-          value={maxGrade}
-          onChange={changeMaxGrade}
-          options={[
-            { value: '', label: translate('calc.relic.none') },
-            ...grades.map((grade) => ({ value: grade, label: grade })),
-          ]}
-        />
-        <Text size="sm">{translate('calc.relic.maxGradeHelp')}</Text>
-        <Text fw={600}>{translate('calc.relic.countLine', { owned: ownedCount, max: states.length })}</Text>
-      </Stack>
-
-      <Stack gap="xs">
-        <SectionTitle>{translate('calc.relic.blessingTitle')}</SectionTitle>
-        <Table>
-          <Table.Tbody>
-            <Table.Tr>
-              <Table.Td>{translate('calc.relic.blessingLabel')}</Table.Td>
-              <Table.Td>{amountText(blessing)}</Table.Td>
-            </Table.Tr>
-          </Table.Tbody>
-        </Table>
+        <List size="sm" spacing={2}>
+          {(translate('calc.relic.maxGradeHelp', { returnObjects: true }) as unknown as string[]).map((line) => (
+            <List.Item key={line}>{line}</List.Item>
+          ))}
+        </List>
+        {/* 최고 등급, 뽑은 개수, 유물의 축복을 한 줄에 (좁으면 다음 줄로) */}
+        <Group gap="lg" align="flex-end">
+          <Box w={MAX_GRADE_SELECT_WIDTH}>
+            <ChoiceChips
+              label={translate('calc.relic.maxGradeLabel')}
+              value={maxGrade}
+              onChange={changeMaxGrade}
+              options={[
+                { value: '', label: translate('calc.relic.none') },
+                ...grades.map((grade) => ({ value: grade, label: grade })),
+              ]}
+            />
+          </Box>
+          <Text size="sm" pb={ROW_TEXT_PADDING_BOTTOM}>
+            {translate('calc.relic.countLine', { owned: ownedCount, max: states.length })}
+          </Text>
+          <Text size="sm" pb={ROW_TEXT_PADDING_BOTTOM}>
+            {translate('calc.relic.blessingLine', { value: amountText(blessing) })}
+          </Text>
+        </Group>
       </Stack>
 
       <Stack gap="xs">
         <SectionTitle>{translate('calc.relic.levelsTitle')}</SectionTitle>
-        <Group gap="xs" role="tablist" aria-label={translate('calc.relic.gradesLabel')}>
-          {[...grades].reverse().map((grade) =>
-            relicGradeAllowed(grades, grade, maxGrade) ? (
-              <Button
-                key={grade}
-                size="compact-sm"
-                role="tab"
-                aria-selected={grade === visibleGrade}
-                variant={grade === visibleGrade ? 'filled' : 'default'}
-                // 열린 등급을 한 번 더 누르면 닫는다
-                onClick={() => setShownGrade(grade === visibleGrade ? null : grade)}
-              >
-                {grade}
-              </Button>
-            ) : null,
+        <List size="sm" spacing={2}>
+          {(translate('calc.relic.levelsHelp', { returnObjects: true }) as unknown as string[]).map((line) => (
+            <List.Item key={line}>{line}</List.Item>
+          ))}
+        </List>
+        {/* 등급 고르기 (최고 등급 칸과 같은 드롭다운) 와 그 등급 개수를 한 줄에 */}
+        <Group gap="lg" align="flex-end">
+          <LazySelect
+            w={MAX_GRADE_SELECT_WIDTH}
+            label={translate('calc.relic.gradesLabel')}
+            data={[
+              { value: '', label: translate('calc.relic.none') },
+              ...[...grades]
+                .reverse()
+                .filter((grade) => relicGradeAllowed(grades, grade, maxGrade))
+                .map((grade) => ({ value: grade, label: grade })),
+            ]}
+            value={visibleGrade ?? ''}
+            onChange={(next) => setShownGrade(next || null)}
+          />
+          {visibleGrade && (
+            <Text size="sm" pb={ROW_TEXT_PADDING_BOTTOM}>
+              {translate('calc.relic.gradeCount', {
+                grade: visibleGrade,
+                owned: shownStates.filter((state) => state.level).length,
+                max: shownStates.length,
+              })}
+            </Text>
           )}
         </Group>
-        {visibleGrade && (
-          <Text size="sm">
-            {translate('calc.relic.gradeCount', {
-              grade: visibleGrade,
-              owned: shownStates.filter((state) => state.level).length,
-              max: shownStates.length,
-            })}
-          </Text>
-        )}
         {visibleGrade ? (
           <AutoGrid minItemWidth={CARD_MIN_WIDTH.small}>
             {sortedStates.map((state) => {
@@ -167,14 +175,16 @@ export default function RelicPanel({ values, setValue, tables, descriptions }: T
               );
             })}
           </AutoGrid>
-        ) : (
-          <Text size="sm">{translate('calc.relic.pickGrade')}</Text>
-        )}
-        <Text size="sm">{translate('calc.relic.levelsHelp')}</Text>
+        ) : null}
       </Stack>
 
       <Stack gap="xs">
         <SectionTitle>{translate('calc.relic.linksTitle')}</SectionTitle>
+        <List size="sm" spacing={2}>
+          {(translate('calc.relic.linksHelp', { returnObjects: true }) as unknown as string[]).map((line) => (
+            <List.Item key={line}>{line}</List.Item>
+          ))}
+        </List>
         {/* 라벨이 길어 (예: "SSR 등급 이상 몬스터 카드 수") 한 줄에 하나씩 위아래로 */}
         <Stack gap="xs">
           {RELIC_TAB_LINK_FIELDS.filter((field) => usedLinks.has(field) && !DUNGEON_LINKS.includes(field)).map(
@@ -197,7 +207,6 @@ export default function RelicPanel({ values, setValue, tables, descriptions }: T
         {![...usedLinks].some((field) => !(DUNGEON_LINKS as readonly string[]).includes(field)) && (
           <Text size="sm">{translate('calc.relic.noLinks')}</Text>
         )}
-        <Text size="sm">{translate('calc.relic.linksHelp')}</Text>
       </Stack>
     </Stack>
   );

@@ -32,7 +32,7 @@ export default function LazySelect(props: SelectProps) {
     // 드롭다운이 값을 넘기기 전에 사라져 고른 값이 들어가지 않는다
     return <Select {...props} size={size} defaultDropdownOpened autoFocus />;
   }
-  const { label, placeholder, disabled, style, value, data } = props;
+  const { label, placeholder, disabled, style, value, data, w } = props;
   const open = () => {
     if (!disabled) setOpened(true);
   };
@@ -43,9 +43,11 @@ export default function LazySelect(props: SelectProps) {
       placeholder={placeholder}
       disabled={disabled}
       style={style}
+      w={w}
       size={size}
       aria-label={props['aria-label']}
-      value={value ? selectedLabel(data, value) : ''}
+      // 빈 글 값 (예: '없음' 선택지) 도 선택지에 있으면 그 이름을 보인다
+      value={value === null || value === undefined ? '' : selectedLabel(data, value)}
       rightSection={<Combobox.Chevron />}
       rightSectionPointerEvents="none"
       styles={{ input: { cursor: disabled ? undefined : 'pointer' } }}

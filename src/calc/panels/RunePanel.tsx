@@ -94,7 +94,7 @@ function RuneCard({ rune, values, setValue, descriptions }: RuneCardProps) {
 }
 
 /** 연구실 안내 줄 (calc.rune.labHow.<키>) */
-const LAB_HOW_KEYS = ['combine', 'single', 'others'] as const;
+const LAB_HOW_KEYS = ['combine', 'others'] as const;
 
 interface LabCardProps {
   attribute: string;
@@ -179,6 +179,11 @@ export default function RunePanel({ values, setValue, tables, descriptions }: Ta
   return (
     <Stack gap="xs">
       <SectionTitle>{translate('calc.rune.levelsTitle')}</SectionTitle>
+      <List size="sm" spacing={2}>
+        {(translate('calc.rune.hint', { returnObjects: true }) as unknown as string[]).map((line) => (
+          <List.Item key={line}>{line}</List.Item>
+        ))}
+      </List>
       <Box ref={ref}>
         {hexagon ? (
           <Box pos="relative" w={HEX_WIDTH} h={HEX_HEIGHT} mx="auto">
@@ -207,13 +212,26 @@ export default function RunePanel({ values, setValue, tables, descriptions }: Ta
           </SimpleGrid>
         )}
       </Box>
-      <Text size="sm">{translate('calc.rune.hint')}</Text>
 
       {/* 속성 룬 연구소: 열렸으면 입력, 안 열렸으면 언제 열리는지 (속성 룬 6개 모두 최대 레벨) */}
       <SectionTitle>{translate('calc.rune.labTitle')}</SectionTitle>
       {labUnlocked ? (
         <>
-          <Text size="sm">{translate('calc.rune.labHint')}</Text>
+          <List size="sm" spacing={2}>
+            {(translate('calc.rune.labHint', { returnObjects: true }) as unknown as string[]).map((line) => (
+              <List.Item key={line}>{line}</List.Item>
+            ))}
+          </List>
+          <Stack gap={2}>
+            <Text size="sm" fw={600}>
+              {translate('calc.rune.labHowTitle')}
+            </Text>
+            <List size="sm" spacing={2}>
+              {LAB_HOW_KEYS.map((key) => (
+                <List.Item key={key}>{translate(`calc.rune.labHow.${key}`)}</List.Item>
+              ))}
+            </List>
+          </Stack>
           <SimpleGrid type="container" cols={PANEL.LAB_GRID_COLUMNS} spacing="sm">
             {LAB.ATTRIBUTES.map((attribute) => (
               <LabCard
@@ -227,16 +245,6 @@ export default function RunePanel({ values, setValue, tables, descriptions }: Ta
               />
             ))}
           </SimpleGrid>
-          <Stack gap={2}>
-            <Text size="sm" fw={600}>
-              {translate('calc.rune.labHowTitle')}
-            </Text>
-            <List size="sm" spacing={2}>
-              {LAB_HOW_KEYS.map((key) => (
-                <List.Item key={key}>{translate(`calc.rune.labHow.${key}`)}</List.Item>
-              ))}
-            </List>
-          </Stack>
         </>
       ) : (
         <Text size="sm">{translate('calc.rune.labLocked')}</Text>

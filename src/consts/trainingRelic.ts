@@ -30,6 +30,8 @@ export const TRAINING_RELIC_CONSTS = {
     /** 화면: 미보유 유물 카드 흐림, 아이콘 크기 (px) */
     UNOWNED_OPACITY: 0.5,
     OWNED_OPACITY: 1,
+    /** 최고 등급 고르기 칸 폭 (px): 뽑은 개수, 유물의 축복과 한 줄에 놓는다 */
+    MAX_GRADE_SELECT_WIDTH: 120,
     ICON_SIZE: 48,
     /**
      * 등급별 유물 강화 1번당 유물의 축복. 출처: 서버 수치표 캐시에서 만든 statMeta.json 의 labels.relicExpPerEnh

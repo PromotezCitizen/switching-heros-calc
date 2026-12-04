@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Combobox, Select, TextInput, type SelectProps } from '@mantine/core';
 
 type SelectData = SelectProps['data'];
+/** 크기를 안 주면 xs: 누르기 전 칸 (TextInput, 테마 기본 xs) 과 누른 뒤 Select (테마 기본 없음) 의 크기를 같게 */
+const DEFAULT_SIZE = 'xs';
 
 /** 고른 값의 표시 글 (선택지가 글 / {value, label} / 묶음 어느 모양이든) */
 function selectedLabel(data: SelectData, value: string): string {
@@ -24,12 +26,13 @@ function selectedLabel(data: SelectData, value: string): string {
  */
 export default function LazySelect(props: SelectProps) {
   const [opened, setOpened] = useState(false);
+  const size = props.size ?? DEFAULT_SIZE;
   if (opened) {
     // 한 번 연 뒤에는 드롭다운을 그대로 둔다. 닫힐 때 가벼운 칸으로 되돌리면, 선택지를 누르는 순간 닫힘이 먼저 처리돼
     // 드롭다운이 값을 넘기기 전에 사라져 고른 값이 들어가지 않는다
-    return <Select {...props} defaultDropdownOpened autoFocus />;
+    return <Select {...props} size={size} defaultDropdownOpened autoFocus />;
   }
-  const { label, placeholder, disabled, style, size, value, data } = props;
+  const { label, placeholder, disabled, style, value, data } = props;
   const open = () => {
     if (!disabled) setOpened(true);
   };

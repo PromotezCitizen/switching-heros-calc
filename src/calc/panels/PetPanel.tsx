@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Group, Image, NumberInput, Stack, Text } from '@mantine/core';
+import { Button, Card, Group, Image, List, NumberInput, Stack, Text } from '@mantine/core';
 import AutoGrid from '@/components/AutoGrid';
 import SectionTitle from '@/components/SectionTitle';
 import { CONSTS } from '@/CONSTS';
@@ -33,8 +33,14 @@ import StatValueRows from '@/calc/panels/heroWeaponCardPet/StatValueRows';
 const { GRADE_STAR_SEPARATOR, ATTRIBUTE_ICONS } = CONSTS.heroWeaponCardPet;
 const { THUMBNAIL_PREFIX, REGION } = CONSTS.heroWeaponCardPet.pet;
 const REGION_ATTRIBUTES = REGION.ATTRIBUTES;
-const { CARD_ICON_SIZE, PET_SLOT_WIDTH, UNUSED_OPACITY, REGION_INPUT_WIDTH } = CONSTS.heroWeaponCardPet.ui;
-const { CARD_MIN_WIDTH } = CONSTS.display;
+const {
+  CARD_ICON_SIZE,
+  PET_SLOT_WIDTH,
+  OWNED_PET_CARD_MIN_WIDTH,
+  PET_OPTION_VALUE_WIDTH,
+  UNUSED_OPACITY,
+  REGION_INPUT_WIDTH,
+} = CONSTS.heroWeaponCardPet.ui;
 /** 상태이상 리더 효과: pet_hero_<attack|skill>_<blind|shock|stun> (값1 = 횟수·확률, 값2 = 초, 추정) */
 const AILMENT_LEADER_PATTERN = /^pet_hero_(attack|skill)_(\w+)$/;
 /** 펫 옵션 고르기 칸 이름: 값은 옆 칸에 있으니 " N% 증가" 를 뺌 (기존 petOptionLabel) */
@@ -43,13 +49,21 @@ const OPTION_LABEL_TAIL = /\s*\{0\}%?\s*(증가)?\s*$/;
 const PET_SLOT_FIELDS = PET_SLOT_NUMBERS.map(petSlotField);
 
 function petOptionLabel(descriptions: StatDescriptions, stat: string): string {
-  return statDescription(descriptions, stat).replace(OPTION_LABEL_TAIL, '').replace('{0}', 'N');
+  return statDescription(descriptions, stat)
+    .replace(OPTION_LABEL_TAIL, '')
+    .replace('{0}', 'N')
+    .replace(ATTRIBUTE_HERO_PREFIX, '');
 }
 
 /** 장착 칸 하나가 읽는 옵션 칸 이름 (능력치 · 값) */
 function petOptionFields(slot: number): string[] {
   return PET_OPTION_NUMBERS.flatMap((number) => [petOptionStatField(slot, number), petOptionValueField(slot, number)]);
 }
+
+/** 장착 안내 줄 (calc.pet.equipHelp.<키>) */
+const EQUIP_HELP_KEYS = ['pick', 'counted'] as const;
+/** 리더 효과와 장착 옵션 글 앞의 대상 속성 ("불 속성 히어로의 ", "물 속성 히어로가 "). 늘 펫과 같은 속성이라 빼고 안내 한 줄 (attributeHelp) 로 둔다 */
+const ATTRIBUTE_HERO_PREFIX = /^\S+ 속성 히어로(의|가) /;
 
 /** 펫 이름·속성 아이콘·리더 효과 글 (보유 카드·장착 칸이 같이 쓴다) */
 function usePetText(descriptions: StatDescriptions) {
@@ -62,7 +76,11 @@ function usePetText(descriptions: StatDescriptions) {
   const leaderEffectText = (row: TableRow) => {
     const match = AILMENT_LEADER_PATTERN.exec(row.leaderStatType);
     if (!match)
-      return lineText(descriptions, { source: '', stat: row.leaderStatType, value: Number(row.leaderStatValue1) });
+      return lineText(descriptions, {
+        source: '',
+        stat: row.leaderStatType,
+        value: Number(row.leaderStatValue1),
+      }).replace(ATTRIBUTE_HERO_PREFIX, '');
     return translate('calc.pet.leaderAilment', {
       kind: translate(`calc.pet.ailmentKinds.${match[1]}`),
       count: row.leaderStatValue1,
@@ -138,12 +156,15 @@ const OwnedPetCard = memo(function OwnedPetCard({
             ))}
           </Group>
         )}
-        <Text size="sm">
-          {row
-            ? lineText(descriptions, { source: '', stat: row.passiveStatType, value: Number(row.passiveStatValue) })
-            : translate('calc.pet.notOwned')}
-        </Text>
-        {row && <Text size="sm">{translate('calc.pet.leaderEffect', { effect: leaderEffectText(row) })}</Text>}
+        {/* 보유 효과와 리더 효과 두 줄은 붙여서 (카드 Stack 간격 xs 대신 2px) */}
+        <Stack gap={2} align="center">
+          <Text size="sm">
+            {row
+              ? lineText(descriptions, { source: '', stat: row.passiveStatType, value: Number(row.passiveStatValue) })
+              : translate('calc.pet.notOwned')}
+          </Text>
+          {row && <Text size="sm">{leaderEffectText(row)}</Text>}
+        </Stack>
       </Stack>
     </Card>
   );
@@ -238,6 +259,7 @@ const PetSlotCard = memo(function PetSlotCard(props: PetSlotCardProps) {
           valueLabel={(number) => translate('calc.pet.optionValueLabel', { slot, number })}
           valuePlaceholder={translate('calc.pet.valuePlaceholder')}
           usableCount={petOptionCount(cardValues, tables, petId)}
+          valueWidth={PET_OPTION_VALUE_WIDTH}
         />
         {petId && !row && <Text size="sm">{translate('calc.pet.optionNote')}</Text>}
       </Stack>
@@ -257,7 +279,12 @@ export default function PetPanel({ values, setValue, tables, descriptions }: Tab
   return (
     <Stack gap="md">
       <SectionTitle>{translate('calc.pet.ownedTitle')}</SectionTitle>
-      <AutoGrid minItemWidth={CARD_MIN_WIDTH.medium} gap="var(--mantine-spacing-sm)">
+      <List size="sm" spacing={2}>
+        <List.Item>{translate('calc.pet.attributeHelp')}</List.Item>
+        <List.Item>{translate('calc.pet.ownedHelp')}</List.Item>
+        <List.Item>{translate('calc.pet.cardLinesHelp')}</List.Item>
+      </List>
+      <AutoGrid minItemWidth={OWNED_PET_CARD_MIN_WIDTH} gap="var(--mantine-spacing-sm)">
         {groups.map((group) => (
           <OwnedPetCard
             key={group.key}
@@ -269,9 +296,13 @@ export default function PetPanel({ values, setValue, tables, descriptions }: Tab
           />
         ))}
       </AutoGrid>
-      <Text size="sm">{translate('calc.pet.ownedHelp')}</Text>
 
       <SectionTitle>{translate('calc.pet.equipTitle')}</SectionTitle>
+      <List size="sm" spacing={2}>
+        {EQUIP_HELP_KEYS.map((key) => (
+          <List.Item key={key}>{translate(`calc.pet.equipHelp.${key}`)}</List.Item>
+        ))}
+      </List>
       <HorizontalScrollRow itemWidth={PET_SLOT_WIDTH}>
         {PET_SLOT_NUMBERS.map((slot) => {
           const petId = values[petSlotField(slot)] ?? '';
@@ -291,7 +322,6 @@ export default function PetPanel({ values, setValue, tables, descriptions }: Tab
           );
         })}
       </HorizontalScrollRow>
-      <Text size="sm">{translate('calc.pet.equipHelp')}</Text>
 
       {/* 펫 지역: 열렸으면 입력, 안 열렸으면 언제 열리는지 (2성 SSS 펫 1마리 이상) */}
       <SectionTitle>{translate('calc.pet.regionTitle')}</SectionTitle>

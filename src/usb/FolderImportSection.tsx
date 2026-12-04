@@ -10,7 +10,12 @@ import { CONSTS } from '@/CONSTS';
 import { useStatTables } from '@/data/statTables';
 import { useCalcStore } from '@/store/useCalcStore';
 import SaveImportNotes from '@/usb/SaveImportNotes';
-import { importSaveFiles, missingSaveKinds, saveFileNames } from '@/usb/saveImport/readSaveFiles';
+import {
+  importSaveFiles,
+  missingSaveKinds,
+  replaceImportedValues,
+  saveFileNames,
+} from '@/usb/saveImport/readSaveFiles';
 import { importRecordValues } from '@/load/importRecord';
 
 const { SAVE_IMPORT_TABLES, FOLDER_STEP_COUNT, SAVE_TOOL_PATH, SAVE_TOOL_FILE_NAME } = CONSTS.usb;
@@ -53,7 +58,10 @@ export default function FolderImportSection() {
           : []),
         ...outcome.notes,
       ];
-      setValues({ ...outcome.storeValues, ...importRecordValues(importNotes) });
+      setValues({
+        ...replaceImportedValues(useCalcStore.getState().values, outcome.storeValues),
+        ...importRecordValues(importNotes),
+      });
       setNotes(importNotes);
       setMessage(translate('usb.folder.importDone', { count: outcome.count }));
     } catch (error) {

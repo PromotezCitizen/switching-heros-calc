@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { SAVE_FILE_KINDS } from '@/usb/saveImport/importSave';
-import { missingSaveKinds, saveFileFor, saveFileNames } from '@/usb/saveImport/readSaveFiles';
+import { missingSaveKinds, replaceImportedValues, saveFileFor, saveFileNames } from '@/usb/saveImport/readSaveFiles';
+
+describe('저장 값 기준으로 넣기 (replaceImportedValues)', () => {
+  it('불러온 칸과 같은 종류인데 저장에 없는 칸은 비우고, 불러오지 않는 칸은 그대로', () => {
+    const current = {
+      'calc.mastery_3': '20',
+      'calc.mastery_9': '5',
+      'calc.killerActive': 'true',
+      'calc.skillPerk_7_1': '2',
+    };
+    const imported = {
+      'calc.mastery_3': '10',
+      'calc.presetOverrides': JSON.stringify({ 4: { skillPerk_1_2: '1' } }),
+    };
+    expect(replaceImportedValues(current, imported)).toEqual({
+      ...imported,
+      'calc.mastery_9': '',
+      'calc.skillPerk_7_1': '',
+    });
+  });
+});
 
 describe('저장 파일 고르기 (USB · 폴더 공통)', () => {
   const all = SAVE_FILE_KINDS.map((kind) => `data_a_20261106_${kind}.json`);

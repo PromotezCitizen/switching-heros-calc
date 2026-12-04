@@ -10,7 +10,6 @@ import { SLIDE_TAB_STYLE } from '@/components/slideTabs';
 import SlideTabsList from '@/components/SlideTabsList';
 import { heroByName } from '@/calc/sources/heroWeaponCardPet/shared';
 import { HeroImage } from '@/calc/sources/hero/HeroPicker';
-import { masteryLevel, masteryTraits, plainNumber, type MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
 import {
   SKILL_EQUIP_SLOT_NUMBERS,
   secondSkillEquipField,
@@ -47,7 +46,6 @@ import {
 } from '@/usb/saveImport/contentPresets';
 
 const { HERO_1, HERO_2 } = CONSTS.hero.FIELDS;
-const { MASTERY_GROUPS } = CONSTS.masteryRuneBuff;
 const { CARD_ICON_PREFIX } = CONSTS.heroWeaponCardPet.card;
 const { THUMBNAIL_PREFIX } = CONSTS.heroWeaponCardPet.pet;
 const { SKILL_PERK_TARGET_LEVELS } = CONSTS.usb;
@@ -198,16 +196,6 @@ function skillPerkCount(values: CalcValues, skillId: string): number {
   return SKILL_PERK_TARGET_LEVELS.filter((level) => values[`skillPerk_${skillId}_${level}`]).length;
 }
 
-/** 묶음별 쓴 특성 포인트, 얼티밋 제외 (게임 프리셋 화면의 숫자와 같음) */
-function normalPointsByGroup(traits: MasteryTrait[], values: CalcValues): Record<string, number> {
-  const points: Record<string, number> = {};
-  for (const trait of traits) {
-    if (trait.ultimate) continue;
-    points[trait.group] = (points[trait.group] ?? 0) + trait.needPoint * masteryLevel(values, trait);
-  }
-  return points;
-}
-
 /** 장착 펫 옵션 효과 글 (펫 탭 계산과 같은 조건: 열린 옵션 수, 그 펫의 선택지에 있는 능력치, 값이 있는 것만) */
 function petOptionTexts(
   values: CalcValues,
@@ -321,7 +309,6 @@ function PresetContents({
     .sort((left, right) => right.markCount - left.markCount);
   const skillNames = new Map(tableRows(tables.Skill).map((row) => [row.skillId, row.name]));
   const weaponRows = tableRows(tables.WeaponChar);
-  const masteryPoints = normalPointsByGroup(masteryTraits(tables.Mastery), values);
   const sectionTitle = (key: string) => (
     <Text fw={600} size="sm">
       {translate(`account.preset.${key}`)}
@@ -375,14 +362,6 @@ function PresetContents({
             </Group>
           ))}
         </Stack>
-      </Group>
-      {sectionTitle('mastery')}
-      <Group gap="lg">
-        {MASTERY_GROUPS.map((group) => (
-          <Text key={group} size="sm">
-            {translate(`calc.mastery.groups.${group}`)} {plainNumber(masteryPoints[group] ?? 0)}
-          </Text>
-        ))}
       </Group>
       {sectionTitle('card')}
       <Group gap="md" align="flex-start">
@@ -443,10 +422,9 @@ function PresetContents({
   );
 }
 
-/** 기본 정보 안 프리셋 내용 칸: 프리셋 줄에서 고른 프리셋의 히어로, 무기, 스킬과 문양 수, 특성 포인트, 카드, 펫 (게임 프리셋 화면 배치) */
+/** 기본 정보 안 프리셋 내용 칸: 프리셋 줄에서 고른 프리셋의 히어로, 무기, 스킬과 문양 수, 카드, 펫 (게임 프리셋 화면 배치) */
 export function PresetDetailFields() {
   const { t: translate } = useTranslation();
-  const linkedText = useLinkedText();
   const { values, entries } = usePresetState();
   const loaded = useStatTables(TABLE_NAMES);
   const descriptions = useJsonData<StatDescriptions>('statDescriptions.json');
@@ -468,11 +446,6 @@ export function PresetDetailFields() {
           {shown && <PresetMarks entry={shown} />}
         </Group>
         <Text size="xs">{translate('account.preset.detailHint')}</Text>
-        {shown && (
-          <Text size="sm">
-            {translate('account.preset.linked')}: {linkedText(shown)}
-          </Text>
-        )}
         {loaded.status === 'ready' && descriptions.status === 'ready' && (
           <PresetContents values={values} tables={loaded.data} descriptions={descriptions.data} />
         )}

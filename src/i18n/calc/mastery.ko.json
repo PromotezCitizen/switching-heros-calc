@@ -30,7 +30,6 @@
   "lockedViolations": "앞 단계 조건을 못 채운 특성: {{names}}",
   "maxLevel": "/ {{max}}",
   "totalsTitle": "찍은 특성의 능력치 합계",
-  "totalsOpen": "펼쳐 보기",
   "totalsStat": "스탯",
   "totalsValue": "합계",
   "totalsEmpty": "찍은 특성이 없어요",

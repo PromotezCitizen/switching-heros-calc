@@ -24,6 +24,9 @@ const { INHERIT_ROWS, BOOK_ICONS } = CONSTS.heroWeaponCardPet.library;
 const { CARD_ICON_SIZE, BOOK_CARD_MIN_WIDTH, LINK_LEVEL_INPUT_WIDTH } = CONSTS.heroWeaponCardPet.ui;
 const INHERIT_ROW_NUMBERS = Array.from({ length: INHERIT_ROWS }, (_, index) => index + 1);
 
+/** 책 효과 문구 앞의 "검사 히어로의 " (카드에 책 이름이 있어 뺀다) */
+const JOB_HERO_PREFIX = /^\S+ 히어로의 /;
+
 /** 히어로의 기록: 기록 보관소 (책 4권 레벨, 보관소 레벨은 자동) + 전승된 능력 */
 export default function LibraryPanel({ values, setValue, tables, descriptions }: TabPanelProps) {
   const { t: translate } = useTranslation();
@@ -69,7 +72,12 @@ export default function LibraryPanel({ values, setValue, tables, descriptions }:
                   }}
                 />
                 <Text size="xs" ta="center">
-                  {sum ? lineText(descriptions, { source: book, stat: bookStat(job), value: sum }) : '-'}
+                  {sum
+                    ? lineText(descriptions, { source: book, stat: bookStat(job), value: sum }).replace(
+                        JOB_HERO_PREFIX,
+                        '',
+                      )
+                    : '-'}
                 </Text>
               </Stack>
             </Card>

@@ -226,7 +226,6 @@
       "hero": "히어로, 무기",
       "weaponNone": "안 낌",
       "skill": "스킬 (숫자 = 문양 수)",
-      "mastery": "특성 포인트 (얼티밋 제외)",
       "card": "카드",
       "cardSet": "세트 효과",
       "setCount": "{{name}} {{count}}개",

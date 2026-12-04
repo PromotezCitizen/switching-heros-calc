@@ -5,7 +5,7 @@
  */
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Group, Image, NumberInput, Paper, Stack, Text, Title } from '@mantine/core';
+import { Group, Image, List, NumberInput, Paper, Stack, Text, Title } from '@mantine/core';
 import AutoGrid from '@/components/AutoGrid';
 import { CONSTS } from '@/CONSTS';
 import type { StatTables } from '@/data/statTables';
@@ -40,6 +40,10 @@ function figureIcon(figureId: string): string | null {
   const imageNumber = imageName?.split('_').pop();
   return imageNumber ? iconUrl(`${ICON_FOLDER}/${ICON_PREFIX}${imageNumber.padStart(ICON_DIGITS, '0')}`) : null;
 }
+
+/** 안내 줄 (calc.figure.help.<키>) · 등급별 레벨 계산 줄 (calc.figure.grades.<키>) */
+const HELP_KEYS = ['input', 'heroOnly', 'excluded'] as const;
+const GRADE_KEYS = ['DC', 'BAS', 'supreme', 'gacha', 'mine', 'overToDmg'] as const;
 
 /** 피규어 효과 값의 퍼센트 이름 (그 밖의 이름은 수만 보인다) */
 const PERCENT_STAT_PREFIX = '_per_';
@@ -158,7 +162,21 @@ export default function FigurePanel({ values, setValue, tables, descriptions }: 
   ];
   return (
     <Stack gap="md">
-      <Text size="sm">{translate('calc.figure.help')}</Text>
+      <List size="sm" spacing={2}>
+        {HELP_KEYS.map((key) => (
+          <List.Item key={key}>{translate(`calc.figure.help.${key}`)}</List.Item>
+        ))}
+      </List>
+      <Stack gap={2}>
+        <Text size="sm" fw={600}>
+          {translate('calc.figure.gradeTitle')}
+        </Text>
+        <List size="sm" spacing={2}>
+          {GRADE_KEYS.map((key) => (
+            <List.Item key={key}>{translate(`calc.figure.grades.${key}`)}</List.Item>
+          ))}
+        </List>
+      </Stack>
       {groups.map((group) => (
         <Stack key={group.key} gap="xs">
           <Title order={5}>{translate(`calc.figure.groups.${group.key}`, { count: group.items.length })}</Title>

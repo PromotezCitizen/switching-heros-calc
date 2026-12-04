@@ -121,11 +121,11 @@ describe('히어로 선택', () => {
 describe('베르 각성 단계', () => {
   it('단계 288개, 등급 35개, 등급별 별', () => {
     const stages = awakenStages(tables);
-    expect(stages.length).toBe(1116);
+    expect(stages.length).toBe(1566);
     const grades = awakenGradeChoices(stages);
-    expect(grades.length).toBe(127);
+    expect(grades.length).toBe(177);
     expect(grades.slice(0, 8)).toEqual(['D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'R']);
-    expect(grades.at(-1)).toBe('MAX100');
+    expect(grades.at(-1)).toBe('MAX150');
     expect(awakenStarChoices(stages, 'LR')).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8']);
     expect(awakenStarChoices(stages, 'D')).toEqual(['0', '1']);
   });

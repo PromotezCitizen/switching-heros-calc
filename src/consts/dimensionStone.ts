@@ -20,7 +20,7 @@ export const DIMENSION_STONE_CONSTS = {
   /** 세트 행의 parts 값. 세트 k 단계 = 10칸의 가장 낮은 레벨이 그 행 enhCostVal (5k) 이상, 재료 없음 */
   SET_PART: 'All',
   /** 슬롯 레벨 최대 (AlchemySlot 부위 행 lv 끝) */
-  MAX_SLOT_LEVEL: 1800,
+  MAX_SLOT_LEVEL: 2200,
   /** 돌 N 등급의 파편 수 = 8^(N − 1) (BoxInfo itemCnt, 표 값과 최대 0.08% 차) */
   STONE_BASE: 8,
   MIN_STONE_GRADE: 1,

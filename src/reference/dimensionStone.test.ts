@@ -30,18 +30,18 @@ describe('tableNumberLog', () => {
 });
 
 describe('슬롯 비용 (AlchemySlot)', () => {
-  it('레벨 1800 까지, 세트 360 단계 (5, 10 ... 1800)', () => {
-    expect(costs.maxLevel).toBe(1800);
-    expect(costs.setLevels.length).toBe(360);
+  it('레벨 2200 까지, 세트 440 단계 (5, 10 ... 2200)', () => {
+    expect(costs.maxLevel).toBe(2200);
+    expect(costs.setLevels.length).toBe(440);
     expect(costs.setLevels[0]).toBe(5);
-    expect(costs.setLevels[359]).toBe(1800);
+    expect(costs.setLevels[439]).toBe(2200);
   });
 
   it('레벨 0 → 3 = 1 + 4 + 16, 보유 5 를 빼면 16', () => {
     expect(fragmentsNeededLog(costs, 0, 3, -Infinity)).toBeCloseTo(Math.log10(21), 12);
     expect(fragmentsNeededLog(costs, 0, 3, Math.log10(5))).toBeCloseTo(Math.log10(16), 12);
     expect(fragmentsNeededLog(costs, 0, 3, Math.log10(21))).toBe(-Infinity);
-    expect(fragmentsNeededLog(costs, 1799, 1801, -Infinity)).toBeNull();
+    expect(fragmentsNeededLog(costs, 2199, 2201, -Infinity)).toBeNull();
   });
 });
 

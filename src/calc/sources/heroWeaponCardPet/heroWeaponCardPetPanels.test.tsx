@@ -92,9 +92,10 @@ describe('히어로의 기록·무기·카드·펫·광산 화면', () => {
 
   it('펫: 등급 버튼은 같은 성을 유지하고, 리더 버튼은 켜고 끈다', () => {
     const setValue = renderTab('pet', { ...EXPECTED_FROM_HTML.pet.values });
-    // 리더 효과는 보유 펫 카드마다 나온다 (장착 칸에는 다시 쓰지 않음)
-    expect(screen.getAllByText(/^리더 효과: /).length).toBeGreaterThan(0);
+    // 카드 둘째 줄이 리더 효과라는 안내가 있고, 카드 글에는 "리더 효과:" 머리말이 없다
+    expect(screen.getByText(/^카드의 첫 줄은 가지고 있으면 들어가는 보유 효과/)).toBeTruthy();
     const commy = screen.getAllByText('코미')[0].closest('.mantine-Card-root') as HTMLElement;
+    expect(commy.textContent).not.toContain('리더 효과:');
     fireEvent.click(Array.from(commy.querySelectorAll('button')).find((button) => button.textContent === 'B')!);
     expect(setValue).toHaveBeenCalledWith('pet_1', 'B_2');
     fireEvent.click(screen.getAllByText('리더')[0]);

@@ -21,7 +21,7 @@
     "alreadyEnough": "보유 파편으로 가능",
     "noStone": "불가",
     "beyondMax": "최대",
-    "badLevel": "0 ~ 1800",
+    "badLevel": "0 ~ 2200",
     "badHeld": "예: 1.23AB",
     "setTitle": "세트",
     "setNow": "현재 세트 {{set}} (T{{min}})",

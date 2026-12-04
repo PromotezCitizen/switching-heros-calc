@@ -94,7 +94,18 @@ describe('스킬 문양 가져오기 (skillRuneValues)', () => {
 
   it('프리셋이 문양 세트를 고르지 않은 스킬은 세트 0 을 쓴다 (다른 세트로 대신하지 않음)', () => {
     const result = skillRuneValues(
-      skillSave([[LASER_SHOT, [[0, [5, 0, 0, 0, 0, 0, 0]], [1, [1, 0, 0, 0, 0, 0, 0]]]]], []),
+      skillSave(
+        [
+          [
+            LASER_SHOT,
+            [
+              [0, [5, 0, 0, 0, 0, 0, 0]],
+              [1, [1, 0, 0, 0, 0, 0, 0]],
+            ],
+          ],
+        ],
+        [],
+      ),
       RUNE,
       PRESET,
       SLOT1_HERO,

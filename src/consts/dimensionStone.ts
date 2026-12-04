@@ -24,7 +24,7 @@ export const DIMENSION_STONE_CONSTS = {
   /** 돌 N 등급의 파편 수 = 8^(N − 1) (BoxInfo itemCnt, 표 값과 최대 0.08% 차) */
   STONE_BASE: 8,
   MIN_STONE_GRADE: 1,
-  MAX_STONE_GRADE: 874,
+  MAX_STONE_GRADE: 994,
   /** 돌 1개의 파편은 1개씩 10부위 중 무작위 한 곳에 들어간다 → 한 부위 평균 = 합계 / 10 */
   PART_SHARE: 10,
   /** 한 부위가 받는 양의 흔들림 (80000번 무작위 배분의 표준편차 / 평균, 계산값 %) */
@@ -33,11 +33,11 @@ export const DIMENSION_STONE_CONSTS = {
   STEPS_AHEAD: 5,
   /** 보여 줄 세트 효과 스탯 (공격력 세트만) */
   SHOWN_SET_STAT: '_per_attackDamage',
-  /** 연성 레벨 → 돌: 200 부터 3레벨마다 등급 +1, 확률 (%) 은 0.001, 0.002, 0.004 반복, 마지막 2819 는 0.001 (AlchemyLevel) */
+  /** 연성 레벨 → 돌: 200 부터 3레벨마다 등급 +1, 확률 (%) 은 0.001, 0.002, 0.004 반복, 마지막 3179 는 0.001 (AlchemyLevel) */
   ALCHEMY_STONE_START_LEVEL: 200,
   ALCHEMY_LEVELS_PER_GRADE: 3,
   ALCHEMY_STONE_PROBS: [0.001, 0.002, 0.004] as readonly number[],
-  ALCHEMY_MAX_LEVEL: 2819,
+  ALCHEMY_MAX_LEVEL: 3179,
   ALCHEMY_LAST_LEVEL_PROB: 0.001,
   /** 연성 1번마다 0~100 난수 <= 확률 x 버프 배수 이면 돌 1개. 차원의 돌 버프 (ItemBuffFragment, 확률 +100%) 의 배수 */
   BUFF_MULTIPLIER: 2,

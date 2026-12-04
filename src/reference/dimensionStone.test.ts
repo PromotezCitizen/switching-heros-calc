@@ -89,15 +89,15 @@ describe('세트', () => {
 });
 
 describe('연성에서 나오는 돌', () => {
-  it('200 부터 3레벨마다 등급 +1, 확률 0.001 0.002 0.004 반복, 2819 는 0.001', () => {
+  it('200 부터 3레벨마다 등급 +1, 확률 0.001 0.002 0.004 반복, 3179 는 0.001', () => {
     expect(alchemyStone(199, false)).toBeNull();
     expect(alchemyStone(200, false)).toEqual({ grade: 1, chancePercent: 0.001, alchemiesPerStone: 100000 });
     expect(alchemyStone(202, false)!.chancePercent).toBe(0.004);
     expect(alchemyStone(203, false)!.grade).toBe(2);
-    expect(alchemyStone(2819, false)).toEqual({ grade: 874, chancePercent: 0.001, alchemiesPerStone: 100000 });
+    expect(alchemyStone(3179, false)).toEqual({ grade: 994, chancePercent: 0.001, alchemiesPerStone: 100000 });
     expect(alchemyStone(201, true)!.chancePercent).toBe(0.004);
     expect(minAlchemyLevelFor(1)).toBe(200);
     expect(minAlchemyLevelFor(119)).toBe(554);
-    expect(alchemyStone(minAlchemyLevelFor(874), false)!.grade).toBe(874);
+    expect(alchemyStone(minAlchemyLevelFor(994), false)!.grade).toBe(994);
   });
 });

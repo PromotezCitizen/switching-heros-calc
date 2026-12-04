@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Group, NumberInput, Stack, Text } from '@mantine/core';
+import { Group, List, NumberInput, Stack, Text } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
 import { FlagField } from '@/components/StoreFields';
 import {
@@ -28,6 +28,11 @@ export default function SoulForgePanel({ values, setValue, tables, descriptions 
   const slotRows = soulForgeLevelRows(tables, level).slice(1);
   return (
     <Stack gap="xs">
+      <List size="sm" spacing={2}>
+        {(translate('calc.soulForge.slotHelp', { returnObjects: true }) as unknown as string[]).map((line) => (
+          <List.Item key={line}>{line}</List.Item>
+        ))}
+      </List>
       <Group gap="xs" align="flex-end">
         <NumberInput
           label={translate('calc.soulForge.level')}
@@ -45,7 +50,6 @@ export default function SoulForgePanel({ values, setValue, tables, descriptions 
       </Group>
       {slotRows.length > 0 && (
         <>
-          <Text size="sm">{translate('calc.soulForge.slotHelp', { level })}</Text>
           {slotRows.map((row) => (
             <FlagField
               key={row.statIdx}

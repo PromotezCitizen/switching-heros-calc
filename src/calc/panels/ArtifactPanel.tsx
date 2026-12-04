@@ -1,6 +1,6 @@
 /** 연성 "능력치 합계" 15줄: 게임 목록과 같은 순서의 세로 목록 */
 import { useTranslation } from 'react-i18next';
-import { Stack, Text } from '@mantine/core';
+import { List, Stack } from '@mantine/core';
 import { GameNumberRow, NumberField } from '@/components/StoreFields';
 import { CONSTS } from '@/CONSTS';
 import { CALC_KEY_PREFIX } from '@/calc/storeKeys';
@@ -10,9 +10,11 @@ export default function ArtifactPanel() {
   const { t: translate } = useTranslation();
   return (
     <Stack gap="xs">
-      <Text size="sm" mb="xs">
-        {translate('calc.artifact.help')}
-      </Text>
+      <List size="sm" spacing={2} mb="xs">
+        {(translate('calc.artifact.help', { returnObjects: true }) as unknown as string[]).map((line) => (
+          <List.Item key={line}>{line}</List.Item>
+        ))}
+      </List>
       {ARTIFACT_TOTAL_FIELDS.map((field) => (
         <GameNumberRow
           key={field.id}

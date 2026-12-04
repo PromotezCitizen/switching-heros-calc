@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { List, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { DUNGEON_LINKS, relicLinkFieldId } from '@/calc/sources/trainingRelic/relic';
 import type { TabPanelProps } from '@/calc/types';
 
@@ -7,6 +7,8 @@ import type { TabPanelProps } from '@/calc/types';
 const PET_RESCUE_ATTRIBUTES = [1, 2, 3] as const;
 const petRescueField = (attribute: number) => `petRescueBest_${attribute}`;
 const MIN_STAGE = 0;
+/** 안내 줄 (calc.dungeon.help.<키>) */
+const HELP_KEYS = ['input', 'relic', 'attribute', 'adventure'] as const;
 
 /**
  * 던전 기록: 보물 · 무기 · 유물 · 불 · 물 · 땅 던전 클리어 단계 (유물 연동 · 던전 얼티밋이 쓰는 칸, 저장 칸 이름은 relicLink_* 그대로)
@@ -16,7 +18,11 @@ export default function DungeonPanel({ values, setValue }: TabPanelProps) {
   const { t: translate } = useTranslation();
   return (
     <Stack gap="xs">
-      <Text size="sm">{translate('calc.dungeon.help')}</Text>
+      <List size="sm" spacing={2}>
+        {HELP_KEYS.map((key) => (
+          <List.Item key={key}>{translate(`calc.dungeon.help.${key}`)}</List.Item>
+        ))}
+      </List>
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
         {DUNGEON_LINKS.map((field) => {
           const fieldId = relicLinkFieldId(field);

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_PRESET_KEY,
+  loadDefaultChanges,
   presetDiff,
   presetEntries,
   presetValues,
@@ -11,6 +13,7 @@ import {
 const values = {
   charName: '티르',
   mastery_1: '20',
+  currentPreset: '2',
   contentPresets: JSON.stringify({ presetId: 2, bossId: 3, dungeonId1: 6, dungeonId11: 5 }),
   presetOverrides: JSON.stringify({ 6: { mastery_1: '0', mastery_2: '5' }, 3: { charName: '에이카' } }),
 };
@@ -106,5 +109,42 @@ describe('프리셋 바꾸기 (switchPresetChanges)', () => {
 
   it('지금 보이는 프리셋을 누르면 바뀌는 칸 없음', () => {
     expect(switchPresetChanges(imported, 2)).toEqual({});
+  });
+});
+
+describe('기본 프리셋', () => {
+  const imported = {
+    charName: '티르',
+    mastery_1: '20',
+    currentPreset: '2',
+    presetNames: JSON.stringify({ 2: '스테이지', 6: '각던' }),
+    presetOverrides: JSON.stringify({ 6: { mastery_1: '0', mastery_2: '5' } }),
+  };
+  const apply = (base: Record<string, string>, changes: Record<string, string>) => ({ ...base, ...changes });
+  const toDefault = apply(imported, switchPresetChanges(imported, DEFAULT_PRESET_KEY));
+
+  it('처음은 빈 값, 게임 프리셋 값은 그대로 돌아온다', () => {
+    expect(toDefault).toMatchObject({ charName: '', mastery_1: '', shownPreset: String(DEFAULT_PRESET_KEY) });
+    expect(apply(toDefault, switchPresetChanges(toDefault, 6))).toMatchObject({
+      charName: '티르',
+      mastery_1: '0',
+      mastery_2: '5',
+    });
+  });
+
+  it('기본에서 고친 값은 기본에 남고, 게임 프리셋에는 들어가지 않는다', () => {
+    const edited = { ...toDefault, mastery_9: '3' };
+    const at2 = apply(edited, switchPresetChanges(edited, 2));
+    expect(at2.mastery_9).toBe('');
+    expect(apply(at2, switchPresetChanges(at2, DEFAULT_PRESET_KEY)).mastery_9).toBe('3');
+  });
+
+  it('불러오기: 다른 프리셋 값을 기본에 가져오고, 그 프리셋 값은 그대로', () => {
+    const loaded = apply(toDefault, loadDefaultChanges(toDefault, 6));
+    expect(loaded).toMatchObject({ charName: '티르', mastery_1: '0', mastery_2: '5' });
+    const edited = { ...loaded, mastery_1: '7' };
+    const at6 = apply(edited, switchPresetChanges(edited, 6));
+    expect(at6.mastery_1).toBe('0');
+    expect(apply(at6, switchPresetChanges(at6, DEFAULT_PRESET_KEY)).mastery_1).toBe('7');
   });
 });

@@ -3,9 +3,9 @@
  * 파일을 어디서 읽는지만 다르고 (read), 고르는 규칙 · 변환은 같다.
  */
 import { CONSTS } from '@/CONSTS';
-import { CALC_KEY_PREFIX } from '@/calc/storeKeys';
+import { CALC_KEY_PREFIX, storedCalcValuesOf } from '@/calc/storeKeys';
 import type { StatTables } from '@/data/statTables';
-import { PRESET_OVERRIDES_FIELD } from '@/usb/saveImport/contentPresets';
+import { PRESET_OVERRIDES_FIELD, leaveDefaultChanges } from '@/usb/saveImport/contentPresets';
 import {
   importSave,
   missingSaveKeys,
@@ -101,6 +101,10 @@ export function replaceImportedValues(
   const cleared: Record<string, string> = {};
   for (const key of Object.keys(current)) {
     if (!(key in imported) && families.has(keyFamily(key))) cleared[key] = '';
+  }
+  // 기본 프리셋을 보는 중이면 지금 칸 값이 기본 값이라, 덮기 전에 기본 값으로 둔다
+  for (const [key, value] of Object.entries(leaveDefaultChanges(storedCalcValuesOf(current)))) {
+    cleared[CALC_KEY_PREFIX + key] = value;
   }
   return { ...cleared, ...imported };
 }

@@ -8,6 +8,8 @@ import { tableRows, type StatTables } from '@/data/statTables';
 const { STAT_ROW_SELECT_FLEX, STAT_ROW_VALUE_WIDTH } = CONSTS.heroWeaponCardPet.ui;
 const VALUE_PLACEHOLDER = '{0}';
 const SAMPLE_VALUE = 'N';
+/** 목록 맨 앞 '없음' 선택지의 값 (고르면 칸을 비운다, 빈 글은 선택지 값으로 쓸 수 없어 따로 둔다) */
+const NONE_CHOICE = '__none__';
 
 export interface StatChoice {
   value: string;
@@ -42,13 +44,15 @@ interface StatValueRowsProps {
   statLabel: (index: number) => string;
   valueLabel: (index: number) => string;
   valuePlaceholder: string;
+  /** 값 칸 폭 (px). 없으면 STAT_ROW_VALUE_WIDTH */
+  valueWidth?: number;
   /** 이 번호보다 큰 줄은 흐리게 + 입력 막음 (계산에서도 빠짐). 없으면 전부 사용 */
   usableCount?: number;
 }
 
 /** 능력치 고르기 + 값을 한 줄에: [번호] [능력치 ▼] [값] (기존 statRows) */
 export default function StatValueRows(props: StatValueRowsProps) {
-  const { rowNumbers, statField, valueField, values, setValue, choices, noneLabel, usableCount } = props;
+  const { rowNumbers, statField, valueField, values, setValue, choices, noneLabel, usableCount, valueWidth } = props;
   return (
     <>
       {rowNumbers.map((index) => {
@@ -66,18 +70,17 @@ export default function StatValueRows(props: StatValueRowsProps) {
             <LazySelect
               style={{ flex: STAT_ROW_SELECT_FLEX }}
               aria-label={props.statLabel(index)}
-              data={choices}
+              data={[{ value: NONE_CHOICE, label: noneLabel }, ...choices]}
               searchable
-              clearable
               // 펼친 목록은 칸 폭이 아니라 이름 길이만큼 (좁은 칸에서 이름이 여러 줄로 잘리지 않게)
               comboboxProps={{ width: 'max-content', position: 'bottom-start' }}
               placeholder={noneLabel}
               disabled={!usable}
-              value={values[statField(index)] || null}
-              onChange={(selected) => setValue(statField(index), selected ?? '')}
+              value={values[statField(index)] || NONE_CHOICE}
+              onChange={(selected) => setValue(statField(index), selected && selected !== NONE_CHOICE ? selected : '')}
             />
             <TextInput
-              w={STAT_ROW_VALUE_WIDTH}
+              w={valueWidth ?? STAT_ROW_VALUE_WIDTH}
               aria-label={props.valueLabel(index)}
               placeholder={props.valuePlaceholder}
               disabled={!usable}

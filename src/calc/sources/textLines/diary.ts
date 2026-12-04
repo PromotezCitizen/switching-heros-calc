@@ -83,6 +83,8 @@ export interface DiarySlotResult {
   stat: string;
   /** 누적 % (화면 "일기장 효과" 목록의 값) */
   cumulativePercent: number;
+  /** 지금 책의 이 슬롯 최대 레벨 (표 maxLv) */
+  maxLevel: number;
 }
 
 /** 슬롯 12개의 누적 효과. 책 번호가 비어 있거나 0 이면 빈 목록 */
@@ -105,6 +107,7 @@ export function diarySlotResults(values: CalcValues, tables: StatTables): DiaryS
       slot,
       stat: firstCell?.stat ?? '',
       cumulativePercent: (multiplier - 1) * PERCENT_DIVISOR,
+      maxLevel: cells.get(`${currentBook}:${slot}`)?.maxLevel ?? 0,
     });
   }
   return results;

@@ -15,22 +15,33 @@ describe('저장 값 기준으로 넣기 (replaceImportedValues)', () => {
       'calc.mastery_3': '10',
       'calc.presetOverrides': JSON.stringify({ 4: { skillPerk_1_2: '1' } }),
     };
-    expect(replaceImportedValues(current, imported)).toEqual({
+    expect(replaceImportedValues(current, imported)).toMatchObject({
       ...imported,
       'calc.mastery_9': '',
       'calc.skillPerk_7_1': '',
     });
   });
 
-  it('기본 프리셋을 보는 중이면 덮기 전 칸 값 (프리셋마다 달라지는 칸만) 을 기본 값으로 둔다', () => {
+  it('기본 프리셋: 보는 중이면 덮기 전 칸 값을 기본 값으로 두고, 공통 칸을 저장 값으로 채운다', () => {
     const current = {
       'calc.shownPreset': '-1',
-      'calc.presetOverrides': JSON.stringify({ 2: { mastery_1: '3' } }),
       'calc.mastery_9': '5',
+      'calc.relic_1': '50',
       'calc.killerActive': 'true',
     };
-    const result = replaceImportedValues(current, { 'calc.mastery_3': '10', 'calc.shownPreset': '2' });
-    expect(JSON.parse(result['calc.defaultPreset'])).toEqual({ mastery_9: '5' });
+    const result = replaceImportedValues(current, {
+      'calc.mastery_3': '10',
+      'calc.relic_1': '40',
+      'calc.relic_2': '7',
+      'calc.shownPreset': '2',
+      'calc.presetFamilies': JSON.stringify(['mastery_#']),
+    });
+    expect(JSON.parse(result['calc.defaultPreset'])).toEqual({
+      mastery_9: '5',
+      relic_1: '50',
+      relic_2: '7',
+      killerActive: 'true',
+    });
   });
 });
 

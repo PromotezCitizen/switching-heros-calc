@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { Image, Stack, Text, UnstyledButton } from '@mantine/core';
+import { Image, List, Stack, Text, UnstyledButton } from '@mantine/core';
 import AutoGrid from '@/components/AutoGrid';
 import { CONSTS } from '@/CONSTS';
 import { frameOwnedField, frameRows } from '@/calc/sources/providers/frame';
+import { formatLog } from '@/calc/gameNumber';
 import { statDescription } from '@/calc/statText';
 import type { TabPanelProps } from '@/calc/types';
 import { iconUrl } from '@/calc/panels/heroWeaponCardPet/IconPicker';
@@ -23,10 +24,23 @@ export default function FramePanel({ values, setValue, tables, descriptions }: T
   const { t: translate, i18n } = useTranslation();
   const rows = frameRows(tables);
   const ownedCount = rows.filter((row) => values[frameOwnedField(row[ID_COLUMN])] === CHECKED_TEXT).length;
+  // 보유한 테두리마다 공격력 줄이 따로 곱해진다 (계산과 같게): 합친 배율 = Π(1 + 값/100), 증가 % = (배율 − 1) × 100
+  const ownedMultiplier = rows
+    .filter((row) => values[frameOwnedField(row[ID_COLUMN])] === CHECKED_TEXT)
+    .reduce((product, row) => product * (1 + Number(row[VALUE_COLUMN]) / 100), 1);
   return (
     <Stack gap="xs">
-      <Text size="sm">{translate('calc.frame.help')}</Text>
+      <List size="sm" spacing={2}>
+        {(translate('calc.frame.help', { returnObjects: true }) as unknown as string[]).map((line) => (
+          <List.Item key={line}>{line}</List.Item>
+        ))}
+      </List>
       <Text size="sm">{translate('calc.frame.ownedCount', { count: ownedCount, total: rows.length })}</Text>
+      <Text size="sm" fw={700}>
+        {translate('calc.frame.attackTotal', {
+          value: ownedCount > 0 ? formatLog(Math.log10((ownedMultiplier - 1) * 100)) : '0',
+        })}
+      </Text>
       <AutoGrid minItemWidth={TILE_MIN_WIDTH}>
         {rows.map((row) => {
           const id = row[ID_COLUMN];

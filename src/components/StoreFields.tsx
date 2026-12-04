@@ -106,7 +106,8 @@ export function NumberField({
   fallback = 0,
 }: IntegerFieldProps) {
   const [text, setText] = useStoreValue(storeKey);
-  const parsed = text === undefined || text === '' ? NaN : Number(text);
+  // 한 번도 넣지 않았으면 기본값을 보인다. 지운 빈칸은 입력 중에는 빈칸 그대로 두고, 칸을 떠날 때 기본값으로 채운다
+  const parsed = text === undefined ? fallback : text === '' ? '' : Number(text);
   return (
     <NumberInput
       label={hideLabel ? undefined : labelWithHint(label, hint)}
@@ -116,8 +117,14 @@ export function NumberField({
       max={max}
       hideControls
       allowNegative={min < 0}
-      value={Number.isFinite(parsed) ? parsed : fallback}
-      onChange={(next) => setText(String(next))}
+      value={typeof parsed === 'number' && !Number.isFinite(parsed) ? fallback : parsed}
+      onChange={(next) =>
+        // 최대값을 넘으면 최대값으로
+        setText(next === '' ? '' : String(max === undefined ? Number(next) : Math.min(Number(next), max)))
+      }
+      onBlur={() => {
+        if (text === '') setText(String(fallback));
+      }}
     />
   );
 }

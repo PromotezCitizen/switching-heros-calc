@@ -14,7 +14,9 @@ import {
   CURRENT_PRESET_FIELD,
   PRESET_NAMES_FIELD,
   PRESET_OVERRIDES_FIELD,
+  PRESET_FAMILIES_FIELD,
   SHOWN_PRESET_FIELD,
+  overrideFamilies,
   presetDiff,
 } from '@/usb/saveImport/contentPresets';
 import { collectionValues, type AlchemySave, type CollectionProgress } from '@/usb/saveImport/collectionValues';
@@ -62,6 +64,8 @@ interface DefaultRaw {
   heroMineData?: CharSave['heroMineData'];
   trDatas?: ReinforceSave['trDatas'];
   dispatchProgress?: { lv: number };
+  /** 코인 파워 레벨 (5.81 부터, 12-03 저장 75) */
+  coinPowerData?: { lv: number };
   /** 게임 앱 버전 (스토어 버전 5.50 → 5.5, float 이라 5.599999… 처럼 저장됨) */
   _version?: number;
 }
@@ -91,6 +95,8 @@ export interface DefaultPicked {
   heroMineData?: CharSave['heroMineData'];
   trDatas?: ReinforceSave['trDatas'];
   dispatchLevel?: number;
+  /** 코인 파워 레벨 (저장에 없으면 undefined) */
+  coinPowerLevel?: number;
   /** 아티팩트 부위별 보유 차원의 파편 (log10, 부위 이름 → 값). 인벤토리에 없는 부위는 빠진다 */
   fragmentLogs?: Record<string, number>;
 }
@@ -221,6 +227,7 @@ export function pickDefault(raw: DefaultRaw): DefaultPicked {
     heroMineData: raw.heroMineData,
     trDatas: raw.trDatas,
     dispatchLevel: attempt(() => raw.dispatchProgress?.lv),
+    coinPowerLevel: attempt(() => raw.coinPowerData?.lv),
     fragmentLogs: attempt(() => {
       const inventory = readDictionary(raw._newNotInvenDic);
       const entries: [string, number][] = [];
@@ -302,9 +309,12 @@ export function importSave(files: SaveFiles, tables: StatTables, withPresets = t
     values[CURRENT_PRESET_FIELD] = String(presetKey);
     values[SHOWN_PRESET_FIELD] = String(presetKey);
     values[PRESET_OVERRIDES_FIELD] = JSON.stringify(overrides);
+    values[PRESET_FAMILIES_FIELD] = JSON.stringify([...overrideFamilies(overrides)]);
   }
   // 공격력 이벤트 버프. 요정 레벨 · 광고 제거 (요정의 축복 상시) 는 공통 입력 칸으로 (아래)
   putDefined(values, 'attackEventBuff', files.Default.attackBuffOn);
+  // 코인 파워 레벨: 저장에 없으면 (해금 전) 비운다
+  values[CONSTS.providers.coinPower.LEVEL_FIELD] = String(files.Default.coinPowerLevel ?? '');
   const accountValues: Record<string, string> = {};
   putDefined(accountValues, ACCOUNT_KEYS.vipLevel, files.Default.vipLevel);
   // 유저 레벨: 최적 특성의 총 특성 포인트

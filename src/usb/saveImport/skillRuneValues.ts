@@ -107,6 +107,16 @@ export function skillRuneValues(
     values[RUNE_STONE_LEVEL_FIELD] = String(readDictionary(rune.labData.attLvDic).get(0) ?? RUNE_STONE_DEFAULT_LEVEL);
   });
 
+  // 속성 룬 연구실 레벨: attLvDic 키 1 불, 2 물, 3 땅 (LAB.ATTRIBUTES 순서). 저장에 없는 속성은 비운다
+  runSection(notes, '속성 룬 연구실', () => {
+    if (!rune.labData) return;
+    const levels = readDictionary(rune.labData.attLvDic);
+    const { ATTRIBUTES, FIELD_PREFIX } = CONSTS.masteryRuneBuff.LAB;
+    ATTRIBUTES.forEach((attribute, index) => {
+      values[`${FIELD_PREFIX}${attribute}`] = String(levels.get(index + 1) ?? '');
+    });
+  });
+
   // 속성 룬: 코어 레벨, 룬 칸 = 코어 × 10 + 룬 레벨
   runSection(notes, '속성 룬', () => {
     values.rune_core = String(rune.attributeData.coreLv);

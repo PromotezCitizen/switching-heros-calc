@@ -95,6 +95,28 @@ export function runeLabField(attribute: string): string {
   return `${LAB.FIELD_PREFIX}${attribute}`;
 }
 
+/** 속성 룬 연구실 표의 속성마다 최대 레벨 */
+export function runeLabMaxLevel(table: RawTable, attribute: string): number {
+  return tableRows(table)
+    .filter((record) => record[LAB.ATTRIBUTE_COLUMN] === attribute)
+    .reduce((max, record) => Math.max(max, Number(record[LAB.LEVEL_COLUMN]) || 0), 0);
+}
+
+/** 연구실 (속성, 레벨) 행의 보상 스탯과 값. 레벨이 1 미만이거나 행에 보상이 없으면 (레벨 1) null */
+export function runeLabReward(
+  table: RawTable,
+  attribute: string,
+  level: number,
+): { stat: string; value: number } | null {
+  if (level < 1) return null;
+  const row = tableRows(table).find(
+    (record) => record[LAB.ATTRIBUTE_COLUMN] === attribute && Number(record[LAB.LEVEL_COLUMN]) === level,
+  );
+  const value = row ? Number(row[LAB.VALUE_COLUMN]) : 0;
+  if (!row || !row[LAB.STAT_COLUMN] || !value) return null;
+  return { stat: row[LAB.STAT_COLUMN], value };
+}
+
 /**
  * 속성 룬 연구실 줄: 레벨을 넣은 속성마다 표 Lab 의 (속성, 레벨) 행 하나의 보상 스탯 · 값 (게임 T1262 m6782 (다)).
  * 레벨이 비었거나 0 이면 입력 전이라 줄 없음. 행에 보상이 없거나 (레벨 1) 표에 없으면 줄 없음
@@ -103,23 +125,18 @@ export function runeLabLines(values: CalcValues, tables: StatTables, sourceLabel
   const table = tables[LAB.TABLE];
   // 연구소가 열렸을 때만 (게임 m5997 해금 판정, consts LAB)
   if (!table || !runeLabUnlocked(values, tables)) return [];
-  const rows = tableRows(table);
   const lines: Line[] = [];
   for (const attribute of LAB.ATTRIBUTES) {
     const level = Math.floor(Number(values[runeLabField(attribute)]) || MIN_LEVEL);
-    if (level < 1) continue;
-    const row = rows.find(
-      (record) => record[LAB.ATTRIBUTE_COLUMN] === attribute && Number(record[LAB.LEVEL_COLUMN]) === level,
-    );
-    const value = row ? Number(row[LAB.VALUE_COLUMN]) : 0;
-    if (!row || !row[LAB.STAT_COLUMN] || !value) continue;
+    const reward = runeLabReward(table, attribute, level);
+    if (!reward) continue;
     lines.push({
       source: sourceLabel('calc.rune.labSource', {
         attribute: sourceLabel(`calc.rune.labAttributes.${attribute}`),
         level,
       }),
-      stat: row[LAB.STAT_COLUMN],
-      value,
+      stat: reward.stat,
+      value: reward.value,
     });
   }
   return lines;

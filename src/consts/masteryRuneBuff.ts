@@ -556,6 +556,8 @@ export const MASTERY_RUNE_BUFF_CONSTS = {
     RUNE_HEX_RADIUS: 260,
     /** 좁은 화면의 룬 카드 열 수 (영역 폭 기준) */
     RUNE_GRID_COLUMNS: { base: 1, '416px': 2 },
+    /** 연구실 카드 열 수: 카드 3장이 다 들어가면 3열, 아니면 1열 (2열 + 1장으로 두지 않음, 카드 3 × 200px + 간격) */
+    LAB_GRID_COLUMNS: { base: 1, '632px': 3 },
     /** 특성 카드 한 장의 너비 (px). 열 수는 화면 폭이 정하고 넘치면 줄바꿈 (기존 HTML 은 9.5rem = 152px) */
     CARD_WIDTH: 152,
     /** 게임 특성 화면처럼 단계마다 한 줄에 아이콘과 레벨 칸만 놓는다 (이름·설명은 아이콘 위에 올렸을 때만) */

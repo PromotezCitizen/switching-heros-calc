@@ -5,7 +5,13 @@
 import { CONSTS } from '@/CONSTS';
 import { CALC_KEY_PREFIX, storedCalcValuesOf } from '@/calc/storeKeys';
 import type { StatTables } from '@/data/statTables';
-import { PRESET_OVERRIDES_FIELD, keyFamily, leaveDefaultChanges } from '@/usb/saveImport/contentPresets';
+import {
+  DEFAULT_PRESET_FIELD,
+  PRESET_OVERRIDES_FIELD,
+  importIntoDefault,
+  keyFamily,
+  leaveDefaultChanges,
+} from '@/usb/saveImport/contentPresets';
 import {
   importSave,
   missingSaveKeys,
@@ -97,9 +103,9 @@ export function replaceImportedValues(
   for (const key of Object.keys(current)) {
     if (!(key in imported) && families.has(keyFamily(key))) cleared[key] = '';
   }
-  // 기본 프리셋을 보는 중이면 지금 칸 값이 기본 값이라, 덮기 전에 기본 값으로 둔다
-  for (const [key, value] of Object.entries(leaveDefaultChanges(storedCalcValuesOf(current)))) {
-    cleared[CALC_KEY_PREFIX + key] = value;
-  }
+  // 기본 프리셋: 보는 중이면 지금 칸 값이 기본 값이라 먼저 기본 값으로 두고, 공통 칸을 저장 값으로 채운다 (기본 숫자가 더 크면 기본 값)
+  const currentCalc = storedCalcValuesOf(current);
+  const defaultText = leaveDefaultChanges(currentCalc)[DEFAULT_PRESET_FIELD] ?? currentCalc[DEFAULT_PRESET_FIELD];
+  cleared[CALC_KEY_PREFIX + DEFAULT_PRESET_FIELD] = importIntoDefault(defaultText, storedCalcValuesOf(imported));
   return { ...cleared, ...imported };
 }

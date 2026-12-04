@@ -45,4 +45,6 @@ export const TEXT_LINES_CONSTS = {
 
   /** 일기장 아이콘 크기 (px) */
   DIARY_ICON_SIZE: 32,
+  /** 일기장 슬롯 레벨 칸 폭 (px): 레벨이 두 자리까지라 고정 (카드 폭을 따라 줄지 않게) */
+  DIARY_LEVEL_INPUT_WIDTH: 44,
 } as const;

@@ -1,6 +1,6 @@
 /** 프로필 아이콘 · 별자리 요정의 축복 · 호감도 칸 (게임에서 서로 다른 화면이라 칸도 따로) */
 import { useTranslation } from 'react-i18next';
-import { Group, Stack, Text } from '@mantine/core';
+import { Group, List, Stack, Text } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
 import { combineLines } from '@/calc/combine';
 import { formatLog } from '@/calc/gameNumber';
@@ -31,6 +31,11 @@ function ScreenFieldsPanel({
   const { t: translate } = useTranslation();
   return (
     <Stack gap="xs">
+      <List size="sm" spacing={2}>
+        {(translate(helpKey, { returnObjects: true }) as unknown as string[]).map((line) => (
+          <List.Item key={line}>{line}</List.Item>
+        ))}
+      </List>
       {fieldIds.map((fieldId) => (
         <ScreenValueInput
           key={fieldId}
@@ -40,7 +45,6 @@ function ScreenFieldsPanel({
           translationPrefix={`calc.other.fields.${fieldId}`}
         />
       ))}
-      <Text size="xs">{translate(helpKey)}</Text>
     </Stack>
   );
 }

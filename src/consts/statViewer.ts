@@ -15,7 +15,7 @@ export const STAT_VIEWER_CONSTS = {
     '기타 조건',
     '전투 중',
   ] as readonly string[],
-  /** 낮은 등급 → 높은 등급 (각성 MAX1 ~ MAX100 까지). "S ~ SSS" 같은 범위는 앞 등급으로 정렬 */
+  /** 낮은 등급 → 높은 등급 (각성 MAX1 ~ MAX150 까지). "S ~ SSS" 같은 범위는 앞 등급으로 정렬 */
   GRADE_ORDER: [
     'D',
     'C',
@@ -44,7 +44,7 @@ export const STAT_VIEWER_CONSTS = {
     'GRP',
     'ZR',
     'ZRP',
-    ...Array.from({ length: 100 }, (_, index) => `MAX${index + 1}`),
+    ...Array.from({ length: 150 }, (_, index) => `MAX${index + 1}`),
   ] as readonly string[],
   GRADE_RANGE_SEPARATOR: ' ~ ',
   /** 낮은 등급부터 보여 주는 표 (나머지는 높은 등급부터) */

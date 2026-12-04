@@ -141,7 +141,7 @@ describe('유물 99·100·101·102 일반 무기 합산 레벨: 4직업 모두 �
 
 describe('훈련', () => {
   it('최대 단계 (수치표 grade)', () => {
-    expect(trainingMaxStage(tables)).toBe(1582);
+    expect(trainingMaxStage(tables)).toBe(1978);
   });
 
   it('trainingMid {"trainingStage": "177", "trainingLevel1": "37", "trainingLevel2": "120", "trainingLevel3": "5", "trainingLevel4": "999"}', () => {

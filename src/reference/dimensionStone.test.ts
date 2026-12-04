@@ -30,18 +30,18 @@ describe('tableNumberLog', () => {
 });
 
 describe('슬롯 비용 (AlchemySlot)', () => {
-  it('레벨 1800 까지, 세트 360 단계 (5, 10 ... 1800)', () => {
-    expect(costs.maxLevel).toBe(1800);
-    expect(costs.setLevels.length).toBe(360);
+  it('레벨 2200 까지, 세트 440 단계 (5, 10 ... 2200)', () => {
+    expect(costs.maxLevel).toBe(2200);
+    expect(costs.setLevels.length).toBe(440);
     expect(costs.setLevels[0]).toBe(5);
-    expect(costs.setLevels[359]).toBe(1800);
+    expect(costs.setLevels[439]).toBe(2200);
   });
 
   it('레벨 0 → 3 = 1 + 4 + 16, 보유 5 를 빼면 16', () => {
     expect(fragmentsNeededLog(costs, 0, 3, -Infinity)).toBeCloseTo(Math.log10(21), 12);
     expect(fragmentsNeededLog(costs, 0, 3, Math.log10(5))).toBeCloseTo(Math.log10(16), 12);
     expect(fragmentsNeededLog(costs, 0, 3, Math.log10(21))).toBe(-Infinity);
-    expect(fragmentsNeededLog(costs, 1799, 1801, -Infinity)).toBeNull();
+    expect(fragmentsNeededLog(costs, 2199, 2201, -Infinity)).toBeNull();
   });
 });
 
@@ -89,15 +89,15 @@ describe('세트', () => {
 });
 
 describe('연성에서 나오는 돌', () => {
-  it('200 부터 3레벨마다 등급 +1, 확률 0.001 0.002 0.004 반복, 2819 는 0.001', () => {
+  it('200 부터 3레벨마다 등급 +1, 확률 0.001 0.002 0.004 반복, 3179 는 0.001', () => {
     expect(alchemyStone(199, false)).toBeNull();
     expect(alchemyStone(200, false)).toEqual({ grade: 1, chancePercent: 0.001, alchemiesPerStone: 100000 });
     expect(alchemyStone(202, false)!.chancePercent).toBe(0.004);
     expect(alchemyStone(203, false)!.grade).toBe(2);
-    expect(alchemyStone(2819, false)).toEqual({ grade: 874, chancePercent: 0.001, alchemiesPerStone: 100000 });
+    expect(alchemyStone(3179, false)).toEqual({ grade: 994, chancePercent: 0.001, alchemiesPerStone: 100000 });
     expect(alchemyStone(201, true)!.chancePercent).toBe(0.004);
     expect(minAlchemyLevelFor(1)).toBe(200);
     expect(minAlchemyLevelFor(119)).toBe(554);
-    expect(alchemyStone(minAlchemyLevelFor(874), false)!.grade).toBe(874);
+    expect(alchemyStone(minAlchemyLevelFor(994), false)!.grade).toBe(994);
   });
 });

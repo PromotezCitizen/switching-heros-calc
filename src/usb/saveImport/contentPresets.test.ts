@@ -115,10 +115,11 @@ describe('프리셋 바꾸기 (switchPresetChanges)', () => {
 describe('기본 프리셋', () => {
   const imported = {
     charName: '티르',
+    relic_1: '30',
     mastery_1: '20',
     currentPreset: '2',
     presetNames: JSON.stringify({ 2: '스테이지', 6: '각던' }),
-    presetOverrides: JSON.stringify({ 6: { mastery_1: '0', mastery_2: '5' } }),
+    presetOverrides: JSON.stringify({ 6: { mastery_1: '0', mastery_2: '5' }, 3: { charName: '에이카' } }),
   };
   const apply = (base: Record<string, string>, changes: Record<string, string>) => ({ ...base, ...changes });
   const toDefault = apply(imported, switchPresetChanges(imported, DEFAULT_PRESET_KEY));
@@ -130,6 +131,14 @@ describe('기본 프리셋', () => {
       mastery_1: '0',
       mastery_2: '5',
     });
+  });
+
+  it('공통 칸 (프리셋마다 달라지지 않는 칸) 은 기본과 게임 프리셋이 같이 쓴다', () => {
+    expect(toDefault.relic_1).toBe('30');
+    const edited = { ...toDefault, relic_1: '31' };
+    expect(apply(edited, switchPresetChanges(edited, 6)).relic_1).toBe('31');
+    const loaded = apply(toDefault, loadDefaultChanges(toDefault, 6));
+    expect(JSON.parse(loaded.defaultPreset)).toEqual({ charName: '티르', mastery_1: '0', mastery_2: '5' });
   });
 
   it('기본에서 고친 값은 기본에 남고, 게임 프리셋에는 들어가지 않는다', () => {

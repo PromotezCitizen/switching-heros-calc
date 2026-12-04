@@ -5,7 +5,7 @@
 import { CONSTS } from '@/CONSTS';
 import { CALC_KEY_PREFIX, storedCalcValuesOf } from '@/calc/storeKeys';
 import type { StatTables } from '@/data/statTables';
-import { PRESET_OVERRIDES_FIELD, leaveDefaultChanges } from '@/usb/saveImport/contentPresets';
+import { PRESET_OVERRIDES_FIELD, keyFamily, leaveDefaultChanges } from '@/usb/saveImport/contentPresets';
 import {
   importSave,
   missingSaveKeys,
@@ -73,11 +73,6 @@ export async function importSaveFiles(
     notes: result.notes,
     count: Object.keys(result.values).length + Object.keys(result.accountValues).length,
   };
-}
-
-/** 칸 종류: 숫자를 # 로 바꾼 이름 (calc.mastery_12 → calc.mastery_#) */
-function keyFamily(key: string): string {
-  return key.replace(/\d+/g, '#');
 }
 
 /**

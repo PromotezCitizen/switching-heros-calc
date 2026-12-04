@@ -22,10 +22,15 @@ describe('저장 값 기준으로 넣기 (replaceImportedValues)', () => {
     });
   });
 
-  it('기본 프리셋을 보는 중이면 덮기 전 칸 값을 기본 값으로 둔다', () => {
-    const current = { 'calc.shownPreset': '-1', 'calc.mastery_9': '5', 'calc.killerActive': 'true' };
+  it('기본 프리셋을 보는 중이면 덮기 전 칸 값 (프리셋마다 달라지는 칸만) 을 기본 값으로 둔다', () => {
+    const current = {
+      'calc.shownPreset': '-1',
+      'calc.presetOverrides': JSON.stringify({ 2: { mastery_1: '3' } }),
+      'calc.mastery_9': '5',
+      'calc.killerActive': 'true',
+    };
     const result = replaceImportedValues(current, { 'calc.mastery_3': '10', 'calc.shownPreset': '2' });
-    expect(JSON.parse(result['calc.defaultPreset'])).toEqual({ mastery_9: '5', killerActive: 'true' });
+    expect(JSON.parse(result['calc.defaultPreset'])).toEqual({ mastery_9: '5' });
   });
 });
 

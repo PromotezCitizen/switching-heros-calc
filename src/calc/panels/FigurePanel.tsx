@@ -13,7 +13,7 @@ import { iconUrl } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import { rosterHeroes } from '@/calc/sources/hero/roster';
 import { figureLevelField, figureRow, figures, type Figure } from '@/calc/sources/providers/figure';
 import FIGURE_IMAGES from '@/calc/sources/providers/figureImages.json';
-import { statLabel, type StatDescriptions } from '@/calc/statText';
+import { amountText, statLabel, type StatDescriptions } from '@/calc/statText';
 import type { TabPanelProps } from '@/calc/types';
 
 const {
@@ -25,6 +25,7 @@ const {
   LEVEL_INPUT_WIDTH,
   SLOT_COUNT,
   STAT_COLUMN_PREFIX,
+  VALUE_COLUMN_PREFIX,
   TARGET_HERO_PATTERN,
 } = CONSTS.providers.figure;
 const { EMPTY_STATS } = CONSTS.providers;
@@ -38,6 +39,23 @@ function figureIcon(figureId: string): string | null {
   const imageName = (FIGURE_IMAGES as Record<string, string>)[figureId];
   const imageNumber = imageName?.split('_').pop();
   return imageNumber ? iconUrl(`${ICON_FOLDER}/${ICON_PREFIX}${imageNumber.padStart(ICON_DIGITS, '0')}`) : null;
+}
+
+/** 피규어 효과 값의 퍼센트 이름 (그 밖의 이름은 수만 보인다) */
+const PERCENT_STAT_PREFIX = '_per_';
+
+/** 그 레벨 행의 효과 값 글 (효과 이름과 같은 순서, 퍼센트 이름은 % 붙임). 레벨이 없거나 행이 없으면 빈 목록 */
+function figureValueTexts(tables: StatTables, figure: Figure, level: number): string[] {
+  const row = figureRow(tables, figure.figureId, Math.min(level, figure.maxLevel));
+  if (!row) return [];
+  const texts: string[] = [];
+  for (let slot = 1; slot <= SLOT_COUNT; slot++) {
+    const stat = row[`${STAT_COLUMN_PREFIX}${slot}`];
+    if (!stat || EMPTY_STATS.includes(stat)) continue;
+    const value = Number(row[`${VALUE_COLUMN_PREFIX}${slot}`]) || 0;
+    texts.push(`+${amountText(value)}${stat.startsWith(PERCENT_STAT_PREFIX) ? '%' : ''}`);
+  }
+  return texts;
 }
 
 /** 레벨 1 행의 효과 종류들 (빈 칸 빼고) */
@@ -72,12 +90,18 @@ interface FigureCardProps {
   view: FigureView;
   level: string | undefined;
   setValue: TabPanelProps['setValue'];
+  tables: StatTables;
 }
 
 /** 피규어 카드 한 장 (memo: 칸 하나를 바꾸면 그 카드만 다시 그린다) */
-const FigureCard = memo(function FigureCard({ view, level, setValue }: FigureCardProps) {
+const FigureCard = memo(function FigureCard({ view, level, setValue, tables }: FigureCardProps) {
   const { t: translate } = useTranslation();
   const { figure, name, effect } = view;
+  const levelNumber = Number(level) || 0;
+  const valueTexts = useMemo(
+    () => (levelNumber > 0 ? figureValueTexts(tables, figure, levelNumber) : []),
+    [tables, figure, levelNumber],
+  );
   return (
     <Paper withBorder p="xs" style={{ opacity: level ? undefined : UNUSED_OPACITY }}>
       <Group gap="sm" wrap="nowrap" align="flex-start">
@@ -88,6 +112,14 @@ const FigureCard = memo(function FigureCard({ view, level, setValue }: FigureCar
           </Text>
           <Text size="xs">{translate('calc.figure.idGrade', { figure: figure.figureId, grade: figure.grade })}</Text>
           <Text size="xs">{effect}</Text>
+          {valueTexts.length > 0 && (
+            <Text size="xs" fw={700}>
+              {translate('calc.figure.levelValue', {
+                level: Math.min(levelNumber, figure.maxLevel),
+                values: valueTexts.join(', '),
+              })}
+            </Text>
+          )}
           <NumberInput
             size="xs"
             w={LEVEL_INPUT_WIDTH}
@@ -137,6 +169,7 @@ export default function FigurePanel({ values, setValue, tables, descriptions }: 
                 view={view}
                 level={values[figureLevelField(view.figure.figureId)]}
                 setValue={setValue}
+                tables={tables}
               />
             ))}
           </AutoGrid>

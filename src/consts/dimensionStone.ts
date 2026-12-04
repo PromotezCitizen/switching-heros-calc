@@ -33,6 +33,8 @@ export const DIMENSION_STONE_CONSTS = {
   STEPS_AHEAD: 5,
   /** 보여 줄 세트 효과 스탯 (공격력 세트만) */
   SHOWN_SET_STAT: '_per_attackDamage',
+  /** 세트 체력 행의 스탯 */
+  SET_HP_STAT: '_per_hp',
   /** 연성 레벨 → 돌: 200 부터 3레벨마다 등급 +1, 확률 (%) 은 0.001, 0.002, 0.004 반복, 마지막 3179 는 0.001 (AlchemyLevel) */
   ALCHEMY_STONE_START_LEVEL: 200,
   ALCHEMY_LEVELS_PER_GRADE: 3,

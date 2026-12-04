@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Center,
-  Checkbox,
   Group,
   Loader,
   Paper,
@@ -16,27 +15,24 @@ import {
 } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
 import { formatLog, parseGameNumber } from '@/calc/gameNumber';
+import { multiplierPercentLog } from '@/calc/sources/masteryRuneBuff/buff';
 import { useStatTables } from '@/data/statTables';
 import {
-  alchemyStone,
   fillParts,
   minAlchemyLevelFor,
+  partEffects,
   setSteps,
+  setTotalLogs,
   slotCosts,
-  stonePartLog,
-  stoneTotalLog,
+  type PartEffect,
   type PartInput,
 } from '@/reference/dimensionStone';
 import { useCalcStore } from '@/store/useCalcStore';
-import { useUiValue } from '@/store/useUiStore';
 
 const DS = CONSTS.dimensionStone;
 const TABLES = ['AlchemySlot'] as const;
 const levelKey = (part: string) => DS.LEVEL_KEY_PREFIX + part;
 const heldKey = (part: string) => DS.HELD_KEY_PREFIX + part;
-const ALCHEMY_LEVEL_KEY = 'dimStone.alchemyLevel';
-const BUFF_KEY = 'dimStone.buff';
-const TRUE_TEXT = 'true';
 const LEVEL_INPUT_WIDTH = 90;
 const HELD_INPUT_WIDTH = 130;
 const TABLE_MIN_WIDTH = 560;
@@ -44,6 +40,12 @@ const TABLE_MIN_WIDTH = 560;
 const PART_GRID_COLUMNS = { base: 1, sm: 2, lg: 5 };
 
 type Costs = ReturnType<typeof slotCosts>;
+type Effects = Record<string, PartEffect>;
+
+/** 곱한 배율 log → 게임 표기 % 글 (효과 없으면 0) */
+function percentText(multiplierLog: number | undefined): string {
+  return multiplierLog ? formatLog(multiplierPercentLog(multiplierLog)) : '0';
+}
 
 /** 레벨 칸 글자 → 0 ~ 최대 레벨 정수, 비었거나 잘못이면 null */
 function readLevel(text: string | undefined): number | null {
@@ -60,16 +62,17 @@ function readHeldLog(text: string | undefined): number | null {
 }
 
 /**
- * 차원의 돌 탭: 아티팩트 10칸 레벨과 보유 파편으로 다음 세트 단계에 몇 등급 돌이 필요한지와 그 단계에 붙는 값,
- * 연성 레벨에서 어떤 돌이 얼마나 나오는지 보여 준다. 칸 값은 계산기 저장소 (불러오기가 채움), 연성 칸은 이 기기에 기억
+ * 차원의 돌 탭: 아티팩트 10칸 레벨과 보유 파편으로 지금 세트 효과 (공격력, 체력) 와 칸마다 지금 효과,
+ * 다음 세트 단계에 몇 등급 돌이 필요한지와 그 단계에 붙는 값을 보여 준다. 칸 값은 계산기 저장소 (불러오기가 채움)
  */
 export default function DimensionStonePage() {
   const { t: translate } = useTranslation();
   const tables = useStatTables(TABLES);
   const costs = useMemo(() => (tables.status === 'ready' ? slotCosts(tables.data) : null), [tables]);
+  const effects = useMemo(() => (tables.status === 'ready' ? partEffects(tables.data) : null), [tables]);
 
   if (tables.status === 'failed') return <Alert color="red">{translate('dimStone.loadFailed')}</Alert>;
-  if (!costs)
+  if (!costs || !effects)
     return (
       // 불러오는 동안 화면 한가운데에
       <Center pos="fixed" inset={0} style={{ pointerEvents: 'none' }}>
@@ -84,8 +87,7 @@ export default function DimensionStonePage() {
     <Stack mt="md" gap="lg">
       <Title order={3}>{translate('dimStone.title')}</Title>
       <SetSection costs={costs} />
-      <PartTable />
-      <AlchemySection />
+      <PartTable effects={effects} />
     </Stack>
   );
 }
@@ -102,6 +104,7 @@ function SetSection({ costs }: { costs: Costs }) {
   const parts = fillParts(inputs);
   const result = parts ? setSteps(costs, parts) : null;
   const filledCount = inputs.filter((input) => input !== null).length;
+  const setTotals = result ? setTotalLogs(costs, result.setLevel) : {};
   return (
     <Stack gap={4}>
       <Title order={4}>{translate('dimStone.setTitle')}</Title>
@@ -111,6 +114,12 @@ function SetSection({ costs }: { costs: Costs }) {
         <>
           <Text size="sm" fw={700}>
             {translate('dimStone.setNow', { set: result.setLevel, min: result.minLevel })}
+          </Text>
+          <Text size="sm">
+            {translate('dimStone.setTotal', {
+              atk: percentText(setTotals[DS.SHOWN_SET_STAT]),
+              hp: percentText(setTotals[DS.SET_HP_STAT]),
+            })}
           </Text>
           {filledCount < DS.PARTS.length && <Text size="xs">{translate('dimStone.setPartial')}</Text>}
           <Table.ScrollContainer minWidth={TABLE_MIN_WIDTH}>
@@ -161,8 +170,8 @@ function SetSection({ costs }: { costs: Costs }) {
   );
 }
 
-/** 칸 하나: 이름, 레벨, 보유 파편 */
-function PartCard({ part }: { part: string }) {
+/** 칸 하나: 이름, 레벨, 보유 파편, 지금 레벨의 칸 효과 */
+function PartCard({ part, effect }: { part: string; effect: PartEffect | undefined }) {
   const { t: translate } = useTranslation();
   const levelText = useCalcStore((state) => state.values[levelKey(part)]);
   const heldText = useCalcStore((state) => state.values[heldKey(part)]);
@@ -193,12 +202,20 @@ function PartCard({ part }: { part: string }) {
           error={heldLog === null ? translate('dimStone.badHeld') : undefined}
         />
       </Group>
+      {effect && level !== null && (
+        <Text size="xs" mt={4}>
+          {translate('dimStone.gain', {
+            stat: translate(`dimStone.stats.${effect.stat}`, { defaultValue: effect.stat }),
+            percent: percentText(effect.prefixLog[level]),
+          })}
+        </Text>
+      )}
     </Paper>
   );
 }
 
 /** 10칸 입력 (불러오기가 채움). 화면이 넓으면 칸을 좌우로 나란히 */
-function PartTable() {
+function PartTable({ effects }: { effects: Effects }) {
   const { t: translate } = useTranslation();
   return (
     <Stack gap={4}>
@@ -206,59 +223,9 @@ function PartTable() {
       <Text size="sm">{translate('dimStone.partHelp')}</Text>
       <SimpleGrid cols={PART_GRID_COLUMNS} spacing="xs">
         {DS.PARTS.map((part) => (
-          <PartCard key={part} part={part} />
+          <PartCard key={part} part={part} effect={effects[part]} />
         ))}
       </SimpleGrid>
-    </Stack>
-  );
-}
-
-function AlchemySection() {
-  const { t: translate } = useTranslation();
-  const [levelText, setLevelText] = useUiValue(ALCHEMY_LEVEL_KEY);
-  const [buffText, setBuffText] = useUiValue(BUFF_KEY);
-  const buffed = buffText === TRUE_TEXT;
-  const level = levelText ? Number(levelText.replace(/,/g, '')) : NaN;
-  const stone = Number.isFinite(level) ? alchemyStone(level, buffed) : null;
-  return (
-    <Stack gap={4}>
-      <Title order={4}>{translate('dimStone.alchemyTitle')}</Title>
-      <Group gap="md" align="flex-end">
-        <TextInput
-          size="xs"
-          w={LEVEL_INPUT_WIDTH * 1.5}
-          label={translate('dimStone.alchemyLevel')}
-          value={levelText ?? ''}
-          onChange={(event) => setLevelText(event.currentTarget.value)}
-        />
-        <Checkbox
-          label={translate('dimStone.buff')}
-          checked={buffed}
-          onChange={(event) => setBuffText(event.currentTarget.checked ? TRUE_TEXT : '')}
-        />
-      </Group>
-      {levelText && Number.isFinite(level) && !stone && (
-        <Text size="sm">{translate('dimStone.alchemyTooLow', { level: DS.ALCHEMY_STONE_START_LEVEL })}</Text>
-      )}
-      {stone && (
-        <Stack gap={2}>
-          <Text size="sm" fw={700}>
-            {translate('dimStone.alchemyStone', { grade: stone.grade })}
-          </Text>
-          <Text size="sm">
-            {translate('dimStone.alchemyAmount', {
-              total: formatLog(stoneTotalLog(stone.grade)),
-              part: formatLog(stonePartLog(stone.grade)),
-            })}
-          </Text>
-          <Text size="sm">
-            {translate('dimStone.alchemyChance', {
-              chance: stone.chancePercent.toLocaleString('ko-KR', { maximumFractionDigits: 4 }),
-              count: Math.round(stone.alchemiesPerStone).toLocaleString('ko-KR'),
-            })}
-          </Text>
-        </Stack>
-      )}
     </Stack>
   );
 }

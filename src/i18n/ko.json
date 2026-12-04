@@ -28,13 +28,6 @@
     "setTarget": "세트",
     "setStep": "{{set}} (T{{level}})",
     "setStone": "최소 연성 레벨",
-    "alchemyTitle": "연성 돌",
-    "alchemyLevel": "연성 레벨",
-    "buff": "버프 (확률 +100%)",
-    "alchemyTooLow": "연성 레벨 {{level}} 부터 나옴.",
-    "alchemyStone": "T{{grade}}",
-    "alchemyAmount": "파편 {{total}} (칸당 {{part}})",
-    "alchemyChance": "{{chance}}%, 평균 {{count}}회에 1개",
     "parts": {
       "Hat": "투구",
       "Armor": "갑옷",
@@ -50,10 +43,19 @@
     "setNeedsInput": "칸 레벨을 넣거나 불러오기.",
     "setPartial": "빈 칸은 가장 낮은 칸과 같게 계산.",
     "setGain": "효과",
+    "setTotal": "세트 효과: 공격력 +{{atk}}%, 체력 +{{hp}}%",
     "gain": "{{stat}} +{{percent}}%",
     "stats": {
       "_per_attackDamage": "공격력",
-      "_per_hp": "체력"
+      "_per_hp": "체력",
+      "_per_CharSkillDamage": "전용 스킬 데미지",
+      "_per_ChangeSkillDamage": "교체 스킬 데미지",
+      "_per_criticalDmg": "치명타 데미지",
+      "_per_BuffSkillDamage": "버프 스킬 데미지",
+      "_per_ActiveSkillDamage": "액티브 스킬 데미지",
+      "_per_NormalMonsterDamage": "일반 몬스터 데미지",
+      "_per_BossMonsterDamage": "보스 몬스터 데미지",
+      "_per_HeroMonsterDamage": "히어로 몬스터 데미지"
     }
   },
 

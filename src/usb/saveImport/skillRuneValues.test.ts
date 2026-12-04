@@ -154,3 +154,26 @@ describe('스킬 문양 가져오기 (skillRuneValues)', () => {
     expect(Object.keys(result.values).filter((key) => key.startsWith('skillPerk_'))).toEqual([]);
   });
 });
+
+describe('속성 룬 연구실 가져오기', () => {
+  it('attLvDic 키 0 은 미지의 비석, 1 불 2 물 3 땅 은 연구실 레벨 칸으로 (12-03 저장 값)', () => {
+    const rune: RuneSave = {
+      ...RUNE,
+      labData: {
+        attLvDic: dictionary([
+          [0, 9],
+          [1, 82],
+          [2, 85],
+          [3, 82],
+        ]),
+      },
+    };
+    const { values } = skillRuneValues(skillSave([], []), rune, PRESET, SLOT1_HERO);
+    expect(values).toMatchObject({ runeStoneLevel: '9', runeLab_Fire: '82', runeLab_Water: '85', runeLab_Earth: '82' });
+  });
+
+  it('연구실 저장이 없으면 연구실 칸을 만들지 않는다', () => {
+    const { values } = skillRuneValues(skillSave([], []), RUNE, PRESET, SLOT1_HERO);
+    expect(Object.keys(values).filter((key) => key.startsWith('runeLab_'))).toEqual([]);
+  });
+});

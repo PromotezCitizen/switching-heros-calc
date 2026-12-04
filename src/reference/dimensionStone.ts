@@ -9,6 +9,7 @@
 import { CONSTS } from '@/CONSTS';
 import { tableRows, type StatTables } from '@/data/statTables';
 import { logSum } from '@/dpm/targetDamage';
+import { multiplierLogFromPercent } from '@/usb/saveImport/saveText';
 
 const DS = CONSTS.dimensionStone;
 const STONE_LOG = Math.log10(DS.STONE_BASE);
@@ -159,6 +160,33 @@ export function setSteps(
     };
   });
   return { setLevel, minLevel, steps };
+}
+
+export interface PartEffect {
+  stat: string;
+  /** prefixLog[lv] = 레벨 1 ~ lv 행 값을 하나씩 곱한 배율의 log10. prefixLog[0] = 0 */
+  prefixLog: number[];
+}
+
+/** 칸 (세트 행 빼고) 마다 레벨별 효과. 행마다 따로 곱한다 (연성 공격력 = 장비 + 슬롯 + 세트 행마다 AddPct) */
+export function partEffects(tables: StatTables): Record<string, PartEffect> {
+  const effects: Record<string, PartEffect> = {};
+  const rows = tableRows(tables.AlchemySlot)
+    .filter((row) => row.parts !== DS.SET_PART)
+    .sort((a, b) => Number(a.lv) - Number(b.lv));
+  for (const row of rows) {
+    const effect = (effects[row.parts] ??= { stat: row.statType, prefixLog: [0] });
+    effect.prefixLog.push(effect.prefixLog[effect.prefixLog.length - 1] + multiplierLogFromPercent(Number(row.statValue)));
+  }
+  return effects;
+}
+
+/** 세트 1 ~ setLevel 단계 값을 스탯마다 곱한 배율의 log10 */
+export function setTotalLogs(costs: SlotCosts, setLevel: number): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const { stat, percent } of costs.setStats.slice(0, setLevel))
+    totals[stat] = (totals[stat] ?? 0) + multiplierLogFromPercent(percent);
+  return totals;
 }
 
 export interface AlchemyStone {

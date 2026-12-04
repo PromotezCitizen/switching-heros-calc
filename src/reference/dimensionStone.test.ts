@@ -7,14 +7,17 @@ import {
   fillParts,
   fragmentsNeededLog,
   minAlchemyLevelFor,
+  partEffects,
   setSteps,
+  setTotalLogs,
   slotCosts,
   stoneGradeFor,
   stonePartLog,
   tableNumberLog,
 } from '@/reference/dimensionStone';
 
-const costs = slotCosts({ AlchemySlot: alchemySlotTable } as StatTables);
+const tables = { AlchemySlot: alchemySlotTable } as StatTables;
+const costs = slotCosts(tables);
 
 describe('tableNumberLog', () => {
   it('보통 수, 긴 정수, 지수 표기', () => {
@@ -99,5 +102,27 @@ describe('연성에서 나오는 돌', () => {
     expect(minAlchemyLevelFor(1)).toBe(200);
     expect(minAlchemyLevelFor(119)).toBe(554);
     expect(alchemyStone(minAlchemyLevelFor(994), false)!.grade).toBe(994);
+  });
+});
+
+describe('칸 효과, 세트 합', () => {
+  it('칸마다 레벨 1 ~ lv 행을 하나씩 곱한다 (세트 행 All 은 뺀다)', () => {
+    const effects = partEffects(tables);
+    expect(Object.keys(effects)).toHaveLength(10);
+    expect(effects.All).toBeUndefined();
+    expect(effects.Glove.stat).toBe('_per_attackDamage');
+    expect(effects.Glove.prefixLog).toHaveLength(2201);
+    expect(effects.Glove.prefixLog[0]).toBe(0);
+    const rows = alchemySlotTable.rows.filter((row) => row[0] === 'Glove').slice(0, 3);
+    const expected = rows.reduce((sum, row) => sum + Math.log10(1 + Number(row[5]) / 100), 0);
+    expect(effects.Glove.prefixLog[3]).toBeCloseTo(expected, 12);
+  });
+
+  it('세트 1 ~ k 단계를 스탯마다 곱한다', () => {
+    expect(setTotalLogs(costs, 0)).toEqual({});
+    const totals = setTotalLogs(costs, 3);
+    // 세트 1 공격력 50, 2 체력 50, 3 공격력 100
+    expect(totals._per_attackDamage).toBeCloseTo(Math.log10(1.5) + Math.log10(2), 12);
+    expect(totals._per_hp).toBeCloseTo(Math.log10(1.5), 12);
   });
 });

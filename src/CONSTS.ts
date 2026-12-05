@@ -216,6 +216,8 @@ export const CONSTS = {
     GUILD_SELECT_WIDTH: 72,
     /** 선택지가 이 개수 이하이면 버튼으로 다 보여 주고, 넘으면 드롭다운 (경계 개수는 제안값) */
     CHOICE_BUTTONS_MAX_OPTIONS: 10,
+    /** 체크 표시 없는 고르기 버튼 (ChoiceChips plain) 의 글자 좌우 여백 (px) */
+    PLAIN_CHIP_PADDING_X: 8,
     /** 콘텐츠 칸 폭 종류별 최소 폭 (px). 화면 폭이 남으면 칸들이 나란히 놓이고 늘어나 한 줄을 채운다 */
     TAB_MIN_WIDTH: { narrow: 450, wide: 720 },
     /** 화면 폭이 이보다 크면 TAB_STACKS 의 칸들을 한 칸 폭 안에 위아래로 쌓는다 */

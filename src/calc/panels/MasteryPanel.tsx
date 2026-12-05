@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box, Button, Group, Image, NumberInput, Stack, Table, Text, HoverCard, UnstyledButton } from '@mantine/core';
+import { Box, Button, Group, Image, NumberInput, Stack, Text, HoverCard, UnstyledButton } from '@mantine/core';
 import SectionTitle from '@/components/SectionTitle';
 import { CONSTS } from '@/CONSTS';
 import {
@@ -15,7 +15,6 @@ import {
   type MasteryTrait,
 } from '@/calc/sources/masteryRuneBuff/mastery';
 import { skippedUltimateNames } from '@/calc/sources/masteryRuneBuff/ultimate';
-import { statLabel } from '@/calc/statText';
 import { previousStepCleared, ultimateGateCleared, type Allocation } from '@/masteryOptimizer/rules';
 import type { CalcValues, TabPanelProps } from '@/calc/types';
 import type { StatTables } from '@/data/statTables';
@@ -302,7 +301,6 @@ export default function MasteryPanel({
   values,
   setValue,
   tables,
-  descriptions,
   readOnly,
   traitLines,
 }: TabPanelProps & {
@@ -361,8 +359,6 @@ export default function MasteryPanel({
   const resetTraits = (targets: MasteryTrait[]) => {
     for (const trait of targets) setValue(masteryLevelKey(trait.rNo), '');
   };
-  const totalLabel = (statName: string, trait: MasteryTrait) =>
-    descriptions[statName] !== undefined ? statLabel(descriptions, statName) : trait.desc;
 
   return (
     <Stack gap="sm">
@@ -465,31 +461,6 @@ export default function MasteryPanel({
           })}
         </Group>
       </Box>
-
-      {/* 찍은 특성의 능력치 합계: 접지 않고 늘 보인다 */}
-      <SectionTitle>{translate('calc.mastery.totalsTitle')}</SectionTitle>
-      {totals.stats.length ? (
-        <Table.ScrollContainer minWidth={CONSTS.display.TABLE_MIN_WIDTH}>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{translate('calc.mastery.totalsStat')}</Table.Th>
-                <Table.Th>{translate('calc.mastery.totalsValue')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {totals.stats.map((entry) => (
-                <Table.Tr key={entry.statName}>
-                  <Table.Td>{totalLabel(entry.statName, entry.trait)}</Table.Td>
-                  <Table.Td ta="right">{plainNumber(entry.value)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      ) : (
-        <Text size="sm">{translate('calc.mastery.totalsEmpty')}</Text>
-      )}
     </Stack>
   );
 }

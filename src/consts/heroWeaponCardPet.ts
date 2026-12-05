@@ -264,6 +264,8 @@ export const HERO_WEAPON_CARD_PET_CONSTS = {
     PET_SLOT_WIDTH: 360,
     /** 보유 펫 카드 최소 폭 (px): 등급 버튼 7개 (없음 C B A S SS SSS, 221px) + 카드 안쪽 여백 24 + 테두리 → 한 줄에 다 들어가게 */
     OWNED_PET_CARD_MIN_WIDTH: 248,
+    /** 보유 카드 타일 최소 폭 (px): 아이콘 + 이름, 아래 등급 · 성 고르기 2개 (84 x 2 + 간격) 가 들어가게 */
+    OWNED_CARD_TILE_MIN_WIDTH: 200,
     /** 펫 지역 레벨 칸 하나의 폭 (px) */
     REGION_INPUT_WIDTH: 150,
     /** 웨폰 링크 직업 카드 최소 폭 (넓으면 4개 한 줄) · 레벨 칸 폭 (px) */

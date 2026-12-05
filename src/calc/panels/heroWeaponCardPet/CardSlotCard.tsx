@@ -19,6 +19,7 @@ import {
   selectedCardRow,
   usableMarkCount,
 } from '@/calc/sources/heroWeaponCardPet/card';
+import { groupEffectLines } from '@/calc/sources/heroWeaponCardPet/cardEffectGroups';
 import { gradeStarValue } from '@/calc/sources/heroWeaponCardPet/shared';
 import { lineText, type StatDescriptions } from '@/calc/statText';
 import type { TabPanelProps } from '@/calc/types';
@@ -106,7 +107,15 @@ export const CardSlotCard = memo(function CardSlotCard(props: CardSlotCardProps)
   // 등급이 하나뿐인 카드는 등급을 고르지 않는다 (그 등급으로 정해짐)
   const grade = row ? row.grade : grades.length === 1 ? grades[0] : '';
   const usable = usableMarkCount(values, tables, slot);
+  /** 마크 칸이 열리는 등급: 이 카드의 행 (등급·성 순) 중 slotCnt 가 그 번호 이상이 되는 첫 등급 */
+  const markOpenGrade = (mark: number) => candidates.find((candidate) => Number(candidate.slotCnt) >= mark)?.grade;
   const pickLabel = translate('calc.card.cardPickLabel', { slot });
+  const effectLabels = {
+    target: (monster: string) => translate('calc.card.effectTarget', { monster }),
+    cardCount: translate('calc.card.effectCardCount'),
+    cardCountLine: (grade: string, value: string) => translate('calc.card.effectCardCountLine', { grade, value }),
+    onAttack: translate('calc.card.effectOnAttack'),
+  };
   // 다른 칸에 이미 편성한 카드는 고를 수 없음 (같은 카드를 두 칸에 넣지 않게)
   const slotOptions = cardOptions.map((option) => {
     const usedSlot = slotUsingCard(values, slot, option.value);
@@ -171,19 +180,35 @@ export const CardSlotCard = memo(function CardSlotCard(props: CardSlotCardProps)
                 }
               />
             </Group>
-            {/* 고유 효과는 한 줄에 하나씩 */}
+            {/* 고유 효과: 조건, 대상이 같은 줄은 머리 하나 아래에 들여 쓴다 */}
             {row &&
-              cardPairs(row).map(([stat, value]) => (
-                <Text key={stat} size="sm">
-                  {lineText(descriptions, { source: '', stat, value })}
-                </Text>
+              groupEffectLines(
+                cardPairs(row).map(([stat, value]) => lineText(descriptions, { source: '', stat, value })),
+                effectLabels,
+              ).map((group) => (
+                <Stack key={group.head ?? group.lines[0]} gap={2}>
+                  {group.head !== null && (
+                    <Text size="sm" fw={600}>
+                      {group.head}
+                    </Text>
+                  )}
+                  {group.lines.map((line) => (
+                    <Text key={line} size="sm" pl={group.head === null ? undefined : 'sm'}>
+                      {line}
+                    </Text>
+                  ))}
+                </Stack>
               ))}
             {showMarks && usable > 0 && <Text size="sm">{translate('calc.card.setMarks')}</Text>}
-            {/* 마크 칸은 등급·성에 따라 열린 수만큼만 */}
+            {/* 마크 칸은 등급·성에 따라 열린 수만큼만. 칸 위에 그 칸이 열리는 등급 */}
             {showMarks &&
               CARD_MARK_NUMBERS.filter((mark) => mark <= usable).map((mark) => (
                 <Box key={mark} aria-label={translate('calc.card.markLabel', { slot, mark })}>
+                  <Text size="xs" mb={2}>
+                    {translate('calc.card.markGradeAbove', { grade: markOpenGrade(mark) })}
+                  </Text>
                   <ChoiceChips
+                    plain
                     value={values[cardSetPickField(slot, mark)]}
                     options={[
                       { value: '', label: translate('calc.card.none') },
@@ -193,16 +218,19 @@ export const CardSlotCard = memo(function CardSlotCard(props: CardSlotCardProps)
                   />
                 </Box>
               ))}
-            {/* 아직 안 열린 마크 칸: 이 카드의 행 (등급·성 순) 중 slotCnt 가 그 번호 이상이 되는 첫 등급 */}
+            {/* 아직 안 열린 마크 칸: 열리는 등급 (없으면 생략) 아래에 "열리지 않음" */}
             {showMarks &&
               CARD_MARK_NUMBERS.filter((mark) => mark > usable).map((mark) => {
-                const opensAt = candidates.find((candidate) => Number(candidate.slotCnt) >= mark)?.grade;
+                const opensAt = markOpenGrade(mark);
                 return (
-                  <Text key={`locked-${mark}`} size="sm">
-                    {opensAt
-                      ? translate('calc.card.markOpensAt', { mark, grade: opensAt })
-                      : translate('calc.card.markNeverOpens', { mark })}
-                  </Text>
+                  <Box key={`locked-${mark}`}>
+                    {opensAt && (
+                      <Text size="xs" mb={2}>
+                        {translate('calc.card.markGradeAbove', { grade: opensAt })}
+                      </Text>
+                    )}
+                    <Text size="sm">{translate('calc.card.markLocked')}</Text>
+                  </Box>
                 );
               })}
           </Stack>

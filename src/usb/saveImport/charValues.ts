@@ -11,6 +11,7 @@ import {
   type SaveDictionary,
   type SaveImportResult,
 } from '@/usb/saveImport/saveDictionary';
+import { INHERIT_BUNDLES_FIELD, INHERIT_PRESET_BUNDLES_FIELD } from '@/usb/saveImport/contentPresets';
 import { multiplierLogFromPercent, percentTextFromMultiplierLog } from '@/usb/saveImport/saveText';
 
 const { LIBRARY_DICE_ID, LIBRARY_OPTION_KEY, PET_REGION_ATTRIBUTES } = CONSTS.usb;
@@ -102,29 +103,39 @@ export function charValues(char: CharSave, presetKey: number, tables: StatTables
     values.libraryArchiveLevel =
       char._libraryData.mainLv === undefined ? '' : String(Math.trunc(char._libraryData.mainLv));
     const diceRows = tableRows(tables.DiceOption).filter((row) => row.diceId === LIBRARY_DICE_ID);
-    // 전승된 능력은 프리셋마다 묶음이 다를 수 있다: _presetDic[프리셋] 의 묶음 (없으면 기본 묶음, 게임 m15901)
+    // 전승된 능력은 묶음 여러 개이고 프리셋마다 쓰는 묶음이 다르다: _presetDic[프리셋] 의 묶음 (없으면 기본 묶음, 게임 m15901)
     const bundles = readDictionary(char._libraryData._optionDic);
-    const bundleKey =
-      (char._libraryData._presetDic ? readDictionary(char._libraryData._presetDic).get(presetKey) : undefined) ??
-      LIBRARY_OPTION_KEY;
-    const options = bundles.get(bundleKey)?.list ?? [];
-    // 다른 묶음보다 칸이 적으면 남는 칸은 비운다 (프리셋끼리 다른 칸으로 잡히게)
-    const slotCount = Math.max(0, ...[...bundles.values()].map((bundle) => bundle.list.length));
-    for (let slot = options.length + 1; slot <= slotCount; slot += 1) {
-      values[`inheritStat${slot}`] = '';
-      values[`inheritValue${slot}`] = '';
-    }
-    options.forEach((option, index) => {
-      const slot = index + 1;
-      values[`inheritStat${slot}`] = option.statType;
+    const presetBundles = char._libraryData._presetDic ? readDictionary(char._libraryData._presetDic) : new Map();
+    const bundleKey = presetBundles.get(presetKey) ?? LIBRARY_OPTION_KEY;
+    // 값 = min(최소 + 단계 × 단위, 최대) (게임 m6053). 표에 없는 능력은 값을 비운다
+    const optionValue = (option: LibraryOption): string => {
       const dice = diceRows.find((row) => row.statType === option.statType && row.grade === option.grade);
-      // 값 = min(최소 + 단계 × 단위, 최대) (게임 m6053)
-      if (dice)
-        values[`inheritValue${slot}`] = String(
-          Math.min(Number(dice.statMin) + Number(dice.statUnit) * option.unitLv, Number(dice.statMax)),
-        );
-      else notes.push(`계산기에 아직 없는 전승 능력이 있어서 비워 뒀어요 (${option.grade} 등급)`);
-    });
+      return dice
+        ? String(Math.min(Number(dice.statMin) + Number(dice.statUnit) * option.unitLv, Number(dice.statMax)))
+        : '';
+    };
+    const bundleOptions = new Map(
+      [...bundles].map(([key, bundle]) => [
+        key,
+        bundle.list.map((option) => ({ stat: option.statType, value: optionValue(option) })),
+      ]),
+    );
+    // 묶음 전부와 프리셋 → 묶음 표 (히어로의 기록 탭이 묶음마다 보여 주고 고친다, inheritBundles.ts)
+    values[INHERIT_BUNDLES_FIELD] = JSON.stringify(Object.fromEntries(bundleOptions));
+    values[INHERIT_PRESET_BUNDLES_FIELD] = JSON.stringify(Object.fromEntries(presetBundles));
+    const options = bundleOptions.get(bundleKey) ?? [];
+    // 다른 묶음보다 칸이 적으면 남는 칸은 비운다 (프리셋끼리 다른 칸으로 잡히게)
+    const slotCount = Math.max(0, ...[...bundleOptions.values()].map((list) => list.length));
+    for (let slot = 1; slot <= slotCount; slot += 1) {
+      values[`inheritStat${slot}`] = options[slot - 1]?.stat ?? '';
+      values[`inheritValue${slot}`] = options[slot - 1]?.value ?? '';
+    }
+    const missingGrades = new Set(
+      [...bundles.values()].flatMap((bundle) =>
+        bundle.list.filter((option) => optionValue(option) === '').map((option) => option.grade),
+      ),
+    );
+    for (const grade of missingGrades) notes.push(`계산기에 아직 없는 전승 능력이 있어서 비워 뒀어요 (${grade} 등급)`);
   });
 
   // 일기장

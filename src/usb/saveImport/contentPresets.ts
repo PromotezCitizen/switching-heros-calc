@@ -42,6 +42,12 @@ export const DEFAULT_PRESET_KEY = -1;
 export const DEFAULT_PRESET_FIELD = 'defaultPreset';
 /** 입력 칸: 프리셋마다 달라지는 칸 종류 (JSON 목록, 저장 불러오기 때 게임 프리셋끼리 다른 칸의 종류) */
 export const PRESET_FAMILIES_FIELD = 'presetFamilies';
+/**
+ * 입력 칸: 전승된 능력 묶음 (JSON {묶음: [{stat, value}]}) 과 프리셋이 쓰는 묶음 (JSON {프리셋: 묶음}).
+ * 게임 프리셋 전체가 같이 쓰는 값이라 프리셋 정보 칸으로 둔다 (inheritBundles.ts)
+ */
+export const INHERIT_BUNDLES_FIELD = 'inheritBundles';
+export const INHERIT_PRESET_BUNDLES_FIELD = 'inheritPresetBundles';
 /** 보스전 프리셋 칸 (게임 프리셋 화면의 보스 표시) */
 const BOSS_PRESET_KEY = 'bossId';
 /** 프리셋 정보 칸: 프리셋마다 다른 칸을 고를 때 뺀다 */
@@ -53,6 +59,8 @@ const PRESET_META_FIELDS = new Set([
   SHOWN_PRESET_FIELD,
   DEFAULT_PRESET_FIELD,
   PRESET_FAMILIES_FIELD,
+  INHERIT_BUNDLES_FIELD,
+  INHERIT_PRESET_BUNDLES_FIELD,
 ]);
 
 /**
@@ -195,6 +203,36 @@ function showChanges(values: CalcValues, target: CalcValues, next: number): Reco
     [PRESET_OVERRIDES_FIELD]: JSON.stringify(overrides),
     [SHOWN_PRESET_FIELD]: String(next),
     ...leaveDefaultChanges(values),
+  };
+}
+
+/**
+ * 게임 프리셋마다 칸 값을 바꾸는 칸 목록 (changesByPreset: 프리셋 → {칸: 값}). 목록에 없는 프리셋은 지금 값을 그대로 지킨다
+ * (보이는 프리셋 값을 바꿔도 다른 프리셋이 따라 바뀌지 않게 "다른 칸" 을 다시 만든다). 기본 프리셋은 건드리지 않는다
+ */
+export function presetFieldChanges(
+  values: CalcValues,
+  changesByPreset: Record<string, Record<string, string>>,
+): Record<string, string> {
+  const shown = shownPresetKey(values);
+  const presets = new Set([
+    shown,
+    ...Object.keys(parseObject(values[PRESET_NAMES_FIELD])).map(Number),
+    ...Object.keys(parseObject(values[PRESET_OVERRIDES_FIELD])).map(Number),
+    ...Object.keys(changesByPreset).map(Number),
+  ]);
+  presets.delete(DEFAULT_PRESET_KEY);
+  const next = new Map(
+    [...presets].map((preset) => [preset, { ...presetValues(values, preset), ...changesByPreset[String(preset)] }]),
+  );
+  const base = shown === DEFAULT_PRESET_KEY ? defaultValues(values) : next.get(shown)!;
+  const overrides: Record<string, Record<string, string>> = {};
+  for (const [preset, presetNext] of next) {
+    if (preset !== shown) overrides[preset] = presetDiff(base, presetNext);
+  }
+  return {
+    ...(shown === DEFAULT_PRESET_KEY ? {} : presetDiff(values, base)),
+    [PRESET_OVERRIDES_FIELD]: JSON.stringify(overrides),
   };
 }
 

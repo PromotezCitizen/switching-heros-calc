@@ -42,6 +42,7 @@ import {
 import { presetInheritBundle } from '@/usb/saveImport/inheritBundles';
 import { lineText, type StatDescriptions } from '@/calc/statText';
 import { useJsonData } from '@/data/useJsonData';
+import UniqueChances from '@/account/UniqueChances';
 import { iconUrl, PickerImage } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import { cardSetIcon, useCardNames } from '@/calc/panels/heroWeaponCardPet/cardPanelParts';
 import {
@@ -479,6 +480,7 @@ export function PresetDetailFields() {
         {loaded.status === 'ready' && descriptions.status === 'ready' && (
           <PresetContents values={values} tables={loaded.data} descriptions={descriptions.data} />
         )}
+        <UniqueChances />
       </Stack>
     </Paper>
   );

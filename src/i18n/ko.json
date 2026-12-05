@@ -336,6 +336,8 @@
       "setCount": "{{name}} {{count}}개",
       "pet": "펫",
       "inherit": "전승된 능력",
+      "unique": "유니크 옵션",
+      "uniqueValue": "{{value}}%",
       "inheritBundle": "전승된 능력 ({{bundle}}번 프리셋)",
       "contents": {
         "presetId": "스테이지",

@@ -6,7 +6,110 @@
     "viewer": "스탯 정보",
     "reference": "자료",
     "wiki": "게임 용어",
-    "dimensionStone": "차원의 돌"
+    "dimensionStone": "차원의 돌",
+    "badgeSim": "배지 시뮬레이션"
+  },
+  "badgeSim": {
+    "title": "배지 시뮬레이션",
+    "loadFailed": "배지 표를 불러오지 못했어요.",
+    "loading": "배지 표를 불러오는 중이에요.",
+    "help": [
+      "배지 24칸을 모양별로 어떻게 나눠 다는지에 따라 세트 효과와 얼티밋 배율이 얼마나 달라지는지 비교해요.",
+      "모든 배지는 SSS, 배지 얼티밋 (모양 컬렉션) 은 모두 찍은 것으로 계산해요.",
+      "배지 말고 나머지는 배치끼리 같다고 보고 배율만 보여 줘요. 계정 값은 쓰지 않아요.",
+      "배지 낱개 옵션은 배치와 상관없이 같아서 넣지 않았어요.",
+      "치명타는 항상 터지는 것으로 계산해요."
+    ],
+    "conditionTitle": "조건",
+    "conditions": {
+      "monster": "상대 몬스터",
+      "attribute": "히어로 속성",
+      "specialty": "히어로 전투 특화"
+    },
+    "conditionValues": {
+      "monster": {
+        "Normal": "일반",
+        "Boss": "보스",
+        "Hero": "히어로"
+      },
+      "attribute": {
+        "Fire": "불",
+        "Water": "물",
+        "Earth": "땅"
+      },
+      "specialty": {
+        "Normal": "일반",
+        "Boss": "보스",
+        "Hero": "히어로"
+      }
+    },
+    "weights": {
+      "char": "전용 스킬 비중",
+      "change": "교체 스킬 비중"
+    },
+    "weightHelp": "배지 효과가 없을 때의 대미지 비율이에요. 합친 최종 배율에만 쓰여요.",
+    "layoutTitle": "배치",
+    "layoutName": "배치 {{index}} 이름",
+    "removeLayout": "빼기",
+    "bundles": {
+      "monster": "몹별",
+      "attribute": "속성",
+      "specialty": "특화",
+      "skill": "스킬"
+    },
+    "shapeLabels": {
+      "1": "보스",
+      "2": "일반",
+      "3": "히어로",
+      "4": "불",
+      "5": "물",
+      "6": "땅",
+      "7": "일반",
+      "8": "보스",
+      "9": "히어로",
+      "10": "직업 스킬",
+      "11": "교체",
+      "12": "전용"
+    },
+    "total": "배지 {{total}} / {{max}}",
+    "totalOver": "배지 {{total}} / {{max}} (칸 수를 넘었어요)",
+    "effectsTitle": "배지 세트 옵션",
+    "shapeLabel": "{{target}}({{name}})",
+    "shapeHead": "{{name}} {{count}}개",
+    "withNote": "{{text}} ({{note}})",
+    "inactiveNote": "조건이 안 맞아 효과 없음",
+    "tierLine": "{{text}} ({{base}}% + {{points}} × {{perPoint}}%)",
+    "ultimateLine": "얼티밋: 배지 1개마다 {{target}} {{value}}배 (지금 ×{{total}})",
+    "ultimateTargets": {
+      "attack": "공격력",
+      "monster": "데미지",
+      "skillAll": "스킬 데미지",
+      "char": "전용 스킬 데미지",
+      "change": "교체 스킬 데미지",
+      "job": "직업 스킬 데미지"
+    },
+    "newLayoutName": "배치 {{index}}",
+    "addLayout": "배치 추가",
+    "reset": "처음 값으로",
+    "resultTitle": "결과",
+    "resultRow": "배율",
+    "buckets": {
+      "attack": "공격력",
+      "monster": "몬스터 데미지",
+      "crit": "치명타 데미지",
+      "skillAll": "모든 스킬 데미지",
+      "char": "전용 스킬 데미지",
+      "change": "교체 스킬 데미지",
+      "job": "직업 스킬 데미지 (버프, 액티브)"
+    },
+    "kindTotals": {
+      "char": "전용 스킬 최종",
+      "change": "교체 스킬 최종"
+    },
+    "combined": "비중으로 합친 최종",
+    "versusHigher": "첫 배치보다 {{ratio}}배 높음",
+    "versusLower": "첫 배치보다 {{ratio}}배 낮음",
+    "versusSame": "첫 배치와 같음"
   },
   "dimStone": {
     "title": "차원의 돌",

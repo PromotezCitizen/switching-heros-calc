@@ -45,6 +45,12 @@ describe('groupEffectLines', () => {
     ]);
   });
 
+  it('효과를 받는 히어로가 같은 줄을 묶는다', () => {
+    expect(
+      groupEffectLines(['불 속성 히어로의 공격력 240% 증가', '불 속성 히어로의 치명타 데미지 2,035% 증가'], labels),
+    ).toEqual([{ head: '불 속성 히어로', lines: ['공격력 240% 증가', '치명타 데미지 2,035% 증가'] }]);
+  });
+
   it('쉼표 없는 조건, 카드 장착 개수', () => {
     expect(
       groupEffectLines(

@@ -23,6 +23,7 @@ import type { CalcValues, TabPanelProps } from '@/calc/types';
 const { CORE_RUNE_KEY, CORE_RUNE_ICON, RUNE_ICON_PREFIX, RUNE_ICON_SLOT_OFFSET, MIN_LEVEL, PANEL, LAB } =
   CONSTS.masteryRuneBuff;
 const { RUNE_CARD_WIDTH, RUNE_CARD_HEIGHT, RUNE_HEX_RADIUS, RUNE_GRID_COLUMNS } = PANEL;
+const { RUNE_STONE_LEVEL_FIELD, RUNE_STONE_DEFAULT_LEVEL, RUNE_STONE_MAX_LEVEL } = CONSTS.masteryRuneBuff;
 /** 육각형 꼭짓점 6개: 맨 위에서 시작해 시계 방향 (60° 간격) */
 const HEX_START_DEGREES = -90;
 const HEX_STEP_DEGREES = 60;
@@ -232,6 +233,25 @@ export default function RunePanel({ values, setValue, tables, descriptions }: Ta
               ))}
             </List>
           </Stack>
+          {/* 미지의 비석 레벨: 얼티밋 3개 (교체, 전용, 직업 스킬 데미지) 가 쓰는 값 */}
+          <Group gap="xs" align="center">
+            <Text size="sm" fw={600}>
+              {translate('calc.rune.stoneLabel')}
+            </Text>
+            <NumberInput
+              size="xs"
+              w={PANEL.LEVEL_INPUT_WIDTH}
+              hideControls
+              min={RUNE_STONE_DEFAULT_LEVEL}
+              max={RUNE_STONE_MAX_LEVEL}
+              allowNegative={false}
+              allowDecimal={false}
+              aria-label={translate('calc.rune.stoneLabel')}
+              value={values[RUNE_STONE_LEVEL_FIELD] ?? ''}
+              onChange={(next) => setValue(RUNE_STONE_LEVEL_FIELD, String(next))}
+            />
+            <Text size="xs">{translate('calc.rune.stoneHelp', { max: RUNE_STONE_MAX_LEVEL })}</Text>
+          </Group>
           <SimpleGrid type="container" cols={PANEL.LAB_GRID_COLUMNS} spacing="sm">
             {LAB.ATTRIBUTES.map((attribute) => (
               <LabCard

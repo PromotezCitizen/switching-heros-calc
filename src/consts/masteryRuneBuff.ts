@@ -454,6 +454,8 @@ export const MASTERY_RUNE_BUFF_CONSTS = {
   RUNE_STONE_LEVEL_FIELD: 'runeStoneLevel',
   /** 미지의 비석 레벨이 저장에 없을 때 (한 번도 안 올림) */
   RUNE_STONE_DEFAULT_LEVEL: 1,
+  /** 미지의 비석 최대 레벨 (5.90 Lab 표 attType None 줄의 끝) */
+  RUNE_STONE_MAX_LEVEL: 500,
   ULTIMATE_LIBRARY_PATTERN: /^_per_(\w+_SkillDamage)_LibLv(\w+)$/,
   ULTIMATE_COUNT_FIELDS: { EquipSSSOptionCnt: 'weaponSssOptionCount', EqSSS_StickerCnt: 'sssStickerCount' } as Record<
     string,

@@ -38,7 +38,7 @@ export const USB_CONSTS = {
   PERCENT_LOG_SHIFT: 2,
   /** 배율 log10 이 이 값을 넘으면 (배율 − 1) 의 − 1 을 무시 */
   MULTIPLIER_LOG_DIRECT_FROM: 15,
-  /** 히어로의 기록 옵션: 주사위 표 번호, 옵션 묶음 키 */
+  /** 히어로의 기록 옵션: 주사위 표 번호, 프리셋에 묶음이 안 적혔을 때 쓰는 옵션 묶음 키 */
   LIBRARY_DICE_ID: '2',
   LIBRARY_OPTION_KEY: 0,
   /** 저장 변환에 쓰는 계산기 표 */

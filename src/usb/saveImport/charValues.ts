@@ -28,6 +28,8 @@ export interface CharSave {
   _libraryData: {
     _subLvDic: SaveDictionary<string, number>;
     _optionDic: SaveDictionary<number, { list: LibraryOption[] }>;
+    /** 게임 프리셋 키 → 그 프리셋이 쓰는 전승된 능력 묶음 (_optionDic 키). 없으면 LIBRARY_OPTION_KEY */
+    _presetDic?: SaveDictionary<number, number>;
     /** 기록 보관소 레벨 (게임이 계산에 쓰는 값) */
     mainLv?: number;
   };
@@ -100,7 +102,18 @@ export function charValues(char: CharSave, presetKey: number, tables: StatTables
     values.libraryArchiveLevel =
       char._libraryData.mainLv === undefined ? '' : String(Math.trunc(char._libraryData.mainLv));
     const diceRows = tableRows(tables.DiceOption).filter((row) => row.diceId === LIBRARY_DICE_ID);
-    const options = readDictionary(char._libraryData._optionDic).get(LIBRARY_OPTION_KEY)?.list ?? [];
+    // 전승된 능력은 프리셋마다 묶음이 다를 수 있다: _presetDic[프리셋] 의 묶음 (없으면 기본 묶음, 게임 m15901)
+    const bundles = readDictionary(char._libraryData._optionDic);
+    const bundleKey =
+      (char._libraryData._presetDic ? readDictionary(char._libraryData._presetDic).get(presetKey) : undefined) ??
+      LIBRARY_OPTION_KEY;
+    const options = bundles.get(bundleKey)?.list ?? [];
+    // 다른 묶음보다 칸이 적으면 남는 칸은 비운다 (프리셋끼리 다른 칸으로 잡히게)
+    const slotCount = Math.max(0, ...[...bundles.values()].map((bundle) => bundle.list.length));
+    for (let slot = options.length + 1; slot <= slotCount; slot += 1) {
+      values[`inheritStat${slot}`] = '';
+      values[`inheritValue${slot}`] = '';
+    }
     options.forEach((option, index) => {
       const slot = index + 1;
       values[`inheritStat${slot}`] = option.statType;

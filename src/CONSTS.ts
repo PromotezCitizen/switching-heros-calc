@@ -220,6 +220,17 @@ export const CONSTS = {
     CHOICE_BUTTONS_MAX_OPTIONS: 10,
     /** 체크 표시 없는 고르기 버튼 (ChoiceChips plain) 의 글자 좌우 여백 (px) */
     PLAIN_CHIP_PADDING_X: 8,
+    /** 프리셋 정보에 보여 주는 유니크 옵션 (게임 프로필 창 ⓤ 줄 순서, 연타는 공격속도에 따라 바뀌어 뺌), 소수 자리, 칸 폭 (px) */
+    UNIQUE_CHANCES: [
+      'superCritical',
+      'spearAttack',
+      'switchingBoost',
+      'skillCombo',
+      'smite',
+      'barrier',
+    ] as readonly string[],
+    UNIQUE_CHANCE_DECIMALS: 2,
+    UNIQUE_CHANCE_WIDTH: 96,
     /** 콘텐츠 칸 폭 종류별 최소 폭 (px). 화면 폭이 남으면 칸들이 나란히 놓이고 늘어나 한 줄을 채운다 */
     TAB_MIN_WIDTH: { narrow: 450, wide: 720 },
     /** 화면 폭이 이보다 크면 TAB_STACKS 의 칸들을 한 칸 폭 안에 위아래로 쌓는다 */

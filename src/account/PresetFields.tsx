@@ -33,11 +33,20 @@ import {
   petSlotField,
 } from '@/calc/sources/heroWeaponCardPet/pet';
 import { screenLog } from '@/calc/sources/heroWeaponCardPet/shared';
+import {
+  inheritStatField,
+  inheritValueField,
+  libraryArchiveLevel,
+  openInheritSlots,
+} from '@/calc/sources/heroWeaponCardPet/library';
+import { presetInheritBundle } from '@/usb/saveImport/inheritBundles';
 import { lineText, type StatDescriptions } from '@/calc/statText';
 import { useJsonData } from '@/data/useJsonData';
+import UniqueChances from '@/account/UniqueChances';
 import { iconUrl, PickerImage } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import { cardSetIcon, useCardNames } from '@/calc/panels/heroWeaponCardPet/cardPanelParts';
 import {
+  shownPresetKey,
   DEFAULT_PRESET_KEY,
   loadDefaultChanges,
   presetEntries,
@@ -309,6 +318,15 @@ function PresetContents({
     .sort((left, right) => right.markCount - left.markCount);
   const skillNames = new Map(tableRows(tables.Skill).map((row) => [row.skillId, row.name]));
   const weaponRows = tableRows(tables.WeaponChar);
+  const inheritBundle = presetInheritBundle(values, shownPresetKey(values));
+  // 열린 칸 중 능력을 고른 칸: "설명 문장 (값 넣음)"
+  const inheritTexts = Array.from({ length: openInheritSlots(libraryArchiveLevel(values)) }, (_, index) => index + 1)
+    .filter((slot) => values[inheritStatField(slot)])
+    .map((slot) => {
+      const stat = values[inheritStatField(slot)];
+      const log = screenLog(values, inheritValueField(slot));
+      return log === null ? (descriptions[stat] ?? stat) : lineText(descriptions, { source: '', stat, log });
+    });
   const sectionTitle = (key: string) => (
     <Text fw={600} size="sm">
       {translate(`account.preset.${key}`)}
@@ -402,6 +420,19 @@ function PresetContents({
         ))}
         {cardSets.length === 0 && <Text size="sm">{translate('account.preset.none')}</Text>}
       </Group>
+      {/* 전승된 능력 (보기 전용): 이 프리셋이 쓰는 묶음 번호와 열린 칸의 능력. 고치는 곳은 히어로의 기록 탭 */}
+      <Text fw={600} size="sm">
+        {inheritBundle === null
+          ? translate('account.preset.inherit')
+          : translate('account.preset.inheritBundle', { bundle: inheritBundle + 1 })}
+      </Text>
+      <Stack gap={2}>
+        {inheritTexts.length ? (
+          <EffectTexts texts={inheritTexts} />
+        ) : (
+          <Text size="sm">{translate('account.preset.none')}</Text>
+        )}
+      </Stack>
       {sectionTitle('pet')}
       <Group gap="md" align="flex-start">
         {PET_SLOT_NUMBERS.map((slot) => {
@@ -449,6 +480,7 @@ export function PresetDetailFields() {
         {loaded.status === 'ready' && descriptions.status === 'ready' && (
           <PresetContents values={values} tables={loaded.data} descriptions={descriptions.data} />
         )}
+        <UniqueChances />
       </Stack>
     </Paper>
   );

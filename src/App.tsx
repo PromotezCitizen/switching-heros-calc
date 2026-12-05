@@ -47,6 +47,13 @@ const PAGE_TABS_STYLE = {
   '--tab-border-color': 'transparent',
 } as CSSProperties;
 
+/** 마우스 가운데 단추 (MouseEvent.button) */
+const MIDDLE_BUTTON = 1;
+/** 앱 안 경로 → 브라우저 주소 (배포 기준 경로를 앞에 붙임) */
+function pageHref(path: string): string {
+  return import.meta.env.BASE_URL.replace(/\/$/, '') + path;
+}
+
 export default function App() {
   const { t: translate } = useTranslation();
   const { pathname } = useLocation();
@@ -76,7 +83,18 @@ export default function App() {
           >
             <SlideTabsList>
               {PAGES.map((page) => (
-                <Tabs.Tab key={page.path} value={page.path} style={SLIDE_TAB_STYLE}>
+                <Tabs.Tab
+                  key={page.path}
+                  value={page.path}
+                  style={SLIDE_TAB_STYLE}
+                  // 가운데 단추: 그 페이지를 새 탭으로 연다 (누를 때 브라우저의 자동 스크롤은 막는다)
+                  onMouseDown={(event) => {
+                    if (event.button === MIDDLE_BUTTON) event.preventDefault();
+                  }}
+                  onAuxClick={(event) => {
+                    if (event.button === MIDDLE_BUTTON) window.open(pageHref(page.path), '_blank');
+                  }}
+                >
                   {translate(page.labelKey)}
                 </Tabs.Tab>
               ))}

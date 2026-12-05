@@ -33,7 +33,68 @@ export function badgeTotal(counts: BadgeCounts): number {
   return Object.values(counts).reduce((sum, count) => sum + (count > 0 ? count : 0), 0);
 }
 
-/** 배치 하나의 묶음별 배율 (log10). 효과가 없는 묶음은 0 */
+export interface ShapeEffects {
+  shape: string;
+  count: number;
+  /** 고른 조건에서 효과가 붙는가 */
+  active: boolean;
+  /** 세트 단계 전부: 스탯 이름, 값 % (= base + perPoint × points), 열렸는지 (배지 수가 setCnt 이상) */
+  tiers: {
+    setCount: number;
+    statName: string;
+    percent: number;
+    base: number;
+    perPoint: number;
+    points: number;
+    unlocked: boolean;
+  }[];
+  /** 얼티밋 모양 컬렉션: 배지 1개마다 곱하는 값, 대상 스탯, 배지 수만큼 거듭 곱한 배율 (log10). 표에 없으면 null */
+  ultimate: { value: number; targetStat: string; log: number } | null;
+}
+
+/** 배치에서 배지가 1개 이상인 모양마다 세트 단계 (안 열린 단계 포함) 와 얼티밋 (화면 묶음 순서) */
+export function layoutShapeEffects(
+  tables: StatTables,
+  counts: BadgeCounts,
+  conditions: BadgeConditions,
+): ShapeEffects[] {
+  const points = badgeTotal(counts) * SIM.POINT_PER_BADGE;
+  const setRows = tableRows(tables.CardStickerSet);
+  const masteryRows = tableRows(tables.Mastery);
+  return SIM.BUNDLES.flatMap((bundle) => bundle.shapes)
+    .filter((shape) => (counts[shape] ?? 0) > 0)
+    .map((shape) => {
+      const count = counts[shape];
+      const ultimateRow = masteryRows.find((row) => ULTIMATE_STICKER_COUNT_PATTERN.exec(row.statName)?.[1] === shape);
+      const target = ULTIMATE_STICKER_TARGETS[shape];
+      return {
+        shape,
+        count,
+        active: shapeActive(shape, conditions),
+        tiers: setRows
+          .filter((row) => row.stickerId === shape)
+          .map((row) => ({
+            setCount: Number(row.setCnt),
+            statName: row.statName,
+            percent: Number(row.val1) + Number(row.valUp1) * points,
+            base: Number(row.val1),
+            perPoint: Number(row.valUp1),
+            points,
+            unlocked: Number(row.setCnt) <= count,
+          })),
+        ultimate:
+          ultimateRow && target
+            ? {
+                value: Number(ultimateRow.statValue),
+                targetStat: target.stat,
+                log: count * Math.log10(Number(ultimateRow.statValue)),
+              }
+            : null,
+      };
+    });
+}
+
+/** 배치 하나의 묶음별 배율 (log10). 효과가 없는 묶음은 0. 조건이 안 맞는 모양은 세지 않는다 */
 export function layoutBucketLogs(tables: StatTables, counts: BadgeCounts, conditions: BadgeConditions): BucketLogs {
   const logs: BucketLogs = Object.fromEntries(SIM.BUCKETS.map((bucket) => [bucket, 0]));
   const add = (statName: string, multiplierLog: number) => {
@@ -41,20 +102,11 @@ export function layoutBucketLogs(tables: StatTables, counts: BadgeCounts, condit
     // 결과에 없는 묶음 (체력) 은 버린다
     if (bucket !== null && bucket in logs) logs[bucket] += multiplierLog;
   };
-  const points = badgeTotal(counts) * SIM.POINT_PER_BADGE;
-  for (const row of tableRows(tables.CardStickerSet)) {
-    const count = counts[row.stickerId] ?? 0;
-    if (Number(row.setCnt) > count || !shapeActive(row.stickerId, conditions)) continue;
-    const percent = Number(row.val1) + Number(row.valUp1) * points;
-    add(row.statName, Math.log10(1 + percent / CONSTS.common.PERCENT_DIVISOR));
-  }
-  for (const row of tableRows(tables.Mastery)) {
-    const shape = ULTIMATE_STICKER_COUNT_PATTERN.exec(row.statName)?.[1];
-    const target = shape ? ULTIMATE_STICKER_TARGETS[shape] : undefined;
-    if (!shape || !target) continue;
-    const count = counts[shape] ?? 0;
-    if (count <= 0 || !shapeActive(shape, conditions)) continue;
-    add(target.stat, count * Math.log10(Number(row.statValue)));
+  for (const effects of layoutShapeEffects(tables, counts, conditions)) {
+    if (!effects.active) continue;
+    for (const tier of effects.tiers)
+      if (tier.unlocked) add(tier.statName, Math.log10(1 + tier.percent / CONSTS.common.PERCENT_DIVISOR));
+    if (effects.ultimate) add(effects.ultimate.targetStat, effects.ultimate.log);
   }
   return logs;
 }

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Accordion,
   Alert,
   Button,
   Center,
@@ -19,13 +20,18 @@ import AutoGrid from '@/components/AutoGrid';
 import ChoiceChips from '@/components/ChoiceChips';
 import { CONSTS } from '@/CONSTS';
 import { formatLog } from '@/calc/gameNumber';
+import { groupEffectLines } from '@/calc/sources/heroWeaponCardPet/cardEffectGroups';
+import { lineText, type StatDescriptions } from '@/calc/statText';
+import { useJsonData } from '@/data/useJsonData';
 import { useStatTables } from '@/data/statTables';
 import {
   badgeTotal,
   combinedLog,
   kindLog,
   layoutBucketLogs,
+  layoutShapeEffects,
   shapeActive,
+  statBucket,
   type BadgeConditions,
   type BadgeCounts,
 } from '@/badgeSim/badgeSim';
@@ -34,6 +40,13 @@ import { useUiValue } from '@/store/useUiStore';
 const SIM = CONSTS.badgeSim;
 const TABLES = ['CardStickerSet', 'Mastery'] as const;
 const CONDITION_KINDS = ['monster', 'attribute', 'specialty'] as const;
+const EMPTY_DESCRIPTIONS: StatDescriptions = {};
+/** 배치 카드 안의 접는 칸: 머리 줄을 낮게, 글자를 작게 */
+const COMPACT_ACCORDION_STYLES = {
+  control: { paddingInline: SIM.EFFECTS_PADDING, minHeight: 0 },
+  label: { paddingBlock: SIM.EFFECTS_LABEL_PADDING, fontSize: 'var(--mantine-font-size-sm)' },
+  content: { padding: SIM.EFFECTS_PADDING },
+} as const;
 
 interface Layout {
   name: string;
@@ -66,12 +79,6 @@ function readState(text: string | undefined): SimState {
   }
 }
 
-/** 1보다 작은 배율 (log10 < 0) → 소수 글 (유효 숫자 SMALL_RATIO_DIGITS 자리, 예: 0.0130) */
-function smallRatioText(log: number): string {
-  const decimals = Math.min(Math.ceil(-log) + SIM.SMALL_RATIO_DIGITS - 1, SIM.SMALL_RATIO_MAX_DECIMALS);
-  return Math.pow(10, log).toFixed(decimals);
-}
-
 /** 배율 (log10) → "×1.23AB" */
 function timesText(log: number): string {
   return `×${formatLog(log)}`;
@@ -84,6 +91,8 @@ function timesText(log: number): string {
 export default function BadgeSimPage() {
   const { t: translate } = useTranslation();
   const tables = useStatTables(TABLES);
+  const descriptionsState = useJsonData<StatDescriptions>('statDescriptions.json');
+  const descriptions = descriptionsState.status === 'ready' ? descriptionsState.data : EMPTY_DESCRIPTIONS;
   const [stateText, setStateText] = useUiValue(SIM.STATE_KEY);
   const state = useMemo(() => readState(stateText), [stateText]);
   const update = (next: Partial<SimState>) => setStateText(JSON.stringify({ ...state, ...next }));
@@ -109,13 +118,26 @@ export default function BadgeSimPage() {
       combined: combinedLog(logs, state.weights),
     };
   });
-  /** 첫 배치와의 차이 (log10) → "첫 배치의 N배" (1보다 작으면 유효 숫자 몇 자리의 소수, 예: 0.013배), 같으면 "첫 배치와 같음" */
+  const effectLabels = {
+    target: (monster: string) => translate('calc.card.effectTarget', { monster }),
+    cardCount: translate('calc.card.effectCardCount'),
+    cardCountLine: (grade: string, value: string) => translate('calc.card.effectCardCountLine', { grade, value }),
+    onAttack: translate('calc.card.effectOnAttack'),
+  };
+  /** 세트 단계 문장들: 대상이 모두 같으면 그 부분을 머리로 빼고 남은 글만, 아니면 문장 그대로 (머리 null) */
+  const tierTexts = (tiers: { statName: string; percent: number }[]) => {
+    const texts = tiers.map((tier) => lineText(descriptions, { source: '', stat: tier.statName, value: tier.percent }));
+    const groups = groupEffectLines(texts, effectLabels);
+    const shared = groups.length === 1 && groups[0].head !== null && groups[0].lines.length === texts.length;
+    return shared ? { head: groups[0].head, lines: groups[0].lines } : { head: null, lines: texts };
+  };
+  /** 첫 배치와의 차이 (log10) → "첫 배치보다 N배 높음 / 낮음" (N 은 늘 1 이상), 같으면 "첫 배치와 같음" */
   const versusText = (diffLog: number) =>
     Math.abs(diffLog) < SIM.SAME_LOG_TOLERANCE
       ? translate('badgeSim.versusSame')
       : diffLog > 0
-        ? translate('badgeSim.versusFirst', { ratio: formatLog(diffLog) })
-        : translate('badgeSim.versusFirst', { ratio: smallRatioText(diffLog) });
+        ? translate('badgeSim.versusHigher', { ratio: formatLog(diffLog) })
+        : translate('badgeSim.versusLower', { ratio: formatLog(-diffLog) });
   /** 결과 칸: 배율, 첫 배치가 아니면 첫 배치와의 차이 */
   const cell = (log: number | null, baseLog: number | null, index: number) => (
     <Table.Td key={index}>
@@ -217,7 +239,10 @@ export default function BadgeSimPage() {
                             w={SIM.COUNT_INPUT_WIDTH}
                             // 고른 조건과 안 맞는 모양은 효과가 없어 흐리게
                             style={{ opacity: shapeActive(shape, state.conditions) ? undefined : 0.5 }}
-                            label={translate(`badgeSim.shapeLabels.${shape}`)}
+                            label={translate('badgeSim.shapeLabel', {
+                              target: translate(`badgeSim.shapeLabels.${shape}`),
+                              name: translate(`calc.card.stickerNames.${shape}`),
+                            })}
                             min={0}
                             max={SIM.SLOT_COUNT}
                             allowNegative={false}
@@ -241,6 +266,56 @@ export default function BadgeSimPage() {
                       max: SIM.SLOT_COUNT,
                     })}
                   </Text>
+                  {/* 배지를 단 모양마다 켜진 세트 단계와 얼티밋 (접어 둠, 누르면 펼침). 안 열린 단계는 회색, 조건이 안 맞는 모양은 흐리게 */}
+                  <Accordion variant="contained" styles={COMPACT_ACCORDION_STYLES}>
+                    <Accordion.Item value="effects">
+                      <Accordion.Control>{translate('badgeSim.effectsTitle')}</Accordion.Control>
+                      <Accordion.Panel>
+                        <Stack gap="xs">
+                          {layoutShapeEffects(tables.data, layout.counts, state.conditions).map((effects) => {
+                            const tierText = tierTexts(effects.tiers);
+                            const notes = [tierText.head, effects.active ? null : translate('badgeSim.inactiveNote')];
+                            return (
+                              <Stack key={effects.shape} gap={2} style={{ opacity: effects.active ? undefined : 0.5 }}>
+                                <Text size="sm" fw={600}>
+                                  {notes
+                                    .filter((note) => note !== null)
+                                    .reduce(
+                                      (text, note) => translate('badgeSim.withNote', { text, note }),
+                                      translate('badgeSim.shapeHead', {
+                                        name: translate(`calc.card.stickerNames.${effects.shape}`),
+                                        count: effects.count,
+                                      }),
+                                    )}
+                                </Text>
+                                {effects.tiers.map((tier, tierIndex) => (
+                                  <Text key={tier.setCount} size="xs" pl="sm" c={tier.unlocked ? undefined : 'dimmed'}>
+                                    {translate('badgeSim.tierLine', {
+                                      text: tierText.lines[tierIndex],
+                                      base: tier.base,
+                                      perPoint: tier.perPoint,
+                                      points: tier.points.toLocaleString('ko-KR'),
+                                    })}
+                                  </Text>
+                                ))}
+                                {effects.ultimate && (
+                                  <Text size="xs" pl="sm">
+                                    {translate('badgeSim.ultimateLine', {
+                                      target: translate(
+                                        `badgeSim.ultimateTargets.${statBucket(effects.ultimate.targetStat)}`,
+                                      ),
+                                      value: effects.ultimate.value,
+                                      total: formatLog(effects.ultimate.log),
+                                    })}
+                                  </Text>
+                                )}
+                              </Stack>
+                            );
+                          })}
+                        </Stack>
+                      </Accordion.Panel>
+                    </Accordion.Item>
+                  </Accordion>
                 </Stack>
               </Paper>
             );

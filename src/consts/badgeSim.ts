@@ -65,15 +65,17 @@ export const BADGE_SIM_CONSTS = {
   MAX_LAYOUTS: 4,
   /** 두 배율의 log10 차이가 이보다 작으면 같다고 표시 */
   SAME_LOG_TOLERANCE: 1e-9,
-  /** 첫 배치보다 작은 배율을 소수로 적을 때의 유효 숫자 수와 소수 자리 상한 */
-  SMALL_RATIO_DIGITS: 3,
-  SMALL_RATIO_MAX_DECIMALS: 12,
   /** 화면 상태 저장 이름 (이 기기에 기억) */
   STATE_KEY: 'badgeSim.state',
   /** 화면 폭 (px) */
-  COUNT_INPUT_WIDTH: 72,
+  /** 배지 수 칸: 이름 "직업 스킬(기어)", "히어로(초승달)" 이 한 줄에 들어가는 폭 */
+  COUNT_INPUT_WIDTH: 108,
   WEIGHT_INPUT_WIDTH: 90,
   NAME_INPUT_WIDTH: 160,
-  LAYOUT_CARD_MIN_WIDTH: 280,
+  /** 배지 세트 옵션 접는 칸: 좌우와 내용 여백, 머리 줄 위아래 여백 (px) */
+  EFFECTS_PADDING: 8,
+  EFFECTS_LABEL_PADDING: 4,
+  /** 배치 카드: 배지 수 칸 3개 (108 × 3 + 간격 12) + 안쪽 여백 */
+  LAYOUT_CARD_MIN_WIDTH: 364,
   TABLE_MIN_WIDTH: 520,
 } as const;

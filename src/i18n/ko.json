@@ -55,7 +55,7 @@
       "monster": "몹별",
       "attribute": "속성",
       "specialty": "특화",
-      "skill": "전교스"
+      "skill": "스킬"
     },
     "shapeLabels": {
       "1": "보스",
@@ -73,6 +73,21 @@
     },
     "total": "배지 {{total}} / {{max}}",
     "totalOver": "배지 {{total}} / {{max}} (칸 수를 넘었어요)",
+    "effectsTitle": "배지 세트 옵션",
+    "shapeLabel": "{{target}}({{name}})",
+    "shapeHead": "{{name}} {{count}}개",
+    "withNote": "{{text}} ({{note}})",
+    "inactiveNote": "조건이 안 맞아 효과 없음",
+    "tierLine": "{{text}} ({{base}}% + {{points}} × {{perPoint}}%)",
+    "ultimateLine": "얼티밋: 배지 1개마다 {{target}} {{value}}배 (지금 ×{{total}})",
+    "ultimateTargets": {
+      "attack": "공격력",
+      "monster": "데미지",
+      "skillAll": "스킬 데미지",
+      "char": "전용 스킬 데미지",
+      "change": "교체 스킬 데미지",
+      "job": "직업 스킬 데미지"
+    },
     "newLayoutName": "배치 {{index}}",
     "addLayout": "배치 추가",
     "reset": "처음 값으로",
@@ -92,7 +107,8 @@
       "change": "교체 스킬 최종"
     },
     "combined": "비중으로 합친 최종",
-    "versusFirst": "첫 배치의 {{ratio}}배",
+    "versusHigher": "첫 배치보다 {{ratio}}배 높음",
+    "versusLower": "첫 배치보다 {{ratio}}배 낮음",
     "versusSame": "첫 배치와 같음"
   },
   "dimStone": {

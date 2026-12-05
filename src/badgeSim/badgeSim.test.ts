@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import stickerSetTable from '@public/data/tables/CardStickerSet.json';
 import masteryTable from '@public/data/tables/Mastery.json';
 import type { StatTables } from '@/data/statTables';
-import { badgeTotal, combinedLog, kindLog, layoutBucketLogs, shapeActive, statBucket } from '@/badgeSim/badgeSim';
+import {
+  badgeTotal,
+  combinedLog,
+  kindLog,
+  layoutBucketLogs,
+  layoutShapeEffects,
+  shapeActive,
+  statBucket,
+} from '@/badgeSim/badgeSim';
 
 const tables = { CardStickerSet: stickerSetTable, Mastery: masteryTable } as StatTables;
 const conditions = { monster: 'Boss', attribute: 'Fire', specialty: 'Boss' };
@@ -35,6 +43,14 @@ describe('layoutBucketLogs', () => {
     expect(logs.skillAll).toBeCloseTo(log(10.1), 9);
     expect(logs.char).toBe(0);
     expect(logs.hp).toBeUndefined();
+    // 6개면 8세트 단계는 목록에 있지만 안 열림
+    const [six] = layoutShapeEffects(tables, { '1': 6 }, conditions);
+    expect(six.tiers.map((tier) => [tier.setCount, tier.unlocked])).toEqual([
+      [2, true],
+      [4, true],
+      [6, true],
+      [8, false],
+    ]);
   });
 
   it('조건이 안 맞는 모양은 세트도 얼티밋도 0, 점수 합에는 들어간다', () => {

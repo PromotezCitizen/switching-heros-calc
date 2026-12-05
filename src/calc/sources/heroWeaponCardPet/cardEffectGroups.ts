@@ -27,6 +27,8 @@ const MONSTER_ATTACK = /^(\S+ 몬스터) 공격시,? (.+)$/;
 const CARD_COUNT = /^(\S+) 등급 이상 몬스터 카드 장착 개수 x (\S+) 만큼 공격력 증가$/;
 /** 쉼표 없이 조건이 붙은 문장의 조건 부분 */
 const PLAIN_CONDITIONS = ['주위에 히어로 몬스터가 있을 경우', '주위의 히어로 몬스터'];
+/** 효과를 받는 히어로 ("불 속성 히어로의 …", "보스 몬스터 전투 특화 히어로의 …") */
+const HERO_OWNER = /^(.+ 히어로)의 (.+)$/;
 const CONDITION_SEPARATOR = ', ';
 /** 줄 앞의 지속 시간 ("20초간 …") 과 줄 끝의 중첩 설명 ("… (최대 5회 중첩)") */
 const LEADING_DURATION = /^(\d+초간) (.+)$/;
@@ -49,6 +51,8 @@ function splitLine(text: string, labels: EffectGroupLabels): [string | null, str
   if (attack) return [labels.target(attack[1]), `${labels.onAttack} ${attack[2]}`];
   const count = CARD_COUNT.exec(text);
   if (count) return [labels.cardCount, labels.cardCountLine(count[1], count[2])];
+  const owner = HERO_OWNER.exec(text);
+  if (owner) return [owner[1], owner[2]];
   const plain = PLAIN_CONDITIONS.find((condition) => text.startsWith(`${condition} `));
   if (plain) return [plain, text.slice(plain.length + 1)];
   const at = text.indexOf(CONDITION_SEPARATOR);

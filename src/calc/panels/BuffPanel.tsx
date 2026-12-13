@@ -33,7 +33,7 @@ export default function BuffPanel({ values, tables, otherTabLines }: BuffPanelPr
     : chancesFromLines(otherLines, values, tables);
 
   return (
-    <Stack gap="xs">
+    <Stack gap={2}>
       <Text size="sm">{translate('calc.buff.inputsMoved')}</Text>
       {masteryTable && (
         <Text size="sm">

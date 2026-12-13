@@ -260,8 +260,11 @@ export const HERO_WEAPON_CARD_PET_CONSTS = {
     PICKER_HINT_MAX_WIDTH: 260,
     /** 한 줄로 놓는 편성 칸 하나의 폭 (px). 6칸이 칸 폭을 넘치면 가로 스크롤 */
     CARD_SLOT_WIDTH: 200,
-    /** 펫 장착 칸 폭 (px): 옵션 이름 "물 속성 히어로의 공격력" 이 잘리지 않게 넓힘 */
-    PET_SLOT_WIDTH: 360,
+    /**
+     * 펫 장착 칸 폭 (px): 안쪽 여백과 테두리 26 + 번호 24 + 간격 10 + 옵션 이름 칸 202 + 간격 10 + 값 칸 56.
+     * 옵션 이름 칸 202 = 가장 긴 이름 "히어로 몬스터에게 주는 데미지" (12px 글자 약 154px) + 칸 안쪽 여백 38 + 여유 10
+     */
+    PET_SLOT_WIDTH: 328,
     /** 보유 펫 카드 최소 폭 (px): 등급 버튼 7개 (없음 C B A S SS SSS, 221px) + 카드 안쪽 여백 24 + 테두리 → 한 줄에 다 들어가게 */
     OWNED_PET_CARD_MIN_WIDTH: 248,
     /** 보유 카드 타일 최소 폭 (px): 아이콘 + 이름, 아래 등급 · 성 고르기 2개 (84 x 2 + 간격) 가 들어가게 */
@@ -279,8 +282,8 @@ export const HERO_WEAPON_CARD_PET_CONSTS = {
     UNUSED_OPACITY: 0.4,
     STAT_ROW_SELECT_FLEX: 1,
     STAT_ROW_VALUE_WIDTH: 110,
-    /** 펫 장착 옵션 값 칸 폭 (px): 값이 가장 커도 241.23 (6글자) 이라 좁게 */
-    PET_OPTION_VALUE_WIDTH: 64,
+    /** 펫 장착 옵션 값 칸 폭 (px): 6글자 (241.23, 약 35px) + 칸 안쪽 여백 20 */
+    PET_OPTION_VALUE_WIDTH: 56,
   },
 
   mine: {

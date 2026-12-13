@@ -35,12 +35,15 @@ export default function FramePanel({ values, setValue, tables, descriptions }: T
           <List.Item key={line}>{line}</List.Item>
         ))}
       </List>
-      <Text size="sm">{translate('calc.frame.ownedCount', { count: ownedCount, total: rows.length })}</Text>
-      <Text size="sm" fw={700}>
-        {translate('calc.frame.attackTotal', {
-          value: ownedCount > 0 ? formatLog(Math.log10((ownedMultiplier - 1) * 100)) : '0',
-        })}
-      </Text>
+      {/* 이어지는 글 줄은 붙여 둔다 */}
+      <Stack gap={2}>
+        <Text size="sm">{translate('calc.frame.ownedCount', { count: ownedCount, total: rows.length })}</Text>
+        <Text size="sm" fw={700}>
+          {translate('calc.frame.attackTotal', {
+            value: ownedCount > 0 ? formatLog(Math.log10((ownedMultiplier - 1) * 100)) : '0',
+          })}
+        </Text>
+      </Stack>
       <AutoGrid minItemWidth={TILE_MIN_WIDTH}>
         {rows.map((row) => {
           const id = row[ID_COLUMN];

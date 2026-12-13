@@ -27,8 +27,11 @@ export default function MinePanel({ values, setValue }: TabPanelProps) {
         value={values[MINE_LEVEL_FIELD] ?? ''}
         onChange={(next) => setValue(MINE_LEVEL_FIELD, String(next))}
       />
-      <Text size="sm">{translate('calc.mine.awakenTotal', { total: mineAwakenTotal(values) })}</Text>
-      <Text size="sm">{translate('calc.mine.blessing', { value: blessing ?? '-' })}</Text>
+      {/* 이어지는 글 줄은 붙여 둔다 */}
+      <Stack gap={2}>
+        <Text size="sm">{translate('calc.mine.awakenTotal', { total: mineAwakenTotal(values) })}</Text>
+        <Text size="sm">{translate('calc.mine.blessing', { value: blessing ?? '-' })}</Text>
+      </Stack>
     </Stack>
   );
 }

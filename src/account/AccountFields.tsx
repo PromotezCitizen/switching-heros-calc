@@ -42,8 +42,11 @@ export default function AccountFields() {
     <Stack>
       <Paper withBorder>
         <Stack>
-          <Text fw={600}>{translate('account.title')}</Text>
-          <Text size="xs">{translate('account.description')}</Text>
+          {/* 이어지는 글 줄은 붙여 둔다 */}
+          <Stack gap={2}>
+            <Text fw={600}>{translate('account.title')}</Text>
+            <Text size="xs">{translate('account.description')}</Text>
+          </Stack>
           <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
             <NumberField storeKey={ACCOUNT_KEYS.userLevel} label={translate('account.userLevel')} min={0} />
             <NumberField storeKey={ACCOUNT_KEYS.vipLevel} label={translate('account.vipLevel')} />

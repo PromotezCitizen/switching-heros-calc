@@ -24,6 +24,7 @@ import type { StatTables } from '@/data/statTables';
 import type { LockedMarkGroup, LockedMarkOption } from '@/cardOptimizer/lockedMarkGroups';
 import { parseOwnedCards, valuesWithLoadout, type Loadout } from '@/cardOptimizer/loadout';
 import { useCardRecommendation, type CardRecommendationState } from '@/cardOptimizer/useCardRecommendation';
+import type { CardRecommendRequest } from '@/cardOptimizer/cardWorkerTypes';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { resultSlot } from '@/masteryOptimizer/storedResult';
 import { useCalcStore } from '@/store/useCalcStore';
@@ -54,7 +55,7 @@ interface Props {
   inputs: OptimizerInputs | null;
   /** 공통 입력 칸 account.cardOwned */
   ownedText: string;
-  /** 카드 · 세트 마크 계산이 돌기 시작하거나 끝날 때 알린다 (계산 중에는 최적화 대상을 못 바꾸게 하려고) */
+  /** 카드 · 세트 마크 계산이 돌기 시작하거나 끝날 때 알린다 (계산 중에는 자동 교체를 못 바꾸게 하려고) */
   onRunningChange?: (running: boolean) => void;
   /** 일괄 계산이 도는 중이면 시작 버튼, 고정 카드 고르기를 잠근다 (특성 추천과는 따로 돌 수 있다) */
   externalLocked?: boolean;
@@ -87,7 +88,7 @@ export default function CardRecommendSection({
   const cardsDone = cardsRun.state.status === 'done' ? cardsRun.state : null;
   const marksDone = marksRun.state.status === 'done' ? marksRun.state : null;
   const running = cardsRun.state.status === 'running' || marksRun.state.status === 'running';
-  // 카드 계산이 끝나고 세트 마크 계산이 이어지는 사이에도 계산 중으로 본다 (그 사이에 대상을 바꾸면 마크가 다른 조건으로 계산된다)
+  // 카드 계산이 끝나고 세트 마크 계산이 이어지는 사이에도 계산 중으로 본다
   useEffect(() => {
     onRunningChange?.(running || chaining.current);
   }, [running, cardsRun.state.status]);
@@ -101,6 +102,8 @@ export default function CardRecommendSection({
   // 계산 중에 바꿔도 끝난 결과는 계산을 시작한 때의 칸에 저장한다
   const slot = inputs ? resultSlot(inputs.target, inputs.damage.swap === true) : '';
   const runSlotRef = useRef(slot);
+  /** 계산을 시작한 때의 조건: 세트 마크 계산도 이 조건으로 잇는다 (계산 중에 최적화 대상을 바꿔도 같은 조건으로 끝나게) */
+  const runRequestRef = useRef<Omit<CardRecommendRequest, 'mode' | 'cardIds' | 'fixedCardIds'> | null>(null);
   // 지난번 결과 (저장해 둔 것): 새로고침해도 다시 계산하지 않고 바로 보인다
   const storedText = useCalcStore((state) => state.values[cardResultKey(slot)]);
   const restored = useMemo((): {
@@ -137,6 +140,8 @@ export default function CardRecommendSection({
   // 지금 조합에서 시작한 계산의 결과만 화면에 쓴다 (다른 조합의 결과는 그 조합의 저장 칸에서 읽는다)
   const isCurrentRun = runSlotRef.current === slot;
   const finished = isCurrentRun ? finishedRun : null;
+  /** 지금 보는 조합의 계산이 도는 중인가 (진행 문구와 덮개는 이때만) */
+  const runningHere = running && isCurrentRun;
   const result = finished ?? restored;
   // 마크 계산이 끝났고 카드는 새로 받았을 때는 카드만 먼저 보여 준다 (마크는 이어서 계산 중)
   const shown: Loadout | null = result?.loadout ?? (isCurrentRun ? cardsDone?.loadout : null) ?? null;
@@ -229,16 +234,18 @@ export default function CardRecommendSection({
     if (!inputs) return;
     chaining.current = true;
     runSlotRef.current = slot;
+    runRequestRef.current = { values: calcValues, tables, inputs, ownedText };
     // 지난 계산의 세트 마크 결과가 남아 이번 계산의 결과로 보이지 않게 비운다
     marksRun.reset();
-    cardsRun.start({ values: calcValues, tables, inputs, ownedText, mode: 'cards', fixedCardIds: fixedIds });
+    cardsRun.start({ ...runRequestRef.current, mode: 'cards', fixedCardIds: fixedIds });
   };
   const cardsStatus = cardsRun.state.status;
   useEffect(() => {
-    if (!chaining.current || cardsStatus !== 'done' || cardsRun.state.status !== 'done' || !inputs) return;
+    if (!chaining.current || cardsStatus !== 'done' || cardsRun.state.status !== 'done' || !runRequestRef.current)
+      return;
     chaining.current = false;
     const cardIds = cardsRun.state.loadout.map((entry) => entry.card.cardId);
-    marksRun.start({ values: calcValues, tables, inputs, ownedText, mode: 'marks', cardIds });
+    marksRun.start({ ...runRequestRef.current, mode: 'marks', cardIds });
     // 카드 계산이 막 끝났을 때 한 번만 이어서 시작한다
   }, [cardsStatus]);
   // 멈추면 두 단계 모두 버린다: 화면은 이전에 저장한 결과로 돌아간다
@@ -323,9 +330,19 @@ export default function CardRecommendSection({
           </Button>
         </Group>
       )}
-      {status(cardsRun.state, 'optimizer.cards.runningCards')}
-      {status(marksRun.state, 'optimizer.cards.runningMarks')}
-      {result && !running && (
+      {running && !isCurrentRun && runRequestRef.current && (
+        <Text mt="sm">
+          {translate('optimizer.runningOther', {
+            target:
+              translate(`optimizer.targetGroups.${CONSTS.dpm.TARGETS[runRequestRef.current.inputs.target].UNIT}`) +
+              ' ' +
+              translate(`optimizer.targets.${runRequestRef.current.inputs.target}`),
+          })}
+        </Text>
+      )}
+      {isCurrentRun && status(cardsRun.state, 'optimizer.cards.runningCards')}
+      {isCurrentRun && status(marksRun.state, 'optimizer.cards.runningMarks')}
+      {result && !runningHere && (
         <Text fw={600} mt="sm">
           {translate('optimizer.recommendDone', {
             before: formatLog(result.before),
@@ -335,8 +352,8 @@ export default function CardRecommendSection({
         </Text>
       )}
       {/* 계산 중에는 결과 위를 회색으로 덮고 스피너 (멈추기 버튼 · 진행 문구는 덮개 밖) */}
-      <Box pos="relative" mt="md" mih={running ? LOADING_MIN_HEIGHT : undefined}>
-        <LoadingOverlay visible={running} zIndex={CONSTS.masteryRuneBuff.PANEL.COLUMN_HEADER_Z_INDEX + 1} />
+      <Box pos="relative" mt="md" mih={runningHere ? LOADING_MIN_HEIGHT : undefined}>
+        <LoadingOverlay visible={runningHere} zIndex={CONSTS.masteryRuneBuff.PANEL.COLUMN_HEADER_Z_INDEX + 1} />
         {shownValues && (
           <Stack gap="xs">
             <Title order={4}>{translate('optimizer.cards.shownTitle')}</Title>

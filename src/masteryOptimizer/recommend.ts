@@ -100,6 +100,89 @@ function levelsFor(trait: MasteryTrait, block: number): number {
   return Math.max(1, Math.floor(block / trait.needPoint));
 }
 
+/** 넣어도 되는 특성 (무시 · 고정 특성은 넣지 않는다) */
+function addable(trait: MasteryTrait, policy: TraitPolicy | undefined): boolean {
+  return !policy?.ignored.has(trait.rNo) && !policy?.fixed.has(trait.rNo);
+}
+
+/** 빼도 되는 특성: 고정 특성, 최대가 큰 특성 (5000), 최대가 1 인 일반 특성 (얼티밋 빼고) 은 찍은 뒤 빼지 않는다 */
+function removable(trait: MasteryTrait, policy: TraitPolicy | undefined): boolean {
+  return (
+    !policy?.fixed.has(trait.rNo) &&
+    trait.maxLevel < CONSTS.dpm.OPTIMIZER_RULES.BULK_MAX_LEVEL &&
+    (trait.ultimate || trait.maxLevel > 1)
+  );
+}
+
+/** 그 레벨의 특성 값 (1레벨 statValue, 그 뒤 레벨마다 statUpValue) */
+function valueAt(trait: MasteryTrait, level: number): number {
+  return level > 0 ? trait.statValue + trait.statUpValue * (level - 1) : 0;
+}
+
+export interface CheaperOptions {
+  /** 특성 → 같은 값을 올리는 묶음 이름 (확률 이름 등, 없으면 null). 같은 묶음의 특성끼리만 바꾼다 */
+  groupOf: (trait: MasteryTrait) => string | null;
+  evaluate: (allocation: Allocation) => number;
+  userLevel: number;
+  totalPoints: number;
+  policy?: TraitPolicy;
+  chanceGuard?: (from: Allocation, trial: Allocation) => boolean;
+}
+
+/**
+ * 포인트 정리: 같은 값을 올리는 특성끼리 (예: 스위칭 부스트 확률의 완벽한 호흡 1% 10포인트, 극복된 속성 0.5% 30포인트)
+ * 1레벨이 싼 특성을 한 레벨 올리고 비싼 특성을 그 값만큼 내려, 값은 줄지 않고 포인트만 줄어드는 교환을 되풀이한다.
+ * 효율이 줄지 않고 규칙을 지킬 때만 받는다. 탐색은 효율이 오르는 이동만 받아서 이런 교환을 못 찾는다.
+ * 바뀐 것이 없으면 null (아낀 포인트는 부른 쪽이 탐색을 다시 돌려 쓴다)
+ */
+export function cheaperAllocation(
+  traits: MasteryTrait[],
+  current: Allocation,
+  options: CheaperOptions,
+): { allocation: Allocation; efficiency: number; evaluations: number } | null {
+  const { groupOf, evaluate, userLevel, totalPoints, policy, chanceGuard } = options;
+  const VALUE_EPSILON = 1e-9;
+  let allocation = current;
+  let evaluations = 1;
+  let best = evaluate(allocation);
+  let changed = false;
+  for (let moved = true; moved;) {
+    moved = false;
+    swap: for (const cheap of traits) {
+      const group = groupOf(cheap);
+      const level = levelOf(allocation, cheap);
+      if (!group || level >= cheap.maxLevel || !addable(cheap, policy)) continue;
+      if (!isUnlocked(traits, cheap, allocation, userLevel)) continue;
+      const gained = valueAt(cheap, level + 1) - valueAt(cheap, level);
+      for (const pricey of traits) {
+        const priceyLevel = levelOf(allocation, pricey);
+        if (pricey.rNo === cheap.rNo || groupOf(pricey) !== group || priceyLevel <= 0 || !removable(pricey, policy))
+          continue;
+        // 비싼 특성을 내릴 수 있는 레벨 수: 내린 값이 싼 특성 한 레벨의 값을 넘지 않는 만큼
+        let lowered = 0;
+        while (
+          lowered < priceyLevel &&
+          valueAt(pricey, priceyLevel) - valueAt(pricey, priceyLevel - lowered - 1) <= gained + VALUE_EPSILON
+        )
+          lowered += 1;
+        if (lowered * pricey.needPoint <= cheap.needPoint) continue;
+        const trial = withLevel(withLevel(allocation, cheap.rNo, level + 1), pricey.rNo, priceyLevel - lowered);
+        if (validateAllocation(traits, trial, userLevel, totalPoints).length > 0) continue;
+        if (chanceGuard && !chanceGuard(allocation, trial)) continue;
+        evaluations += 1;
+        const value = evaluate(trial);
+        if (value < best - IMPROVEMENT_EPSILON) continue;
+        allocation = trial;
+        best = Math.max(best, value);
+        changed = true;
+        moved = true;
+        break swap;
+      }
+    }
+  }
+  return changed ? { allocation, efficiency: best, evaluations } : null;
+}
+
 export function recommendAllocation(
   traits: MasteryTrait[],
   current: Allocation,
@@ -119,13 +202,8 @@ export function recommendAllocation(
     jumpLevels,
   } = options;
   const allowed = (from: Allocation, trial: Allocation) => !chanceGuard || chanceGuard(from, trial);
-  const canAdd = (trait: MasteryTrait) => !policy?.ignored.has(trait.rNo) && !policy?.fixed.has(trait.rNo);
-  // 고정 특성과 최대가 큰 특성 (5000) 은 빼지 않는다
-  // 고정 특성, 최대가 큰 특성 (5000), 최대가 1 인 일반 특성 (얼티밋 빼고) 은 찍은 뒤 빼지 않는다
-  const canRemove = (trait: MasteryTrait) =>
-    !policy?.fixed.has(trait.rNo) &&
-    trait.maxLevel < CONSTS.dpm.OPTIMIZER_RULES.BULK_MAX_LEVEL &&
-    (trait.ultimate || trait.maxLevel > 1);
+  const canAdd = (trait: MasteryTrait) => addable(trait, policy);
+  const canRemove = (trait: MasteryTrait) => removable(trait, policy);
   let evaluations = options.evaluationsBefore ?? 0;
   const measure = (allocation: Allocation): number => {
     evaluations += 1;

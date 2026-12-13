@@ -175,7 +175,7 @@ export function targetDamage(
   inputs: DamageInputs,
 ): TargetDamage {
   const unit = TARGETS[target].UNIT;
-  // 한 번에 맞는 적 수: 일반 묶음 대상 (스테이지 · 속성 일반 층 · 글로벌 일반 주) 은 입력 (글로벌은 5기라 최대 5), 보스 · 히어로는 1
+  // 한 번에 맞는 적 수: 일반 묶음 대상 (스테이지 · 속성 일반 층 · 글로벌 일반 주) 은 받은 값 (글로벌은 5기라 최대 5), 보스 · 히어로는 1
   const maxTargets = CONSTS.dpm.MAX_TARGETS[target] ?? Infinity;
   const targets = unit === 'normal' ? Math.min(Math.max(inputs.targetsPerSkill, 1), maxTargets) : 1;
   // 카드 전투 조건 (주위 적 수 · 스테이지 보스전 …) 판정용: 대미지 대상과 스킬 한 번에 맞는 적 수

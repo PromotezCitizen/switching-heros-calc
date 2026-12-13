@@ -7,12 +7,13 @@ import { shownGroupTabs } from '@/calc/tabGroups';
 import TabItem from '@/calc/TabItem';
 import type { StatDescriptions } from '@/calc/statText';
 
-const PANEL_UI_KEY = 'calcPanel';
+/** 지금 보는 칸 (이 기기에 기억). 좁은 화면의 묶음 탭 (CalcPage) 도 이 값에서 묶음을 정한다 */
+export const PANEL_UI_KEY = 'calcPanel';
 const { SIDE_NAV_WIDTH, STICKY_HEADER_HEIGHT_VAR } = CONSTS.display;
 /** 페이지 아래 여백 (App 의 Container pb="md") */
 const PAGE_BOTTOM_GAP = 'var(--mantine-spacing-md)';
 
-/** 목록 한 줄: 계산 칸 (tabId) 이거나, 계산 칸이 아닌 묶음 (기본 정보 · 계산 설정) */
+/** 목록 한 줄: 계산 칸 (tabId) 이거나, 계산 칸이 아닌 묶음 (기본 정보) */
 interface NavItem {
   id: string;
   label: string;
@@ -25,7 +26,7 @@ interface NavSection {
 }
 
 interface CalcSideNavLayoutProps {
-  /** 화면 순서의 묶음 id (기본 정보 · 계산 묶음들 · 계산 설정) */
+  /** 화면 순서의 묶음 id (기본 정보 · 계산 묶음들) */
   groupIds: string[];
   /** 계산 칸이 아닌 묶음 → 그 칸 */
   specialGroups: Record<string, () => ReactNode>;

@@ -9,35 +9,38 @@ import { useStickyHeaderHeight } from '@/useStickyHeaderHeight';
 import { CALC_TAB_GROUPS, shownGroupTabs } from '@/calc/tabGroups';
 import { TAB_ITEM_STYLE, TAB_ROW_STYLE, TAB_STACK_STYLE, TAB_STACKS } from '@/calc/tabWidths';
 import TabItem from '@/calc/TabItem';
-import CalcSideNavLayout from '@/calc/CalcSideNavLayout';
+import CalcSideNavLayout, { PANEL_UI_KEY } from '@/calc/CalcSideNavLayout';
 import AccountFields from '@/account/AccountFields';
 import PresetFields from '@/account/PresetFields';
 import { SLIDE_TAB_STYLE } from '@/components/slideTabs';
 import SlideTabsList from '@/components/SlideTabsList';
-import CalcSettingsFields from '@/masteryOptimizer/CalcSettingsFields';
 import type { StatDescriptions } from '@/calc/statText';
 
 const EMPTY_DESCRIPTIONS: StatDescriptions = {};
-const GROUP_UI_KEY = 'calcGroup';
 /** 맨 앞 묶음: 여러 페이지가 같이 쓰는 계정 값 (계산 탭이 아니라 AccountFields 를 그린다) */
 const ACCOUNT_GROUP_ID = 'account';
-/** 맨 뒤 묶음: 추천 계산 설정 (맞는 적 수 · 스테이지 층, CalcSettingsFields) */
-const CALC_SETTINGS_GROUP_ID = 'calcSettings';
 /** 계산 칸이 아닌 묶음 → 그리는 칸 (넓은 화면 목록용) */
 const SPECIAL_GROUPS = {
   [ACCOUNT_GROUP_ID]: () => <AccountFields />,
-  [CALC_SETTINGS_GROUP_ID]: () => <CalcSettingsFields />,
 };
 
 /** 계산식 확인기: 하위 탭(묶음) 안에 콘텐츠마다 접이식 칸 */
 export default function CalcPage() {
   const { t: translate } = useTranslation();
   const descriptions = useJsonData<StatDescriptions>('statDescriptions.json');
-  const [savedGroup, setSavedGroup] = useUiValue(GROUP_UI_KEY);
+  // 지금 보는 곳은 넓은 화면의 목록과 같은 값 (보는 칸) 하나로 기억한다: 화면 폭이 바뀌어도 같은 곳이 보인다
+  const [savedPanel, setSavedPanel] = useUiValue(PANEL_UI_KEY);
   const subTabBarRef = useStickyHeaderHeight<HTMLDivElement>(CONSTS.display.STICKY_SUB_TAB_HEIGHT_VAR);
   const groups = CALC_TAB_GROUPS.filter((group) => shownGroupTabs(group.tabIds).length > 0);
-  const groupIds = [ACCOUNT_GROUP_ID, ...groups.map((group) => group.id), CALC_SETTINGS_GROUP_ID];
-  const activeGroup = { id: groupIds.includes(savedGroup ?? '') ? (savedGroup as string) : ACCOUNT_GROUP_ID };
+  const groupIds = [ACCOUNT_GROUP_ID, ...groups.map((group) => group.id)];
+  /** 묶음의 첫 칸 (계산 칸이 아닌 묶음은 묶음 자신) */
+  const firstPanelOf = (groupId: string) =>
+    shownGroupTabs(groups.find((group) => group.id === groupId)?.tabIds ?? [])[0]?.id ?? groupId;
+  // 좁은 화면의 묶음 = 보는 칸이 든 묶음
+  const activeGroup = {
+    id:
+      groups.find((group) => shownGroupTabs(group.tabIds).some((tab) => tab.id === savedPanel))?.id ?? ACCOUNT_GROUP_ID,
+  };
   /* 한 번 연 하위 탭은 다른 탭으로 가도 지우지 않고 숨겨 둔다 (다시 열 때 처음부터 그리지 않음). 열지 않은 탭은 그리지 않는다 */
   const [openedGroupIds, setOpenedGroupIds] = useState<string[]>([]);
   const renderedGroupIds = openedGroupIds.includes(activeGroup.id)
@@ -45,7 +48,7 @@ export default function CalcPage() {
     : [...openedGroupIds, activeGroup.id];
   const changeGroup = (groupId: string) => {
     setOpenedGroupIds((previous) => (previous.includes(groupId) ? previous : [...renderedGroupIds, groupId]));
-    setSavedGroup(groupId);
+    setSavedPanel(firstPanelOf(groupId));
   };
   const shownDescriptions = descriptions.status === 'ready' ? descriptions.data : EMPTY_DESCRIPTIONS;
   // 화면이 넓으면 TAB_STACKS 의 칸들을 위아래로 쌓는다
@@ -99,11 +102,6 @@ export default function CalcPage() {
         {renderedGroupIds.includes(ACCOUNT_GROUP_ID) && (
           <Tabs.Panel value={ACCOUNT_GROUP_ID} pt={CONSTS.display.CONTENT_TOP_GAP}>
             <AccountFields />
-          </Tabs.Panel>
-        )}
-        {renderedGroupIds.includes(CALC_SETTINGS_GROUP_ID) && (
-          <Tabs.Panel value={CALC_SETTINGS_GROUP_ID} pt={CONSTS.display.CONTENT_TOP_GAP}>
-            <CalcSettingsFields />
           </Tabs.Panel>
         )}
         {groups.map((group) => {

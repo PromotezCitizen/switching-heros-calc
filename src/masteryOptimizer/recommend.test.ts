@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
-import { recommendAllocation } from '@/masteryOptimizer/recommend';
+import { cheaperAllocation, recommendAllocation } from '@/masteryOptimizer/recommend';
 import { usedPoints, validateAllocation, type Allocation } from '@/masteryOptimizer/rules';
 
 const USER_LEVEL = 1000;
@@ -220,5 +220,38 @@ describe('빠진 얼티밋 다시 켜 보기', () => {
       { evaluate, userLevel: USER_LEVEL, totalPoints: 6, blockSizes: [1] },
     );
     expect(result.allocation).toEqual({ g: 1, u2: 1 });
+  });
+});
+
+describe('포인트 정리 (같은 값을 올리는 특성을 싼 쪽으로)', () => {
+  // 싼 특성: 레벨당 1%, 10포인트. 비싼 특성: 레벨당 0.5%, 30포인트
+  const cheap = trait('34', 1, 20, 10, { statName: 'chanceUp' });
+  const pricey = trait('209', 1, 20, 30, { statName: 'chanceUpOther', statValue: 0.5, statUpValue: 0.5 });
+  const other = trait('1', 1, 20, 10);
+  const traits = [cheap, pricey, other];
+  const groupOf = (target: MasteryTrait) => (target.statName.startsWith('chanceUp') ? 'chance' : null);
+  /** 확률 10% 계단마다만 오르는 가짜 효율 */
+  const evaluate = (allocation: Allocation): number =>
+    Math.floor(((allocation['34'] ?? 0) + (allocation['209'] ?? 0) * 0.5) / 10) + (allocation['1'] ?? 0) * 0.01;
+  const options = { groupOf, evaluate, userLevel: USER_LEVEL, totalPoints: 1000 };
+
+  it('싼 특성이 남아 있으면 비싼 특성을 내리고 싼 특성을 채운다 (효율은 그대로, 포인트는 줄어든다)', () => {
+    const start = { '34': 18, '209': 8, '1': 3 };
+    const result = cheaperAllocation(traits, start, options);
+    expect(result?.allocation).toEqual({ '34': 20, '209': 4, '1': 3 });
+    expect(result?.efficiency).toBe(evaluate(start));
+    expect(usedPoints(traits, start) - usedPoints(traits, result?.allocation ?? {})).toBe(100);
+  });
+
+  it('싼 특성이 이미 최대면 바꾸지 않는다', () => {
+    expect(cheaperAllocation(traits, { '34': 20, '209': 8 }, options)).toBeNull();
+  });
+
+  it('묶음이 다른 특성과는 바꾸지 않는다', () => {
+    expect(cheaperAllocation(traits, { '1': 5, '209': 8, '34': 20 }, options)).toBeNull();
+  });
+
+  it('확률 바닥 검사가 막으면 바꾸지 않는다', () => {
+    expect(cheaperAllocation(traits, { '34': 18, '209': 8 }, { ...options, chanceGuard: () => false })).toBeNull();
   });
 });

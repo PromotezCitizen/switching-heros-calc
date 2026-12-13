@@ -153,6 +153,11 @@ const CHANCE_OF_STAT: Record<string, string> = {
   barrierAddVal: 'barrier',
 };
 
+/** 그 특성이 올리는 확률 이름 (값이 확률 % 에 그대로 더해지는 특성만, 아니면 null) */
+export function chanceNameOfTrait(trait: MasteryTrait): string | null {
+  return CHANCE_OF_STAT[trait.statName] ?? null;
+}
+
 /**
  * 확률 특성을 한 번에 몇 레벨 올려야 그 확률이 다음 계단을 넘는지 (1레벨씩으로는 계단을 넘기 전까지 이득이 0 이라 못 찾는 이동).
  * 계단 = 100%, 100% 넘은 뒤 10% 마다, 120 · 150 · 200 문턱 중 지금 확률보다 큰 가장 가까운 것. 확률 특성이 아니거나 최대면 null

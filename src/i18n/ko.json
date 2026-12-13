@@ -235,7 +235,6 @@
   "calc": {
     "groups": {
       "account": "기본 정보",
-      "calcSettings": "계산 설정",
       "summary": "종합",
       "hero": "히어로",
       "mastery": "특성",
@@ -250,7 +249,8 @@
     "loadFailed": "스탯 설명을 불러오지 못해서, 설명 대신 영어 이름이 보여요.",
     "tableLoadFailed": "게임 수치 자료를 불러오지 못했어요.",
     "artifact": {
-      "sameGradeLabel": "착용한 아티팩트 중 같은 등급이 가장 많은 개수 (GR 과 GR+ 는 다른 등급으로 세요. 얼티밋 '균형의 완성' · '완전한 세트' 에 쓰여요)",
+      "sameGradeLabel": "착용한 아티팩트 중 같은 등급이 가장 많은 개수",
+      "sameGradeNote": "GR 과 GR+ 는 다른 등급으로 세요. 얼티밋 '균형의 완성', '완전한 세트' 에 쓰여요.",
       "title": "아티팩트 능력치 합계",
       "help": [
         "연성 화면 '능력치 합계'에 보이는 값을 그대로 넣으세요.",
@@ -424,14 +424,12 @@
   },
   "optimizer": {
     "intro": "고른 콘텐츠에서 대미지가 가장 높아지는 특성 배분과 몬스터 카드 편성을 추천해요.",
-    "accountHint": "값은 '계정' 페이지에서 넣어요: 유저 레벨 · VIP 는 '기본 정보', 특성 레벨은 '특성', 맞는 적 수 · 스테이지 층은 '계산 설정' 묶음.",
-    "inputsTitle": "계산 설정",
+    "accountHint": "값은 '계정' 페이지에서 넣어요: 유저 레벨 · VIP 는 '기본 정보', 특성 레벨은 '특성'.",
     "targetTitle": "최적화 대상",
     "attributePresetHint": "속성 던전은 물 속성 던전 프리셋으로 계산해요. 불, 땅 속성 던전은 그 던전 프리셋에 맞춰 직접 바꾸세요.",
-    "settingsSummary": "유저 레벨 {{level}} · 맞는 적 수 {{targets}} ('계정' 페이지의 '기본 정보' · '계산 설정' 에서 바꿔요)",
+    "settingsSummary": "유저 레벨 {{level}} ('계정' 페이지의 '기본 정보' 에서 바꿔요). 스킬 한 번에 맞는 적 수는 일반 대상 {{targets}}마리, 글로벌 길드 레이드 {{raidTargets}}마리로 고정해요.",
+    "runningOther": "{{target}} 계산 중이에요. 끝나면 그 대상의 결과로 저장돼요.",
     "userLevel": "유저 레벨",
-    "targetsPerSkill": "스킬 한 번에 맞는 적 수 (일반 대상)",
-    "targetsPerSkillHint": "일반 몬스터 여럿과 싸우는 콘텐츠 (스테이지 · 속성 던전 일반 층 · 글로벌 길드 레이드) 에 쓰여요. 속성 던전 일반 층은 80마리가 한꺼번에 나와 입력 그대로, 글로벌 길드 레이드는 5마리라 최대 5까지만 써요.",
     "targets": {
       "stage": "스테이지",
       "stageBoss": "스테이지",
@@ -535,7 +533,7 @@
         "cards": "카드 대상"
       }
     },
-    "lockedWhileRunning": "계산하는 동안에는 최적화 대상과 자동 교체를 바꿀 수 없어요. 계산이 끝나면 바꿀 수 있어요.",
+    "lockedWhileRunning": "계산하는 동안에는 자동 교체를 바꿀 수 없어요. 최적화 대상은 바꿔서 다른 대상의 결과를 볼 수 있어요.",
     "recommendRunning": "계산 중… 한 번에 옮기는 포인트 {{block}} · 계산해 본 배분 {{evaluations}}개 · 지금까지 찾은 가장 높은 대미지 {{damage}}",
     "phase": {
       "skeleton": "단계마다 특성을 하나씩 최대로 찍는 중 · 계산 {{evaluations}}개 · 가장 높은 대미지 {{damage}}",

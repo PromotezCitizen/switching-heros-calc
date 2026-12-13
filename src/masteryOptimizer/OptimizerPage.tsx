@@ -7,7 +7,7 @@ import MasteryPanel from '@/calc/panels/MasteryPanel';
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { skillRows } from '@/calc/sources/skill/skill';
 import { statDescription, statLabel, type StatDescriptions } from '@/calc/statText';
-import { formatLog } from '@/calc/gameNumber';
+import { formatEfficiency } from '@/masteryOptimizer/formatEfficiency';
 import { ATTRIBUTE_DUNGEON_PRESET_FIELD, TARGET_PRESET_FIELD, valuesForTarget } from '@/usb/saveImport/contentPresets';
 import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
@@ -242,11 +242,8 @@ export default function OptimizerPage() {
 
   const efficiencyText = (() => {
     if (!snapshot || !Number.isFinite(snapshot.efficiency)) return translate('optimizer.efficiencyNone');
-    return translate('optimizer.efficiencyOneCast', { damage: formatLog(snapshot.efficiency) });
+    return translate('optimizer.efficiencyOneCast', { efficiency: formatEfficiency(snapshot.efficiency) });
   })();
-
-  /** 대미지는 log10 값이라 차이 = 몇 배인지 (게임 단위 표기) */
-  const gainText = (gainLog: number): string => formatLog(gainLog);
 
   return (
     <Stack mt="lg" gap="md">
@@ -439,13 +436,13 @@ export default function OptimizerPage() {
                 {recommendState.progress?.phase
                   ? translate(`optimizer.phase.${recommendState.progress.phase}`, {
                       evaluations: formatCount(recommendState.progress.evaluations),
-                      damage: formatLog(recommendState.progress.efficiency),
+                      efficiency: formatEfficiency(recommendState.progress.efficiency),
                     })
                   : recommendState.progress
                     ? translate('optimizer.recommendRunning', {
                         block: formatCount(recommendState.progress.block),
                         evaluations: formatCount(recommendState.progress.evaluations),
-                        damage: formatLog(recommendState.progress.efficiency),
+                        efficiency: formatEfficiency(recommendState.progress.efficiency),
                       })
                     : translate('optimizer.recommendStarting')}
               </Text>
@@ -466,13 +463,12 @@ export default function OptimizerPage() {
                     <Text fw={600}>
                       {shown.efficiency < (shown.baseEfficiency ?? snapshot.efficiency)
                         ? translate('optimizer.recommendWorse', {
-                            before: formatLog(shown.baseEfficiency ?? snapshot.efficiency),
-                            after: formatLog(shown.efficiency),
+                            before: formatEfficiency(shown.baseEfficiency ?? snapshot.efficiency),
+                            after: formatEfficiency(shown.efficiency),
                           })
                         : translate('optimizer.recommendDone', {
-                            before: formatLog(shown.baseEfficiency ?? snapshot.efficiency),
-                            after: formatLog(shown.efficiency),
-                            gain: gainText(shown.efficiency - (shown.baseEfficiency ?? snapshot.efficiency)),
+                            before: formatEfficiency(shown.baseEfficiency ?? snapshot.efficiency),
+                            after: formatEfficiency(shown.efficiency),
                           })}
                     </Text>
                     <Text>
@@ -538,7 +534,7 @@ export default function OptimizerPage() {
                             ? ` ${skillNames.get(part.skillId) ?? part.skillId}`
                             : ''}
                         </Table.Td>
-                        <Table.Td>{formatLog(part.damagePerCastLog)}</Table.Td>
+                        <Table.Td>{formatEfficiency(part.damagePerCastLog)}</Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>

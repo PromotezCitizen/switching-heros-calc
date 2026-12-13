@@ -19,6 +19,7 @@ import { rowsOf } from '@/calc/sources/heroWeaponCardPet/shared';
 import { joinFieldValues } from '@/calc/useTrackedCalcValues';
 import type { StatDescriptions } from '@/calc/statText';
 import { formatLog } from '@/calc/gameNumber';
+import { formatEfficiency } from '@/masteryOptimizer/formatEfficiency';
 import type { CalcValues } from '@/calc/types';
 import type { StatTables } from '@/data/statTables';
 import type { LockedMarkGroup, LockedMarkOption } from '@/cardOptimizer/lockedMarkGroups';
@@ -262,7 +263,7 @@ export default function CardRecommendSection({
           {state.progress
             ? translate(runningKey, {
                 evaluations: state.progress.evaluations.toLocaleString('ko-KR'),
-                damage: formatLog(state.progress.efficiency),
+                efficiency: formatEfficiency(state.progress.efficiency),
               })
             : translate('optimizer.cards.starting')}
         </Text>
@@ -345,9 +346,8 @@ export default function CardRecommendSection({
       {result && !runningHere && (
         <Text fw={600} mt="sm">
           {translate('optimizer.recommendDone', {
-            before: formatLog(result.before),
-            after: formatLog(result.after),
-            gain: gainText(result.after - result.before),
+            before: formatEfficiency(result.before),
+            after: formatEfficiency(result.after),
           })}
         </Text>
       )}

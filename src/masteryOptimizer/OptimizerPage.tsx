@@ -34,13 +34,18 @@ import { useCalcStore } from '@/store/useCalcStore';
 import { useUiValue } from '@/store/useUiStore';
 
 const { TARGETS, NORMAL_TARGETS, MAX_TARGETS } = CONSTS.dpm;
+const { STICKY_HEADER_HEIGHT_VAR, STICKY_HEADER_Z_INDEX } = CONSTS.display;
+/** 바로 가기로 간 칸과 위에 붙은 최적화 대상 칸 사이 간격 (px, 페이지 칸 간격 md 와 같음) */
+const SECTION_SCROLL_GAP = 16;
 /** 최적화 대상 묶음 (대상 종류 순서: 일반 · 보스 · 히어로) */
 const TARGET_UNITS = ['normal', 'boss', 'hero'] as const;
 const USER_LEVEL_KEY = OPTIMIZER_KEYS.userLevel;
 const TARGET_KEY = OPTIMIZER_KEYS.target;
 /** 묶인 대상 버튼 이름을 잇는 글 */
-const TARGET_LABEL_JOINER = ' · ';
+const TARGET_LABEL_JOINER = ', ';
 const AUTO_SWAP_KEY = OPTIMIZER_KEYS.autoSwap;
+/** 맨 밑 효율 내역 표에 보이는 줄 종류: 전용 스킬, 교체 스킬 */
+const SHOWN_PART_KINDS: readonly string[] = ['char', 'swap'];
 /** 계산 중 덮개: 보여 줄 결과가 없을 때도 스피너가 보이는 최소 높이 (px) */
 const LOADING_MIN_HEIGHT = 120;
 /** 추정한 값을 알리는 코드의 앞부분 (src/dpm: `estimate:<이름>:<스킬 번호>`) */
@@ -240,6 +245,30 @@ export default function OptimizerPage() {
     recommendation.start({ values: masteryCalcValues, tables: tables.data, inputs: masteryInputs });
   };
 
+  const shownParts = snapshot?.result.parts.filter((part) => SHOWN_PART_KINDS.includes(part.kind)) ?? [];
+
+  /** 위에 붙은 최적화 대상 칸과 바로 가기 대상 칸 */
+  const targetBarRef = useRef<HTMLDivElement>(null);
+  const masterySectionRef = useRef<HTMLDivElement>(null);
+  const cardSectionRef = useRef<HTMLDivElement>(null);
+  const efficiencySectionRef = useRef<HTMLDivElement>(null);
+  const sectionLinks = [
+    { key: 'mastery', label: translate('optimizer.recommendTitle'), ref: masterySectionRef },
+    { key: 'cards', label: translate('optimizer.cards.title'), ref: cardSectionRef },
+    { key: 'efficiency', label: translate('optimizer.efficiencyTitle'), ref: efficiencySectionRef },
+  ];
+  /** 칸 위쪽이 메인 탭 줄과 위에 붙은 최적화 대상 칸 바로 아래에 오게 스크롤한다 */
+  const scrollToSection = (section: HTMLElement | null) => {
+    if (!section) return;
+    const headerHeight =
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue(STICKY_HEADER_HEIGHT_VAR)) || 0;
+    const barHeight = targetBarRef.current?.getBoundingClientRect().height ?? 0;
+    window.scrollTo({
+      top: section.getBoundingClientRect().top + window.scrollY - headerHeight - barHeight - SECTION_SCROLL_GAP,
+      behavior: 'smooth',
+    });
+  };
+
   const efficiencyText = (() => {
     if (!snapshot || !Number.isFinite(snapshot.efficiency)) return translate('optimizer.efficiencyNone');
     return translate('optimizer.efficiencyOneCast', { efficiency: formatEfficiency(snapshot.efficiency) });
@@ -247,27 +276,32 @@ export default function OptimizerPage() {
 
   return (
     <Stack mt="lg" gap="md">
-      <Text>{translate('optimizer.intro')}</Text>
-      <Text size="sm">{translate('optimizer.accountHint')}</Text>
-      {/* 계산에서 뺀 것과 그 이유 */}
-      <Paper withBorder p="md">
-        <Text size="sm" fw={600} mb={4}>
-          {translate('optimizer.excluded.title')}
-        </Text>
-        <List size="sm" spacing={2}>
-          {(translate('optimizer.excluded.items', { returnObjects: true }) as unknown as string[]).map((item) => (
-            <List.Item key={item}>{item}</List.Item>
-          ))}
-        </List>
+      {/* 최적화 대상: 내려도 메인 탭 줄 아래에 붙어 있다. 오른쪽 버튼은 결과 칸으로 바로 간다 */}
+      <Paper
+        ref={targetBarRef}
+        withBorder
+        p="md"
+        pos="sticky"
+        top={`var(${STICKY_HEADER_HEIGHT_VAR})`}
+        style={{ zIndex: STICKY_HEADER_Z_INDEX - 1 }}
+      >
+        <Group justify="space-between" align="center" mb="sm" gap="xs">
+          <Title order={3}>{translate('optimizer.targetTitle')}</Title>
+          <Group gap={6}>
+            {sectionLinks.map(({ key, label, ref }) => (
+              <Button key={key} size="compact-sm" variant="default" onClick={() => scrollToSection(ref.current)}>
+                {label}
+              </Button>
+            ))}
+          </Group>
+        </Group>
+        {/* 칸 이름은 위 제목 ("최적화 대상") 이 대신한다 */}
+        <GroupedSelectField storeKey={TARGET_KEY} groups={targetGroups} />
       </Paper>
 
+      {/* 최적화 대상에 딸린 설정 (위에 붙지 않는다) */}
       <Paper withBorder p="md">
-        <Title order={3} mb="sm">
-          {translate('optimizer.targetTitle')}
-        </Title>
         <Stack gap="sm">
-          {/* 칸 이름은 위 제목 ("최적화 대상") 이 대신한다 */}
-          <GroupedSelectField storeKey={TARGET_KEY} groups={targetGroups} />
           {TARGET_PRESET_FIELD[chosenTarget] === ATTRIBUTE_DUNGEON_PRESET_FIELD && (
             <Text size="sm">{translate('optimizer.attributePresetHint')}</Text>
           )}
@@ -289,7 +323,7 @@ export default function OptimizerPage() {
         </Stack>
       </Paper>
 
-      {/* 일괄 계산: 몇 분 걸리는 계산을 시작하는 버튼이라 대상 고르기 바로 아래 */}
+      {/* 일괄 계산: 설정 바로 아래, 결과 칸 위 */}
       <Paper withBorder p="md">
         <Title order={3} mb="sm">
           {translate('optimizer.batch.title')}
@@ -393,7 +427,7 @@ export default function OptimizerPage() {
       {tables.status === 'failed' && <Alert color="red">{translate('optimizer.loadFailed')}</Alert>}
       {snapshot && (
         <>
-          <Paper withBorder p="md">
+          <Paper ref={masterySectionRef} withBorder p="md">
             <Title order={3} mb="sm">
               {translate('optimizer.recommendTitle')}
             </Title>
@@ -499,23 +533,25 @@ export default function OptimizerPage() {
           </Paper>
 
           {tables.status === 'ready' && (
-            <CardRecommendSection
-              calcValues={calcValues}
-              tables={tables.data}
-              descriptions={descriptions.status === 'ready' ? descriptions.data : NO_DESCRIPTIONS}
-              inputs={inputs}
-              ownedText={storeValues[OWNED_CARDS_KEY] ?? ''}
-              onRunningChange={setCardRunning}
-              externalLocked={batch.running}
-            />
+            <Box ref={cardSectionRef}>
+              <CardRecommendSection
+                calcValues={calcValues}
+                tables={tables.data}
+                descriptions={descriptions.status === 'ready' ? descriptions.data : NO_DESCRIPTIONS}
+                inputs={inputs}
+                ownedText={storeValues[OWNED_CARDS_KEY] ?? ''}
+                onRunningChange={setCardRunning}
+                externalLocked={batch.running}
+              />
+            </Box>
           )}
 
-          <Paper withBorder p="md">
+          <Paper ref={efficiencySectionRef} withBorder p="md">
             <Title order={3} mb="sm">
               {translate('optimizer.efficiencyTitle')}
             </Title>
             <Text fw={600}>{efficiencyText}</Text>
-            {snapshot.result.parts.length > 0 && (
+            {shownParts.length > 0 && (
               <Table.ScrollContainer minWidth={320} mt="sm">
                 <Table striped>
                   <Table.Thead>
@@ -525,7 +561,7 @@ export default function OptimizerPage() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {snapshot.result.parts.map((part) => (
+                    {shownParts.map((part) => (
                       <Table.Tr key={`${part.hero ?? ''}-${part.kind}-${part.skillId ?? ''}`}>
                         <Table.Td>
                           {part.hero ? `${part.hero} ` : ''}
@@ -546,16 +582,30 @@ export default function OptimizerPage() {
                 <Text size="sm" fw={600}>
                   {translate('optimizer.missingTitle')}
                 </Text>
-                {snapshot.result.missing.map((code) => (
-                  <Text key={code} size="sm">
-                    · {missingMessage(code)}
-                  </Text>
-                ))}
+                <List size="sm" spacing={2}>
+                  {snapshot.result.missing.map((code) => (
+                    <List.Item key={code}>{missingMessage(code)}</List.Item>
+                  ))}
+                </List>
               </Stack>
             )}
           </Paper>
         </>
       )}
+
+      <Text>{translate('optimizer.intro')}</Text>
+      <Text size="sm">{translate('optimizer.accountHint')}</Text>
+      {/* 계산에서 뺀 것과 그 이유 */}
+      <Paper withBorder p="md">
+        <Text size="sm" fw={600} mb={4}>
+          {translate('optimizer.excluded.title')}
+        </Text>
+        <List size="sm" spacing={2}>
+          {(translate('optimizer.excluded.items', { returnObjects: true }) as unknown as string[]).map((item) => (
+            <List.Item key={item}>{item}</List.Item>
+          ))}
+        </List>
+      </Paper>
     </Stack>
   );
 }

@@ -87,7 +87,8 @@ export function chancesFromLines(lines: Line[], values: CalcValues, tables: Stat
 }
 
 /**
- * 켠 확률 문턱 얼티밋 중 확률이 문턱을 넘은 것 → 공격력 % 줄 (발동 시 효과를 늘 붙는 것으로 넣음, 추정).
+ * 켠 확률 문턱 얼티밋 중 확률이 문턱을 넘은 것 → 효과 스탯 줄 (보통 공격력 %, 슈퍼 치명타 쪽은 치명타 데미지 곱 계열.
+ * 발동 시 효과를 늘 붙는 것으로 넣음, 추정).
  * 스위칭 부스트 문턱은 교체 등장 때만 발동하므로 교체 켜짐 비율 칸이 0 (교체 없음) 이면 줄을 만들지 않는다
  */
 export function chanceUltimateLines(
@@ -136,7 +137,7 @@ export function chanceUltimateLines(
         chance: plainNumber(chance),
         threshold: rule.threshold,
       }),
-      stat: STATS.ATTACK_PERCENT,
+      stat: rule.stat ?? STATS.ATTACK_PERCENT,
       value: traitValue(trait, level),
       traitNo: trait.rNo,
     });

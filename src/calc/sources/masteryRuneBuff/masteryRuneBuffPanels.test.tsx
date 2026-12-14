@@ -120,11 +120,11 @@ describe('특성·룬·버프 화면', () => {
     expect(screen.getByText('연타 0% · 스킬 콤보 0%')).toBeTruthy();
   });
 
-  it('특성: 켠 얼티밋 중 계산하지 못하는 것을 보여 준다 (결정의 일격), 계산하는 것 (연격 해방) 은 빠진다', () => {
+  it('특성: 계산하는 얼티밋 (결정의 일격, 연격 해방) 은 계산에 넣지 못한 목록에 뜨지 않는다', () => {
     useCalcStore.getState().setValue('calc.mastery_3016', '1');
     useCalcStore.getState().setValue('calc.mastery_3015', '1');
     renderTab('mastery');
-    expect(screen.getByText('계산에 넣지 못한 얼티밋 특성: 결정의 일격')).toBeTruthy();
+    expect(screen.queryByText(/계산에 넣지 못한 얼티밋 특성/)).toBeNull();
   });
 
   it('특성: 앞 단계 조건을 못 채운 특성은 올라가지 않는다', () => {

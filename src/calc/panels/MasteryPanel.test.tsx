@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { CONSTS } from '@/CONSTS';
 import MasteryPanel from '@/calc/panels/MasteryPanel';
 import { masteryLevelKey, masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import i18n from '@/i18n';
@@ -39,6 +40,45 @@ describe('특성 패널 (MasteryPanel) 읽기 전용', () => {
     editable.unmount();
     renderPanel(true);
     expect(screen.queryAllByRole('button', { name: /최대 레벨로 채우기|^최대$/ })).toHaveLength(0);
+  });
+});
+
+describe('특성 패널 보기 전용 묶음 버튼', () => {
+  const { MASTERY_GROUPS } = CONSTS.masteryRuneBuff;
+  const traits = masteryTraits(tables.Mastery);
+  const nameOf = (rNo: string, fallback: string) => i18n.t(`calc.mastery.names.${rNo}`, { defaultValue: fallback });
+  const firstTraitOf = (group: string) => traits.find((trait) => trait.group === group && !trait.ultimate)!;
+
+  it('보기 전용이면 묶음 버튼으로 하나만 보이고, 레벨 입력 안내는 없다', () => {
+    renderPanel(true);
+    expect(screen.queryByText(i18n.t('calc.mastery.pointsHint'))).toBeNull();
+    const [first, second] = MASTERY_GROUPS;
+    const firstTrait = firstTraitOf(first);
+    const secondTrait = firstTraitOf(second);
+    expect(
+      screen.getByRole('button', { name: i18n.t(`calc.mastery.groups.${first}`) }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.getAllByAltText(nameOf(firstTrait.rNo, firstTrait.statName)).length).toBeGreaterThan(0);
+    expect(screen.queryAllByAltText(nameOf(secondTrait.rNo, secondTrait.statName))).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: i18n.t(`calc.mastery.groups.${second}`) }));
+    expect(screen.queryAllByAltText(nameOf(firstTrait.rNo, firstTrait.statName))).toHaveLength(0);
+    expect(screen.getAllByAltText(nameOf(secondTrait.rNo, secondTrait.statName)).length).toBeGreaterThan(0);
+  });
+
+  it('고칠 수 있는 화면은 묶음을 모두 보이고 레벨 입력 안내가 있다', () => {
+    renderPanel();
+    expect(screen.getByText(i18n.t('calc.mastery.pointsHint'))).toBeTruthy();
+    for (const group of MASTERY_GROUPS) {
+      const trait = firstTraitOf(group);
+      expect(screen.getAllByAltText(nameOf(trait.rNo, trait.statName)).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('"옵션 1개 마다" 얼티밋 (3001 잠재력 해방, 3007 한계 돌파) 은 쌓이는 특성으로 본다', () => {
+    for (const rNo of ['3001', '3007']) {
+      const trait = traits.find((candidate) => candidate.rNo === rNo)!;
+      expect(CONSTS.masteryRuneBuff.PANEL.STACKING_DESC.test(trait.desc)).toBe(true);
+    }
   });
 });
 

@@ -542,13 +542,12 @@ describe('얼티밋: 단순 스탯·편성 히어로 속성', () => {
     expect(ultimateLines(values, tables.Mastery, tables.Pet, [], label, [], ['Water']).lines).toEqual([]);
   });
 
-  it('개수·조건을 모르는 얼티밋은 버리지 않고 이름을 남긴다 (슈퍼 치명타 150% 초과 3016). 연타 150% 초과 3015 는 버프 탭이 계산', () => {
+  it('확률 150% 초과 얼티밋 (연타 3015, 슈퍼 치명타 3016) 은 버프 탭이 계산하므로 특성 탭 줄도, 계산 못 한 목록도 없다', () => {
     const values = masteryValues({ 3015: 1, 3016: 1 });
     const result = ultimateLines(values, tables.Mastery, tables.Pet, [], label);
     expect(result.lines).toEqual([]);
-    // 3016 (슈퍼 치명타 150% 초과 → 치명타 데미지) 은 붙는 스탯을 몰라 남긴다
-    expect(result.skipped).toEqual(['calc.mastery.names.3016']);
-    expect(skippedUltimateNames(values, tables.Mastery, label)).toEqual(result.skipped);
+    expect(result.skipped).toEqual([]);
+    expect(skippedUltimateNames(values, tables.Mastery, label)).toEqual([]);
   });
 
   it('1·2슬롯 히어로 속성 (히어로 표에서 고른 이름)', () => {
@@ -678,6 +677,19 @@ describe('확률 계산·확률 문턱 얼티밋·중첩', () => {
     ]);
     // 끈 얼티밋은 줄 없음
     expect(chanceUltimateLines(masteryValues({}), tables.Mastery, chances, (key) => key)).toEqual([]);
+  });
+
+  it('슈퍼 치명타 문턱 얼티밋 (3016 결정의 일격 150% · 3025 200%): 넘으면 치명타 데미지 곱 계열 (_per_criticalDmg) 에 특성 값', () => {
+    const learned = masteryValues({ 3016: 1, 3025: 1 });
+    const label = (key: string) => key;
+    expect(chanceUltimateLines(learned, tables.Mastery, { superCritical: 150 }, label)).toEqual([]);
+    expect(withoutTraitNo(chanceUltimateLines(learned, tables.Mastery, { superCritical: 160 }, label))).toEqual([
+      { source: 'calc.ultimate.chanceSource', stat: '_per_criticalDmg', value: 12000 },
+    ]);
+    expect(withoutTraitNo(chanceUltimateLines(learned, tables.Mastery, { superCritical: 210 }, label))).toEqual([
+      { source: 'calc.ultimate.chanceSource', stat: '_per_criticalDmg', value: 12000 },
+      { source: 'calc.ultimate.chanceSource', stat: '_per_criticalDmg', value: 20000 },
+    ]);
   });
 
   it('확률 초과 개수 얼티밋 (3001 · 3007, artifact-unique-over-2026-11-05.md): 최종 확률 7종 중 문턱 초과 (같으면 안 셈) 종류 수 k → 공격력 증가 × 값^k', () => {

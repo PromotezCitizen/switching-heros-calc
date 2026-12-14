@@ -125,8 +125,11 @@ export const MASTERY_RUNE_BUFF_CONSTS = {
   SWITCHING_SAME_ATTRIBUTE_STAT: 'equipHeroToSwitchingBoostUp1',
   SWITCHING_DIFFERENT_ATTRIBUTE_STAT: 'equipHeroToSwitchingBoostUp2',
   /**
-   * 확률 문턱 얼티밋 (statName → 확률 이름, 문턱 %): 확률이 문턱을 넘으면 공격력 % (서버 표 Mastery + 설명 mastery_desc_<rNo> "150% / 200% 초과한 상태에서").
-   * 슈퍼 치명타 쪽 (superCriticalToCriticalDmgUp5·6) 은 치명타 데미지가 _per_criticalDmg / criticalDmg 중 어디에 붙는지 몰라 넣지 않는다
+   * 확률 문턱 얼티밋 (statName → 확률 이름, 문턱 %, 효과 스탯): 확률이 문턱을 넘으면 효과 스탯에 특성 값 %
+   * (서버 표 Mastery + 설명 mastery_desc_<rNo> "150% / 200% 초과한 상태에서"). 효과 스탯이 없으면 공격력 %.
+   * 슈퍼 치명타 쪽 (3016 결정의 일격 · 3025) 은 치명타 데미지 곱 계열 (_per_criticalDmg): 게임 슈퍼 치명타 함수 m2710 이
+   * 문턱 K1 · K2 초과 보너스 (스탯 0xdf · 0x1e3, 이름 길이 29) 를 특성 107 과 같은 버프 0x16 에 넣는다
+   * (il2cpp_analysis/full/types/T459.md:37, 유력. 0xdf · 0x1e3 = Up5 · Up6 은 이름 길이와 문턱 순서로 맞춤)
    */
   CHANCE_ULTIMATES: {
     switchingBoostToDmgUp5: { chance: 'switchingBoost', threshold: 150 },
@@ -141,7 +144,9 @@ export const MASTERY_RUNE_BUFF_CONSTS = {
     doubleAttackToDmgUp6: { chance: 'doubleAttack', threshold: 200 },
     smiteToDmgUp6: { chance: 'smite', threshold: 200 },
     barrierToDmgUp6: { chance: 'barrier', threshold: 200 },
-  } as Record<string, { chance: string; threshold: number }>,
+    superCriticalToCriticalDmgUp5: { chance: 'superCritical', threshold: 150, stat: '_per_criticalDmg' },
+    superCriticalToCriticalDmgUp6: { chance: 'superCritical', threshold: 200, stat: '_per_criticalDmg' },
+  } as Record<string, { chance: string; threshold: number; stat?: string }>,
   /**
    * 확률 초과 개수 얼티밋 (3001 잠재력 해방 80, 3007 한계 돌파 120; 설명은 "아티팩트의 유니크 옵션" 이지만
    * 게임은 히어로 최종 확률 7종을 문턱과 비교한다, claude-docs/react-port/artifact-unique-over-2026-11-05.md).
@@ -505,7 +510,7 @@ export const MASTERY_RUNE_BUFF_CONSTS = {
     /** 현재 값을 버리기 전에 맞추는 유효 숫자 수 (log 로 되돌린 값의 부동소수 오차 정리) */
     CURRENT_PRECISION: 12,
     /** 쌓임 방식 (곱연산, 합연산) 과 현재 값을 붙이는 설명: ~할 때마다, ~될 때마다, 초과된 확률 10%당, 개수 x 값, 레벨 × 값 */
-    STACKING_DESC: /때마다|\d+%\s*당|\s[x×]\s/,
+    STACKING_DESC: /때마다|개\s*마다|\d+%\s*당|\s[x×]\s/,
     /** 확률 전체 10% 마다 (1 + 값 / 100) 을 거듭 곱하는 특성 스탯 → 그 확률 (게임 m2710, hitMultipliers stepPower) */
     STEP_POWER_STATS: {
       _per_superCriticalAddDmg: 'superCritical',
@@ -574,7 +579,11 @@ export const MASTERY_RUNE_BUFF_CONSTS = {
     STAGE_LABEL_WIDTH: 56,
     /** 아이콘 아래 이름 (가운데 정렬) */
     NODE_NAME_TEXT_SIZE: '11px',
-    NODE_NAME_MAX_LINES: 2,
+    NODE_NAME_MAX_LINES: 1,
+    /** 이름 줄 높이 (글자 크기 배수). 이름 칸은 늘 NODE_NAME_MAX_LINES 줄 높이 (넘는 이름은 … 으로 자르고 title 로 전체) */
+    NODE_NAME_LINE_HEIGHT: 1.3,
+    /** 특성 레벨 칸 높이 (px, Mantine xs 기본 30 보다 낮게). 이름 아래 줄 (레벨 칸 또는 얼티밋 사용 글) 도 이 높이라 일반, 얼티밋 칸 높이가 같다 */
+    NODE_LEVEL_INPUT_HEIGHT: 22,
     /** 세 종류(스탯·스킬·히어로) 열 하나의 너비: 단계 글자 + 아이콘 4개 + 간격 (px) */
     COLUMN_WIDTH: 420,
     /** 특성 나무 영역의 최대 높이. 넘으면 이 영역 안에서 스크롤 (열 제목은 맨 위 고정) */

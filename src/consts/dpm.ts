@@ -20,6 +20,7 @@ export const DPM_CONSTS = {
     FLOAT_EPSILON: 1e-9,
     LUNA_DASH: 1,
     LUNA_MOON_HITS: 4,
+    LUNA_POOL_TICK_SECONDS: 0.5,
     LIN_AWAKEN_DRAGONS: 10,
     KAEL_HITS: 3,
     SHEN_MOVE_HITS: 3,
@@ -600,10 +601,11 @@ export const DPM_CONSTS = {
   PVP_TIME_KEY: 'pve_battle_time',
   GUILD_RAID_TIME_KEY: 'guild_boss_timer',
   GLOBAL_RAID_TIME_KEY: 'guild_boss_global_timer',
-  /**
-   * 한 번에 맞을 수 있는 적 수 상한: 글로벌 길드 레이드 일반 주 5기 (동시 생성, dungeon-spawn-2026-11-01.md).
-   * 속성 던전 일반 층은 80마리가 한꺼번에 나와 (같은 문서) 상한을 두지 않는다 (입력 그대로)
-   */
+  /** 일반 묶음 대상 (스테이지 · 속성 던전 일반 층) 에서 스킬 한 번에 맞는 적 수: 10마리 이상으로 보고 10 으로 고정 */
+  NORMAL_TARGETS: 10,
+  /** 추천 화면에 보이는 효율 (log10 값) 의 소수 자릿수 */
+  EFFICIENCY_DECIMALS: 3,
+  /** 한 번에 맞을 수 있는 적 수 상한: 글로벌 길드 레이드 일반 주 5기 (동시 생성, dungeon-spawn-2026-11-01.md) → 5 고정 */
   MAX_TARGETS: { globalRaidNormal: 5 } as Record<string, number>,
   /**
    * 특성 · 카드 효과가 같은 대상 묶음 (task-log 같은 종류 안 특성 차이 확인).

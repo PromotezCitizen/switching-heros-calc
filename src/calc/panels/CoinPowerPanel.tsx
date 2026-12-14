@@ -33,8 +33,11 @@ export default function CoinPowerPanel({ values, setValue, tables }: TabPanelPro
         value={values[LEVEL_FIELD] ?? ''}
         onChange={(next) => setValue(LEVEL_FIELD, String(next))}
       />
-      <Text size="sm">{translate('calc.coinPower.attack', { value: shown(ATTACK_COLUMN) })}</Text>
-      <Text size="sm">{translate('calc.coinPower.hp', { value: shown(HP_COLUMN) })}</Text>
+      {/* 이어지는 글 줄은 붙여 둔다 */}
+      <Stack gap={2}>
+        <Text size="sm">{translate('calc.coinPower.attack', { value: shown(ATTACK_COLUMN) })}</Text>
+        <Text size="sm">{translate('calc.coinPower.hp', { value: shown(HP_COLUMN) })}</Text>
+      </Stack>
     </Stack>
   );
 }

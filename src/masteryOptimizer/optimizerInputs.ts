@@ -1,6 +1,7 @@
 /**
  * 최적 특성 페이지의 계산 입력 (대상 하나): 화면 (OptimizerPage) 과 일괄 계산 (batchRecommend.ts) 이 같은 입력을 쓰게 모아 둔다
  */
+import { CONSTS } from '@/CONSTS';
 import { ACCOUNT_KEYS } from '@/account/accountKeys';
 import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
@@ -13,11 +14,9 @@ const KEY_PREFIX = 'optimizer.';
 export const OPTIMIZER_KEYS = {
   USER_LEVEL: ACCOUNT_KEYS.userLevel,
   TARGET: `${KEY_PREFIX}target`,
-  TARGETS_PER_SKILL: `${KEY_PREFIX}targetsPerSkill`,
   /** 자동 교체 (저장된 값이 없으면 켜짐: 2026-10-28 결정) */
   AUTO_SWAP: `${KEY_PREFIX}autoSwap`,
 } as const;
-export const DEFAULT_TARGETS_PER_SKILL = 3;
 
 /** 자동 교체 켜짐 (저장된 값이 없으면 켜짐) */
 export function autoSwapOn(storeValues: Record<string, string>): boolean {
@@ -39,7 +38,7 @@ export function optimizerInputsFor(storeValues: Record<string, string>, target: 
     vipLevel: readNumber(storeValues, ACCOUNT_KEYS.vipLevel),
     target,
     damage: {
-      targetsPerSkill: readNumber(storeValues, OPTIMIZER_KEYS.TARGETS_PER_SKILL, DEFAULT_TARGETS_PER_SKILL),
+      targetsPerSkill: CONSTS.dpm.NORMAL_TARGETS,
       orbShardHits: {},
       targetStatusCount: {},
       swap: autoSwapOn(storeValues),

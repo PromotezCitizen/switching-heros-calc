@@ -93,8 +93,11 @@ export default function LoadDialog() {
                 onChange={(event) => void onImportFile(event)}
               />
             </Group>
-            <Text size="xs">{translate('load.importWarning')}</Text>
-            {message && <Text size="sm">{message}</Text>}
+            {/* 이어지는 글 줄은 붙여 둔다 */}
+            <Stack gap={2}>
+              <Text size="xs">{translate('load.importWarning')}</Text>
+              {message && <Text size="sm">{message}</Text>}
+            </Stack>
           </Stack>
 
           <Divider />

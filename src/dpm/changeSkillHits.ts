@@ -47,6 +47,12 @@ rule(['1001', '1002', '1003'], (row, targets) => {
   const [value1] = values(row);
   return found((CHANGE_SKILL.LUNA_DASH + CHANGE_SKILL.LUNA_MOON_HITS + value1) * targets);
 });
+// 루나 각성: 참격 (돌진 1 + 월광 베기 4, 기본 스킬과 같다고 봄) + 산산조각 × value1 + 피의 웅덩이 value2 초 동안 0.5초마다 (스킬 설명 기준, 추정)
+rule(['11001', '11002'], (row, targets) => {
+  const [value1, value2] = values(row);
+  const poolHits = intDiv(value2, CHANGE_SKILL.LUNA_POOL_TICK_SECONDS);
+  return estimated((CHANGE_SKILL.LUNA_DASH + CHANGE_SKILL.LUNA_MOON_HITS + value1 + poolHits) * targets);
+});
 // 린: 수룡 value1 마리 (각성 11004 는 10마리), 자리마다 반지름 6 안 적 1번. 11005 는 10마리 + 거대 수룡 1번 (계수 × value1 / 100, 사실상 모든 적)
 rule(['1004', '1005', '1006'], (row, targets) => found(values(row)[0] * targets));
 rule(['11004'], (_row, targets) => found(CHANGE_SKILL.LIN_AWAKEN_DRAGONS * targets));
@@ -61,6 +67,11 @@ rule(['1010', '1011', '1012'], (row, targets) => found(values(row)[0] * targets)
 rule(['1013', '1014', '1015'], (row, targets) => {
   const [value1, value2] = values(row);
   return found(intDiv(value1, value2) * targets);
+});
+// 페니 각성: 화염 줄기 4개를 value1 초 동안 value2 초 간격으로 판정 (줄기 수와 11014 의 던지는 가위 몫은 못 넣음, 추정)
+rule(['11013', '11014'], (row, targets) => {
+  const [value1, value2] = values(row);
+  return estimated(intDiv(value1, value2) * targets);
 });
 // 카엘: 0.5 · 1.5 · 2.5초에 3번, 모든 적
 rule(['1016', '1017', '1018'], (_row, targets) => found(CHANGE_SKILL.KAEL_HITS * targets));
@@ -93,6 +104,11 @@ rule(['11107', '11108'], (row, targets) => {
 rule(['1110', '1111', '1112'], (row, targets) => {
   const [value1, value2] = values(row);
   return found((Math.max(value1 - 1, 0) + value2) * targets);
+});
+// 파이크 각성: 주먹 value1 발 + 주먹 value3 발마다 운석 1번 (× value2) (스킬 설명 기준, 추정)
+rule(['11110', '11111'], (row, targets) => {
+  const [value1, value2, value3] = values(row);
+  return estimated((value1 + intDiv(value1, value3) * value2) * targets);
 });
 // 푸: (value1 + 1) 번 내려찍기
 rule(['1113', '1114', '1115'], (row, targets) => found((values(row)[0] + 1) * targets));

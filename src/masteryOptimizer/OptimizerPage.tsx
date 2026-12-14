@@ -7,7 +7,7 @@ import MasteryPanel from '@/calc/panels/MasteryPanel';
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { skillRows } from '@/calc/sources/skill/skill';
 import { statDescription, statLabel, type StatDescriptions } from '@/calc/statText';
-import { formatLog } from '@/calc/gameNumber';
+import { formatEfficiency } from '@/masteryOptimizer/formatEfficiency';
 import { ATTRIBUTE_DUNGEON_PRESET_FIELD, TARGET_PRESET_FIELD, valuesForTarget } from '@/usb/saveImport/contentPresets';
 import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
@@ -28,20 +28,24 @@ import { masteryResultKey, parseMasteryResult, type StoredMasteryResult } from '
 import { useRecommendation } from '@/masteryOptimizer/useRecommendation';
 import { useBatchRecommendation } from '@/masteryOptimizer/useBatchRecommendation';
 import { BATCH_CARD_TARGETS, BATCH_MASTERY_TARGETS, type BatchParts } from '@/masteryOptimizer/batchRecommend';
-import { DEFAULT_TARGETS_PER_SKILL, OPTIMIZER_KEYS } from '@/masteryOptimizer/optimizerKeys';
+import { OPTIMIZER_KEYS } from '@/masteryOptimizer/optimizerKeys';
 import { readNumber } from '@/store/storedValues';
 import { useCalcStore } from '@/store/useCalcStore';
 import { useUiValue } from '@/store/useUiStore';
 
-const { TARGETS } = CONSTS.dpm;
+const { TARGETS, NORMAL_TARGETS, MAX_TARGETS } = CONSTS.dpm;
+const { STICKY_HEADER_HEIGHT_VAR, STICKY_HEADER_Z_INDEX } = CONSTS.display;
+/** 바로 가기로 간 칸과 위에 붙은 최적화 대상 칸 사이 간격 (px, 페이지 칸 간격 md 와 같음) */
+const SECTION_SCROLL_GAP = 16;
 /** 최적화 대상 묶음 (대상 종류 순서: 일반 · 보스 · 히어로) */
 const TARGET_UNITS = ['normal', 'boss', 'hero'] as const;
 const USER_LEVEL_KEY = OPTIMIZER_KEYS.userLevel;
 const TARGET_KEY = OPTIMIZER_KEYS.target;
 /** 묶인 대상 버튼 이름을 잇는 글 */
-const TARGET_LABEL_JOINER = ' · ';
-const TARGETS_PER_SKILL_KEY = OPTIMIZER_KEYS.targetsPerSkill;
+const TARGET_LABEL_JOINER = ', ';
 const AUTO_SWAP_KEY = OPTIMIZER_KEYS.autoSwap;
+/** 맨 밑 효율 내역 표에 보이는 줄 종류: 전용 스킬, 교체 스킬 */
+const SHOWN_PART_KINDS: readonly string[] = ['char', 'swap'];
 /** 계산 중 덮개: 보여 줄 결과가 없을 때도 스피너가 보이는 최소 높이 (px) */
 const LOADING_MIN_HEIGHT = 120;
 /** 추정한 값을 알리는 코드의 앞부분 (src/dpm: `estimate:<이름>:<스킬 번호>`) */
@@ -144,7 +148,7 @@ export default function OptimizerPage() {
       vipLevel,
       target,
       damage: {
-        targetsPerSkill: readNumber(storeValues, TARGETS_PER_SKILL_KEY, DEFAULT_TARGETS_PER_SKILL),
+        targetsPerSkill: NORMAL_TARGETS,
         orbShardHits: {},
         targetStatusCount: {},
         swap: autoSwap,
@@ -196,7 +200,7 @@ export default function OptimizerPage() {
   const running = recommendState.status === 'running';
   /** 카드 추천 계산이 도는 중인가 (카드 섹션이 알려 준다) */
   const [cardRunning, setCardRunning] = useState(false);
-  /** 특성 · 카드 어느 쪽이든 계산 중이면 최적화 대상과 자동 교체를 못 바꾼다 (계산이 시작한 때의 조건으로 끝나게) */
+  /** 특성 · 카드 어느 쪽이든 계산 중이면 자동 교체를 못 바꾼다. 최적화 대상은 바꿔서 다른 대상의 저장된 결과를 볼 수 있다 (계산은 시작한 때의 조건으로 끝난다) */
   const locked = running || cardRunning || batch.running;
   // 저장된 대상이 묶음 앞 대상이 아니면 (버튼이 묶여 그 대상 버튼이 없음) 묶음 앞 대상으로 바꿔 둔다. 계산 중에는 대상을 바꾸지 않는다
   const setStoreValue = useCalcStore((state) => state.setValue);
@@ -208,6 +212,10 @@ export default function OptimizerPage() {
   const resultKey = masteryResultKey(masteryTarget, autoSwap);
   /** 계산을 시작한 때의 저장 칸: 계산 중에 대상이나 자동 교체를 바꿔도 끝난 결과는 시작한 때의 칸에 저장한다 */
   const runKeyRef = useRef(resultKey);
+  /** 계산을 시작한 때의 대상 (다른 대상을 보는 동안 무엇이 계산 중인지 알리는 데 쓴다) */
+  const runTargetRef = useRef(masteryTarget);
+  /** 지금 보는 대상의 계산이 도는 중인가 (진행 문구와 덮개는 이때만) */
+  const runningHere = running && runKeyRef.current === resultKey;
   useEffect(() => {
     if (!done) return;
     const stored: StoredMasteryResult = {
@@ -233,40 +241,67 @@ export default function OptimizerPage() {
   const startRecommendation = () => {
     if (tables.status !== 'ready' || !masteryInputs) return;
     runKeyRef.current = resultKey;
+    runTargetRef.current = masteryTarget;
     recommendation.start({ values: masteryCalcValues, tables: tables.data, inputs: masteryInputs });
+  };
+
+  const shownParts = snapshot?.result.parts.filter((part) => SHOWN_PART_KINDS.includes(part.kind)) ?? [];
+
+  /** 위에 붙은 최적화 대상 칸과 바로 가기 대상 칸 */
+  const targetBarRef = useRef<HTMLDivElement>(null);
+  const masterySectionRef = useRef<HTMLDivElement>(null);
+  const cardSectionRef = useRef<HTMLDivElement>(null);
+  const efficiencySectionRef = useRef<HTMLDivElement>(null);
+  const sectionLinks = [
+    { key: 'mastery', label: translate('optimizer.recommendTitle'), ref: masterySectionRef },
+    { key: 'cards', label: translate('optimizer.cards.title'), ref: cardSectionRef },
+    { key: 'efficiency', label: translate('optimizer.efficiencyTitle'), ref: efficiencySectionRef },
+  ];
+  /** 칸 위쪽이 메인 탭 줄과 위에 붙은 최적화 대상 칸 바로 아래에 오게 스크롤한다 */
+  const scrollToSection = (section: HTMLElement | null) => {
+    if (!section) return;
+    const headerHeight =
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue(STICKY_HEADER_HEIGHT_VAR)) || 0;
+    const barHeight = targetBarRef.current?.getBoundingClientRect().height ?? 0;
+    window.scrollTo({
+      top: section.getBoundingClientRect().top + window.scrollY - headerHeight - barHeight - SECTION_SCROLL_GAP,
+      behavior: 'smooth',
+    });
   };
 
   const efficiencyText = (() => {
     if (!snapshot || !Number.isFinite(snapshot.efficiency)) return translate('optimizer.efficiencyNone');
-    return translate('optimizer.efficiencyOneCast', { damage: formatLog(snapshot.efficiency) });
+    return translate('optimizer.efficiencyOneCast', { efficiency: formatEfficiency(snapshot.efficiency) });
   })();
-
-  /** 대미지는 log10 값이라 차이 = 몇 배인지 (게임 단위 표기) */
-  const gainText = (gainLog: number): string => formatLog(gainLog);
 
   return (
     <Stack mt="lg" gap="md">
-      <Text>{translate('optimizer.intro')}</Text>
-      <Text size="sm">{translate('optimizer.accountHint')}</Text>
-      {/* 계산에서 뺀 것과 그 이유 */}
-      <Paper withBorder p="md">
-        <Text size="sm" fw={600} mb={4}>
-          {translate('optimizer.excluded.title')}
-        </Text>
-        <List size="sm" spacing={2}>
-          {(translate('optimizer.excluded.items', { returnObjects: true }) as unknown as string[]).map((item) => (
-            <List.Item key={item}>{item}</List.Item>
-          ))}
-        </List>
+      {/* 최적화 대상: 내려도 메인 탭 줄 아래에 붙어 있다. 오른쪽 버튼은 결과 칸으로 바로 간다 */}
+      <Paper
+        ref={targetBarRef}
+        withBorder
+        p="md"
+        pos="sticky"
+        top={`var(${STICKY_HEADER_HEIGHT_VAR})`}
+        style={{ zIndex: STICKY_HEADER_Z_INDEX - 1 }}
+      >
+        <Group justify="space-between" align="center" mb="sm" gap="xs">
+          <Title order={3}>{translate('optimizer.targetTitle')}</Title>
+          <Group gap={6}>
+            {sectionLinks.map(({ key, label, ref }) => (
+              <Button key={key} size="compact-sm" variant="default" onClick={() => scrollToSection(ref.current)}>
+                {label}
+              </Button>
+            ))}
+          </Group>
+        </Group>
+        {/* 칸 이름은 위 제목 ("최적화 대상") 이 대신한다 */}
+        <GroupedSelectField storeKey={TARGET_KEY} groups={targetGroups} />
       </Paper>
 
+      {/* 최적화 대상에 딸린 설정 (위에 붙지 않는다) */}
       <Paper withBorder p="md">
-        <Title order={3} mb="sm">
-          {translate('optimizer.targetTitle')}
-        </Title>
         <Stack gap="sm">
-          {/* 칸 이름은 위 제목 ("최적화 대상") 이 대신한다 */}
-          <GroupedSelectField storeKey={TARGET_KEY} groups={targetGroups} disabled={locked} />
           {TARGET_PRESET_FIELD[chosenTarget] === ATTRIBUTE_DUNGEON_PRESET_FIELD && (
             <Text size="sm">{translate('optimizer.attributePresetHint')}</Text>
           )}
@@ -277,17 +312,18 @@ export default function OptimizerPage() {
             disabled={locked}
           />
           {locked && <Text size="sm">{translate('optimizer.lockedWhileRunning')}</Text>}
-          {/* 계산 설정 (유저 레벨 · 맞는 적 수) 은 계정 › 계산 설정에서 넣고 여기는 요약만 */}
+          {/* 유저 레벨은 계정 › 기본 정보에서 넣고 여기는 요약만. 맞는 적 수는 고정값 */}
           <Text size="sm">
             {translate('optimizer.settingsSummary', {
               level: userLevel > 0 ? formatCount(userLevel) : '-',
-              targets: readNumber(storeValues, TARGETS_PER_SKILL_KEY, DEFAULT_TARGETS_PER_SKILL),
+              targets: NORMAL_TARGETS,
+              raidTargets: MAX_TARGETS.globalRaidNormal,
             })}
           </Text>
         </Stack>
       </Paper>
 
-      {/* 일괄 계산: 몇 분 걸리는 계산을 시작하는 버튼이라 대상 고르기 바로 아래 */}
+      {/* 일괄 계산: 설정 바로 아래, 결과 칸 위 */}
       <Paper withBorder p="md">
         <Title order={3} mb="sm">
           {translate('optimizer.batch.title')}
@@ -391,7 +427,7 @@ export default function OptimizerPage() {
       {tables.status === 'failed' && <Alert color="red">{translate('optimizer.loadFailed')}</Alert>}
       {snapshot && (
         <>
-          <Paper withBorder p="md">
+          <Paper ref={masterySectionRef} withBorder p="md">
             <Title order={3} mb="sm">
               {translate('optimizer.recommendTitle')}
             </Title>
@@ -419,18 +455,28 @@ export default function OptimizerPage() {
                 {translate('optimizer.userLevelNeeded')}
               </Text>
             )}
-            {running && (
+            {running && !runningHere && (
+              <Text mt="sm">
+                {translate('optimizer.runningOther', {
+                  target:
+                    translate(`optimizer.targetGroups.${TARGETS[runTargetRef.current].UNIT}`) +
+                    ' ' +
+                    translate(`optimizer.targets.${runTargetRef.current}`),
+                })}
+              </Text>
+            )}
+            {runningHere && (
               <Text mt="sm">
                 {recommendState.progress?.phase
                   ? translate(`optimizer.phase.${recommendState.progress.phase}`, {
                       evaluations: formatCount(recommendState.progress.evaluations),
-                      damage: formatLog(recommendState.progress.efficiency),
+                      efficiency: formatEfficiency(recommendState.progress.efficiency),
                     })
                   : recommendState.progress
                     ? translate('optimizer.recommendRunning', {
                         block: formatCount(recommendState.progress.block),
                         evaluations: formatCount(recommendState.progress.evaluations),
-                        damage: formatLog(recommendState.progress.efficiency),
+                        efficiency: formatEfficiency(recommendState.progress.efficiency),
                       })
                     : translate('optimizer.recommendStarting')}
               </Text>
@@ -441,30 +487,32 @@ export default function OptimizerPage() {
               </Alert>
             )}
             {/* 계산 중에는 결과 위를 회색으로 덮고 스피너 (멈추기 버튼 · 진행 문구는 덮개 밖) */}
-            <Box pos="relative" mt="sm" mih={running ? LOADING_MIN_HEIGHT : undefined}>
+            <Box pos="relative" mt="sm" mih={runningHere ? LOADING_MIN_HEIGHT : undefined}>
               {/* 특성 화면의 고정 열 제목 (스탯 · 스킬 · 히어로) 보다 위, 앱 상단 고정 줄보다 아래 */}
-              <LoadingOverlay visible={running} zIndex={CONSTS.masteryRuneBuff.PANEL.COLUMN_HEADER_Z_INDEX + 1} />
+              <LoadingOverlay visible={runningHere} zIndex={CONSTS.masteryRuneBuff.PANEL.COLUMN_HEADER_Z_INDEX + 1} />
               {shown && (
                 <Stack gap="xs">
-                  <Text fw={600}>
-                    {shown.efficiency < (shown.baseEfficiency ?? snapshot.efficiency)
-                      ? translate('optimizer.recommendWorse', {
-                          before: formatLog(shown.baseEfficiency ?? snapshot.efficiency),
-                          after: formatLog(shown.efficiency),
-                        })
-                      : translate('optimizer.recommendDone', {
-                          before: formatLog(shown.baseEfficiency ?? snapshot.efficiency),
-                          after: formatLog(shown.efficiency),
-                          gain: gainText(shown.efficiency - (shown.baseEfficiency ?? snapshot.efficiency)),
-                        })}
-                  </Text>
-                  <Text>
-                    {translate('optimizer.recommendPoints', {
-                      used: formatCount(usedPoints(traits, shown.allocation)),
-                      total: formatCount(snapshot.totalPoints),
-                      remaining: formatCount(snapshot.totalPoints - usedPoints(traits, shown.allocation)),
-                    })}
-                  </Text>
+                  {/* 이어지는 글 줄은 붙여 둔다 */}
+                  <Stack gap={2}>
+                    <Text fw={600}>
+                      {shown.efficiency < (shown.baseEfficiency ?? snapshot.efficiency)
+                        ? translate('optimizer.recommendWorse', {
+                            before: formatEfficiency(shown.baseEfficiency ?? snapshot.efficiency),
+                            after: formatEfficiency(shown.efficiency),
+                          })
+                        : translate('optimizer.recommendDone', {
+                            before: formatEfficiency(shown.baseEfficiency ?? snapshot.efficiency),
+                            after: formatEfficiency(shown.efficiency),
+                          })}
+                    </Text>
+                    <Text>
+                      {translate('optimizer.recommendPoints', {
+                        used: formatCount(usedPoints(traits, shown.allocation)),
+                        total: formatCount(snapshot.totalPoints),
+                        remaining: formatCount(snapshot.totalPoints - usedPoints(traits, shown.allocation)),
+                      })}
+                    </Text>
+                  </Stack>
                   <Title order={4} mt="md">
                     {translate('optimizer.treeTitle')}
                   </Title>
@@ -485,23 +533,25 @@ export default function OptimizerPage() {
           </Paper>
 
           {tables.status === 'ready' && (
-            <CardRecommendSection
-              calcValues={calcValues}
-              tables={tables.data}
-              descriptions={descriptions.status === 'ready' ? descriptions.data : NO_DESCRIPTIONS}
-              inputs={inputs}
-              ownedText={storeValues[OWNED_CARDS_KEY] ?? ''}
-              onRunningChange={setCardRunning}
-              externalLocked={batch.running}
-            />
+            <Box ref={cardSectionRef}>
+              <CardRecommendSection
+                calcValues={calcValues}
+                tables={tables.data}
+                descriptions={descriptions.status === 'ready' ? descriptions.data : NO_DESCRIPTIONS}
+                inputs={inputs}
+                ownedText={storeValues[OWNED_CARDS_KEY] ?? ''}
+                onRunningChange={setCardRunning}
+                externalLocked={batch.running}
+              />
+            </Box>
           )}
 
-          <Paper withBorder p="md">
+          <Paper ref={efficiencySectionRef} withBorder p="md">
             <Title order={3} mb="sm">
               {translate('optimizer.efficiencyTitle')}
             </Title>
             <Text fw={600}>{efficiencyText}</Text>
-            {snapshot.result.parts.length > 0 && (
+            {shownParts.length > 0 && (
               <Table.ScrollContainer minWidth={320} mt="sm">
                 <Table striped>
                   <Table.Thead>
@@ -511,7 +561,7 @@ export default function OptimizerPage() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {snapshot.result.parts.map((part) => (
+                    {shownParts.map((part) => (
                       <Table.Tr key={`${part.hero ?? ''}-${part.kind}-${part.skillId ?? ''}`}>
                         <Table.Td>
                           {part.hero ? `${part.hero} ` : ''}
@@ -520,7 +570,7 @@ export default function OptimizerPage() {
                             ? ` ${skillNames.get(part.skillId) ?? part.skillId}`
                             : ''}
                         </Table.Td>
-                        <Table.Td>{formatLog(part.damagePerCastLog)}</Table.Td>
+                        <Table.Td>{formatEfficiency(part.damagePerCastLog)}</Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>
@@ -532,16 +582,30 @@ export default function OptimizerPage() {
                 <Text size="sm" fw={600}>
                   {translate('optimizer.missingTitle')}
                 </Text>
-                {snapshot.result.missing.map((code) => (
-                  <Text key={code} size="sm">
-                    · {missingMessage(code)}
-                  </Text>
-                ))}
+                <List size="sm" spacing={2}>
+                  {snapshot.result.missing.map((code) => (
+                    <List.Item key={code}>{missingMessage(code)}</List.Item>
+                  ))}
+                </List>
               </Stack>
             )}
           </Paper>
         </>
       )}
+
+      <Text>{translate('optimizer.intro')}</Text>
+      <Text size="sm">{translate('optimizer.accountHint')}</Text>
+      {/* 계산에서 뺀 것과 그 이유 */}
+      <Paper withBorder p="md">
+        <Text size="sm" fw={600} mb={4}>
+          {translate('optimizer.excluded.title')}
+        </Text>
+        <List size="sm" spacing={2}>
+          {(translate('optimizer.excluded.items', { returnObjects: true }) as unknown as string[]).map((item) => (
+            <List.Item key={item}>{item}</List.Item>
+          ))}
+        </List>
+      </Paper>
     </Stack>
   );
 }

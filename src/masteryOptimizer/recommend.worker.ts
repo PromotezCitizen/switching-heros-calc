@@ -7,13 +7,14 @@ import { totalMasteryPoints } from '@/masteryOptimizer/budget';
 import { comboFamilyOf } from '@/masteryOptimizer/comboFamily';
 import {
   allocationFromValues,
+  chanceNameOfTrait,
   evaluateOneCastEach,
   makeChanceGuard,
   makeJumpLevels,
   unreachableChanceTraits,
 } from '@/masteryOptimizer/evaluate';
 import { CONSTS } from '@/CONSTS';
-import { recommendAllocation } from '@/masteryOptimizer/recommend';
+import { cheaperAllocation, recommendAllocation, type Recommendation } from '@/masteryOptimizer/recommend';
 import type { RecommendMessage, RecommendRequest } from '@/masteryOptimizer/recommendWorkerTypes';
 import { buildStartAllocation } from '@/masteryOptimizer/startAllocation';
 import { isUnlocked, validateAllocation } from '@/masteryOptimizer/rules';
@@ -25,6 +26,9 @@ import {
   formationHeroGenders,
   formationHeroTargetUnits,
 } from '@/calc/sources/masteryRuneBuff/ultimate';
+
+/** 포인트 정리 (cheaperAllocation) 를 되풀이하는 횟수의 상한 */
+const CHEAPER_ROUNDS = 3;
 
 /** 작업자 전역 (프로젝트 타입 설정에 작업자용 타입이 없어 필요한 부분만 적는다) */
 interface WorkerScope {
@@ -88,7 +92,7 @@ scope.onmessage = (event) => {
       rankFrom: current,
       onProgress: (progress) => scope.postMessage({ type: 'progress', progress: { block: 0, pass: 0, ...progress } }),
     });
-    const search = (from: Record<string, number>, evaluationsBefore: number) =>
+    const searchOnce = (from: Record<string, number>, evaluationsBefore: number) =>
       recommendAllocation(traits, from, {
         evaluate,
         userLevel: inputs.userLevel,
@@ -102,6 +106,28 @@ scope.onmessage = (event) => {
         jumpLevels,
         onProgress: (progress) => scope.postMessage({ type: 'progress', progress }),
       });
+    // 탐색 뒤 포인트 정리: 같은 확률을 올리는 특성을 1% 당 포인트가 싼 쪽으로 바꾸고, 아낀 포인트로 다시 탐색한다.
+    // 마지막 정리 뒤에는 다시 탐색하지 않는다 (정리된 배분으로 끝낸다)
+    const search = (from: Record<string, number>, evaluationsBefore: number): Recommendation => {
+      let result = searchOnce(from, evaluationsBefore);
+      for (let round = 1; round <= CHEAPER_ROUNDS && !result.stopped; round += 1) {
+        const cheaper = cheaperAllocation(traits, result.allocation, {
+          groupOf: chanceNameOfTrait,
+          evaluate,
+          userLevel: inputs.userLevel,
+          totalPoints,
+          policy,
+          chanceGuard,
+        });
+        if (!cheaper) break;
+        const evaluations = result.evaluations + cheaper.evaluations;
+        result =
+          round === CHEAPER_ROUNDS
+            ? { ...result, allocation: cheaper.allocation, efficiency: cheaper.efficiency, evaluations }
+            : searchOnce(cheaper.allocation, evaluations);
+      }
+      return result;
+    };
     const fromEmpty = search(start.allocation, start.evaluations);
     // 지금 배분에서도 한 번 더 찾는다 (고정 특성은 최대로 채워서). 규칙에 맞지 않으면 건너뛴다
     let result = fromEmpty;

@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Accordion, Group, Image, List, Paper, Stack, Text } from '@mantine/core';
-import AutoGrid from '@/components/AutoGrid';
+import { Accordion, Box, Group, Image, List, Paper, Stack, Text } from '@mantine/core';
 import LazySelect from '@/components/LazySelect';
 import SectionTitle from '@/components/SectionTitle';
 import { CONSTS } from '@/CONSTS';
@@ -140,9 +139,16 @@ export default function OwnedCardsTable({ tables }: { tables: StatTables }) {
                     total: group.cardIds.length,
                   })}
                 </SectionTitle>
-                <AutoGrid minItemWidth={OWNED_CARD_TILE_MIN_WIDTH}>
+                {/* auto-fill: 카드가 적은 묶음도 빈 열을 남겨, 모든 묶음의 타일 폭이 같다 (줄을 채우려고 타일을 늘리지 않는다) */}
+                <Box
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${OWNED_CARD_TILE_MIN_WIDTH}px), 1fr))`,
+                    gap: 'var(--mantine-spacing-xs)',
+                  }}
+                >
                   {group.cardIds.map((cardId) => tile(cardId, group.multiGrade))}
-                </AutoGrid>
+                </Box>
               </Stack>
             ))}
           </Stack>

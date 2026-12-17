@@ -18,19 +18,13 @@ describe('추천을 같이 계산하는 대상 (TARGET_BUNDLES, 프리셋은 보
   });
 });
 
-describe('특성 추천 묶음 (MASTERY_BUNDLES): 최적화 대상 모두가 하나', () => {
-  it('일반, 보스, 히어로 대상은 모두 일반 스테이지로 계산한다', () => {
-    for (const target of [
-      'attributeNormal',
-      'globalRaidNormal',
-      'stageBoss',
-      'attributeBoss',
-      'awaken',
-      'guildRaid',
-      'globalRaidBoss',
-      'attributeHero',
-    ] as const)
+describe('특성 추천 묶음 (MASTERY_BUNDLES): 일반, 보스, 히어로 셋', () => {
+  it('일반은 일반 스테이지, 보스는 보스 스테이지, 히어로는 속성 던전으로 계산한다', () => {
+    for (const target of ['stage', 'attributeNormal', 'globalRaidNormal'] as const)
       expect(masteryBundleTarget(target)).toBe('stage');
+    for (const target of ['stageBoss', 'attributeBoss', 'awaken', 'guildRaid', 'globalRaidBoss'] as const)
+      expect(masteryBundleTarget(target)).toBe('stageBoss');
+    expect(masteryBundleTarget('attributeHero')).toBe('attributeHero');
   });
   it('최적화 대상에서 PvP, 악몽 던전, 글로벌 길드 레이드 히어로는 뺀다', () => {
     for (const target of ['pvp', 'nightmare', 'globalRaidHero'] as const)

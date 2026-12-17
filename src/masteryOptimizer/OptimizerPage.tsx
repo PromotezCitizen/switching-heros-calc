@@ -8,7 +8,7 @@ import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { skillRows } from '@/calc/sources/skill/skill';
 import { statDescription, statLabel, type StatDescriptions } from '@/calc/statText';
 import { formatEfficiency } from '@/masteryOptimizer/formatEfficiency';
-import { ATTRIBUTE_DUNGEON_PRESET_FIELD, TARGET_PRESET_FIELD, valuesForTarget } from '@/usb/saveImport/contentPresets';
+import { TARGET_PRESET_FIELD, valuesForTarget } from '@/usb/saveImport/contentPresets';
 import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
 import { FlagField, GroupedSelectField } from '@/components/StoreFields';
@@ -99,7 +99,7 @@ export default function OptimizerPage() {
     OPTIMIZER_TARGETS.find((candidate) => candidate === storeValues[TARGET_KEY]) ?? OPTIMIZER_TARGETS[0];
   // 게임 조건이 같은 대상끼리는 한 번만 계산한다 (묶음 앞 대상으로 계산 · 저장, targetBundles.ts)
   const target = bundleTarget(chosenTarget);
-  // 특성 추천은 PvP 를 뺀 모든 대상을 하나로 묶어 계산, 저장한다 (MASTERY_BUNDLES). 카드 추천은 target 그대로
+  // 특성 추천은 일반, 보스, 히어로 묶음마다 계산, 저장한다 (MASTERY_BUNDLES). 카드 추천은 target 그대로
   const masteryTarget = masteryBundleTarget(chosenTarget);
   // 버튼도 묶는다: 같은 대상으로 계산되는 대상은 버튼 하나, 이름은 이어 붙이고 값은 묶음 앞 대상
   const targetGroups = useMemo(() => {
@@ -296,9 +296,17 @@ export default function OptimizerPage() {
       {/* 최적화 대상에 딸린 설정 (위에 붙지 않는다) */}
       <Paper withBorder p="md">
         <Stack gap="sm">
-          {TARGET_PRESET_FIELD[chosenTarget] === ATTRIBUTE_DUNGEON_PRESET_FIELD && (
-            <Text size="sm">{translate('optimizer.attributePresetHint')}</Text>
-          )}
+          {/* 특성, 몬스터 카드가 어느 게임 프리셋으로 계산하는지 (각 묶음 앞 대상의 프리셋, 같으면 한 번만) */}
+          <Text size="sm">
+            {TARGET_PRESET_FIELD[masteryTarget] === TARGET_PRESET_FIELD[target]
+              ? translate('optimizer.presetBasisSame', {
+                  preset: translate(`optimizer.presetNames.${TARGET_PRESET_FIELD[target]}`),
+                })
+              : translate('optimizer.presetBasisSplit', {
+                  mastery: translate(`optimizer.presetNames.${TARGET_PRESET_FIELD[masteryTarget]}`),
+                  card: translate(`optimizer.presetNames.${TARGET_PRESET_FIELD[target]}`),
+                })}
+          </Text>
           <FlagField
             storeKey={AUTO_SWAP_KEY}
             label={translate('optimizer.autoSwap')}
@@ -372,9 +380,15 @@ export default function OptimizerPage() {
                 <Chip.Group multiple value={picked} onChange={(next) => setPicked(JSON.stringify(next))}>
                   {all.map((target) => (
                     <Chip key={target} value={target} size="xs" disabled={batch.running}>
-                      {translate(`optimizer.targetGroups.${TARGETS[target].UNIT}`) +
-                        ' ' +
-                        translate(`optimizer.targets.${target}`)}
+                      {/* 특성 칩은 "일반 특성 (스테이지)" 처럼 특성 종류와 가져오는 프리셋 */}
+                      {kind === 'mastery'
+                        ? translate('optimizer.batch.masteryChip', {
+                            unit: translate(`optimizer.targetGroups.${TARGETS[target].UNIT}`),
+                            preset: translate(`optimizer.presetNames.${TARGET_PRESET_FIELD[target]}`),
+                          })
+                        : translate(`optimizer.targetGroups.${TARGETS[target].UNIT}`) +
+                          ' ' +
+                          translate(`optimizer.targets.${target}`)}
                     </Chip>
                   ))}
                 </Chip.Group>

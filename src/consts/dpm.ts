@@ -655,22 +655,14 @@ export const DPM_CONSTS = {
    * 남는 차이 (전투 시간에 따른 교체 효과 비율 · 상태이상 수) 는 작아서 무시한다
    */
   /**
-   * 특성 추천을 같이 계산하는 대상: 최적화 대상 모두를 하나로 묶어 일반 스테이지로 계산한다.
-   * 일반, 보스, 히어로의 추천은 몬스터 종류에 따라 바뀌는 칸 (masteryOptimizer/monsterKindTraits.ts) 만 다르고,
-   * 그 칸은 트리에 표시해 대상에 맞춰 바꾸게 한다. 카드 추천은 TARGET_BUNDLES 그대로
+   * 특성 추천을 같이 계산하는 대상: 몬스터 종류 (일반, 보스, 히어로) 마다 하나로 묶어 묶음 앞 대상으로 계산한다.
+   * 묶음끼리는 몬스터 종류에 따라 바뀌는 칸 (masteryOptimizer/monsterKindTraits.ts) 이 다르고, 그 칸은 트리에 표시한다.
+   * 카드 추천은 TARGET_BUNDLES 그대로
    */
   MASTERY_BUNDLES: [
-    [
-      'stage',
-      'attributeNormal',
-      'globalRaidNormal',
-      'stageBoss',
-      'attributeBoss',
-      'awaken',
-      'guildRaid',
-      'globalRaidBoss',
-      'attributeHero',
-    ],
+    ['stage', 'attributeNormal', 'globalRaidNormal'],
+    ['stageBoss', 'attributeBoss', 'awaken', 'guildRaid', 'globalRaidBoss'],
+    ['attributeHero'],
   ] as readonly (readonly string[])[],
   /** 최적화 대상에서 빼는 대상 (버튼, 일괄 계산 모두): PvP, 악몽 던전, 글로벌 길드 레이드 히어로 */
   OPTIMIZER_EXCLUDED_TARGETS: ['pvp', 'nightmare', 'globalRaidHero'] as readonly string[],

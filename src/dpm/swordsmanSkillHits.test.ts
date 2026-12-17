@@ -158,18 +158,18 @@ describe('직업 스킬 분배: 궁수 → 검사 → 격투가 → 마법사', 
   });
 });
 
-describe('린 전용 스킬 12004 (용의 파동)', () => {
+describe('린 전용 스킬 용의 파동 (각성하면 최대 단계 12005)', () => {
   const values: CalcValues = { charName: '린', [rosterAwakenField('0')]: '5' };
 
-  it('파동 value1 개 × 맞는 적 수 (관통 99, hero-skills-swordsman-2026-11-05.md), 추정 표시 없음', () => {
+  it('파동 value1 (5) 개 × 맞는 적 수 (관통 99), 용의 기운은 못 넣은 몫으로 표시', () => {
     const result = charSkillHits(values, tables, TARGETS, 0);
     expect(result.supported).toBe(true);
-    expect(result.skillId).toBe('12004');
-    expect(result.hits).toBe(4 * Math.min(TARGETS, 99));
-    expect(result.estimates).toBeUndefined();
+    expect(result.skillId).toBe('12005');
+    expect(result.hits).toBe(5 * Math.min(TARGETS, 99));
+    expect(result.estimates).toEqual(['estimate:linDragonAuraNotCounted']);
   });
 
-  it('계수는 행 damage (5000%) / 100 → log10 = log10(50)', () => {
-    expect(charSkillHits(values, tables, TARGETS, 0).coefficientLog).toBeCloseTo(Math.log10(50), 10);
+  it('계수는 행 damage (10000%) / 100 → log10 = log10(100)', () => {
+    expect(charSkillHits(values, tables, TARGETS, 0).coefficientLog).toBeCloseTo(Math.log10(100), 10);
   });
 });

@@ -570,7 +570,7 @@ export default function OptimizerPage() {
                             ? ` ${skillNames.get(part.skillId) ?? part.skillId}`
                             : ''}
                         </Table.Td>
-                        <Table.Td>{formatEfficiency(part.damagePerCastLog)}</Table.Td>
+                        <Table.Td>{formatEfficiency(part.perMinuteLog)}</Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>

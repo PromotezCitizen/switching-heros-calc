@@ -554,6 +554,8 @@ export const MASTERY_RUNE_BUFF_CONSTS = {
     LEVEL_INPUT_WIDTH: 80,
     /** 꺼진 얼티밋 아이콘 흐리게 (기존 HTML css) */
     INACTIVE_ICON_STYLE: { opacity: 0.35, filter: 'grayscale(0.6)' },
+    /** 표시한 칸 (대상에 맞춰 바꾸는 칸) 아이콘 테두리 */
+    MARKED_ICON_STYLE: { outline: '3px solid var(--mantine-color-text)', outlineOffset: 3, borderRadius: 6 },
     ACTIVE_ULTIMATE_BORDER_WIDTH: 2,
     /** 룬 카드 하나의 폭 (px) */
     RUNE_CARD_WIDTH: 200,

@@ -17,14 +17,15 @@ import { useStatTables, type StatTables } from '@/data/statTables';
 import { expandedTabLines } from '@/calc/tabLines';
 import { CALC_TABS } from '@/calc/tabs';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
-import { bundleTarget, masteryBundleTarget } from '@/masteryOptimizer/targetBundles';
+import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
 import { useJsonData } from '@/data/useJsonData';
-import { DAMAGE_TARGETS, type DamageTarget } from '@/dpm/targetDamage';
+import type { DamageTarget } from '@/dpm/targetDamage';
 import { valuesWithAllocation } from '@/masteryOptimizer/evaluate';
 import { OPTIMIZER_TABLES } from '@/masteryOptimizer/optimizerTables';
 import { usedPoints } from '@/masteryOptimizer/rules';
 import { optimizerSnapshot, type OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { masteryResultKey, parseMasteryResult, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
+import { monsterKindTraitIds } from '@/masteryOptimizer/monsterKindTraits';
 import { useRecommendation } from '@/masteryOptimizer/useRecommendation';
 import { useBatchRecommendation } from '@/masteryOptimizer/useBatchRecommendation';
 import { BATCH_CARD_TARGETS, BATCH_MASTERY_TARGETS, type BatchParts } from '@/masteryOptimizer/batchRecommend';
@@ -95,30 +96,21 @@ export default function OptimizerPage() {
 
   // 계산에는 계산식 확인기 칸 (접두사 뗀 것) 과 VIP 레벨을 넘긴다 (src/dpm 이 읽는 형태)
   const chosenTarget: DamageTarget =
-    DAMAGE_TARGETS.find((candidate) => candidate === storeValues[TARGET_KEY]) ?? DAMAGE_TARGETS[0];
+    OPTIMIZER_TARGETS.find((candidate) => candidate === storeValues[TARGET_KEY]) ?? OPTIMIZER_TARGETS[0];
   // 게임 조건이 같은 대상끼리는 한 번만 계산한다 (묶음 앞 대상으로 계산 · 저장, targetBundles.ts)
   const target = bundleTarget(chosenTarget);
-  // 특성 추천은 더 크게 묶어 계산 · 저장한다 (보스끼리 · 히어로끼리 하나, MASTERY_BUNDLES). 카드 추천은 target 그대로
+  // 특성 추천은 PvP 를 뺀 모든 대상을 하나로 묶어 계산, 저장한다 (MASTERY_BUNDLES). 카드 추천은 target 그대로
   const masteryTarget = masteryBundleTarget(chosenTarget);
   // 버튼도 묶는다: 같은 대상으로 계산되는 대상은 버튼 하나, 이름은 이어 붙이고 값은 묶음 앞 대상
   const targetGroups = useMemo(() => {
     return TARGET_UNITS.map((unit) => {
       const merged = new Map<DamageTarget, string[]>();
-      for (const value of DAMAGE_TARGETS.filter((candidate) => TARGETS[candidate].UNIT === unit)) {
+      for (const value of OPTIMIZER_TARGETS.filter((candidate) => TARGETS[candidate].UNIT === unit)) {
         const representative = bundleTarget(value);
         merged.set(representative, [...(merged.get(representative) ?? []), translate(`optimizer.targets.${value}`)]);
       }
       const options = [...merged].map(([value, labels]) => ({ value, label: labels.join(TARGET_LABEL_JOINER) }));
-      // 특성 추천을 같이 쓰는 버튼이 여러 개인 줄 (보스 · 히어로, MASTERY_BUNDLES) 에 설명
-      const sharesMastery =
-        options.length > 1 && new Set(options.map((option) => masteryBundleTarget(option.value))).size === 1;
-      return {
-        label: translate(`optimizer.targetGroups.${unit}`),
-        options,
-        hint: sharesMastery
-          ? translate(`optimizer.sharedMasteryHint.${unit}`, { defaultValue: '' }) || undefined
-          : undefined,
-      };
+      return { label: translate(`optimizer.targetGroups.${unit}`), options };
     });
   }, [translate]);
   // 최적화 대상의 콘텐츠 프리셋 칸으로 바꿔 계산한다 (저장 가져오기가 남긴 프리셋별 칸, contentPresets.ts. 정보가 없으면 지금 칸 그대로)
@@ -231,6 +223,8 @@ export default function OptimizerPage() {
     () => parseMasteryResult(storedText) ?? (done && runKeyRef.current === resultKey ? done : null),
     [storedText, done, resultKey],
   );
+  /** 몬스터 종류에 따라 바꿔 찍는 칸 (트리에 표시) */
+  const markedTraits = useMemo(() => monsterKindTraitIds(traits), [traits]);
   /** 추천 레벨을 넣은 입력값 (특성 화면이 읽는 형태: 칸 이름 `mastery_<번호>`) */
   const recommendedValues = useMemo(
     () => (shown ? valuesWithAllocation(masteryCalcValues, traits, shown.allocation) : null),
@@ -517,6 +511,7 @@ export default function OptimizerPage() {
                     {translate('optimizer.treeTitle')}
                   </Title>
                   <Text size="sm">{translate('optimizer.treeHelp')}</Text>
+                  <Text size="sm">{translate('optimizer.monsterKindHint')}</Text>
                   {recommendedValues && tables.status === 'ready' && (
                     <MasteryPanel
                       values={recommendedValues}
@@ -525,6 +520,8 @@ export default function OptimizerPage() {
                       traitLines={allTabLines}
                       tables={tables.data}
                       descriptions={descriptions.status === 'ready' ? descriptions.data : NO_DESCRIPTIONS}
+                      markedTraits={markedTraits}
+                      markNote={translate('optimizer.monsterKindNote')}
                     />
                   )}
                 </Stack>

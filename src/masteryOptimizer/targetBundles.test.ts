@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bundleTarget, masteryBundleTarget } from '@/masteryOptimizer/targetBundles';
+import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
 
 describe('추천을 같이 계산하는 대상 (TARGET_BUNDLES, 프리셋은 보지 않음)', () => {
   it('같은 묶음이면 묶음 앞 대상으로 계산한다', () => {
@@ -18,15 +18,24 @@ describe('추천을 같이 계산하는 대상 (TARGET_BUNDLES, 프리셋은 보
   });
 });
 
-describe('특성 추천 묶음 (MASTERY_BUNDLES): 보스끼리 · 히어로끼리 하나', () => {
-  it('보스 5개 → 스테이지 보스, 히어로 3개 → 속성 히어로, PvP 는 따로, 일반은 카드 묶음과 같음', () => {
-    for (const target of ['attributeBoss', 'awaken', 'guildRaid', 'globalRaidBoss'] as const)
-      expect(masteryBundleTarget(target)).toBe('stageBoss');
-    for (const target of ['nightmare', 'globalRaidHero'] as const)
-      expect(masteryBundleTarget(target)).toBe('attributeHero');
-    expect(masteryBundleTarget('pvp')).toBe('pvp');
-    expect(masteryBundleTarget('attributeNormal')).toBe('stage');
-    expect(masteryBundleTarget('globalRaidNormal')).toBe('globalRaidNormal');
+describe('특성 추천 묶음 (MASTERY_BUNDLES): 최적화 대상 모두가 하나', () => {
+  it('일반, 보스, 히어로 대상은 모두 일반 스테이지로 계산한다', () => {
+    for (const target of [
+      'attributeNormal',
+      'globalRaidNormal',
+      'stageBoss',
+      'attributeBoss',
+      'awaken',
+      'guildRaid',
+      'globalRaidBoss',
+      'attributeHero',
+    ] as const)
+      expect(masteryBundleTarget(target)).toBe('stage');
+  });
+  it('최적화 대상에서 PvP, 악몽 던전, 글로벌 길드 레이드 히어로는 뺀다', () => {
+    for (const target of ['pvp', 'nightmare', 'globalRaidHero'] as const)
+      expect(OPTIMIZER_TARGETS.includes(target)).toBe(false);
+    expect(OPTIMIZER_TARGETS).toHaveLength(9);
   });
   it('카드 묶음은 그대로 (각성은 각성, 악몽은 악몽)', () => {
     expect(bundleTarget('awaken')).toBe('awaken');

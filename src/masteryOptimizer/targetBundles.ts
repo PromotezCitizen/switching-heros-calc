@@ -5,9 +5,14 @@
  * 계산에 쓰는 입력값은 묶음 앞 대상의 프리셋 값이다
  */
 import { CONSTS } from '@/CONSTS';
-import type { DamageTarget } from '@/dpm/targetDamage';
+import { DAMAGE_TARGETS, type DamageTarget } from '@/dpm/targetDamage';
 
-const { TARGET_BUNDLES, MASTERY_BUNDLES } = CONSTS.dpm;
+const { TARGET_BUNDLES, MASTERY_BUNDLES, OPTIMIZER_EXCLUDED_TARGETS } = CONSTS.dpm;
+
+/** 최적화 대상 (대미지 계산 대상에서 OPTIMIZER_EXCLUDED_TARGETS 를 뺀 것, 순서 그대로) */
+export const OPTIMIZER_TARGETS: readonly DamageTarget[] = DAMAGE_TARGETS.filter(
+  (target) => !OPTIMIZER_EXCLUDED_TARGETS.includes(target),
+);
 
 /** 묶음에서 앞에 있는 대상 (묶음이 없으면 자기 자신) */
 function firstOfBundle(bundles: readonly (readonly string[])[], target: DamageTarget): DamageTarget {

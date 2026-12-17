@@ -16,6 +16,7 @@ import {
   type Loadout,
   type OwnedCard,
 } from '@/cardOptimizer/loadout';
+import { recommendCandidates } from '@/cardOptimizer/cardResult';
 import { recommendCards } from '@/cardOptimizer/recommendCards';
 import { ascendMarks, bestGroupLoadout, recommendMarks, startMarkLoadout } from '@/cardOptimizer/recommendMarks';
 import {
@@ -124,7 +125,7 @@ scope.onmessage = async (event) => {
         evaluate,
         baseEfficiency,
         markCount,
-        owned,
+        owned: recommendCandidates(owned),
         slots: CARD_SLOT_NUMBERS.length,
         withMarks: false,
         onProgress,

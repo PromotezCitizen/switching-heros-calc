@@ -1,5 +1,5 @@
 /**
- * 자동 교체를 넣은 대상 대미지: 1슬롯 · 2슬롯 히어로를 바꾼 입력값으로 두 히어로의 공격 한 번씩 대미지를 각각 계산해 더한다.
+ * 자동 교체를 넣은 대상 대미지: 1슬롯 · 2슬롯 히어로를 바꾼 입력값으로 두 히어로의 분당 대미지 (필드 시간 반씩) 를 각각 계산해 더한다.
  * 두 히어로의 장착 스킬 · 전용 무기 장착은 저장 가져오기가 `skillEquip2_<칸>` · `exclusiveEquipped2` 로 채운다.
  * 교체 등장 후 지속 효과 (얼티밋 HeroSwap) 는 최대 상태라 늘 켜짐 (입력칸 swapUptimePercent 를 100 으로)
  */
@@ -46,5 +46,5 @@ export function targetDamageWithSwap(
   const first = targetDamage(withUptime(values), tables, target, inputs);
   const parts = [...heroParts(first, values[HERO_FIELD]), ...heroParts(second, values[SECOND_HERO_FIELD])];
   const missing = [...new Set([...first.missing, ...second.missing])];
-  return { target, totalLog: logSum(parts.map((part) => part.damagePerCastLog)), parts, missing };
+  return { target, totalLog: logSum(parts.map((part) => part.perMinuteLog)), parts, missing };
 }

@@ -426,7 +426,16 @@
     "intro": "고른 콘텐츠에서 대미지가 가장 높아지는 특성 배분과 몬스터 카드 편성을 추천해요.",
     "accountHint": "값은 '계정' 페이지에서 넣어요: 유저 레벨, VIP 는 '기본 정보', 특성 레벨은 '특성'.",
     "targetTitle": "최적화 대상",
-    "attributePresetHint": "속성 던전은 물 속성 던전 프리셋으로 계산해요. 불, 땅 속성 던전은 그 던전 프리셋에 맞춰 직접 바꾸세요.",
+    "presetBasisSame": "특성과 몬스터 카드는 {{preset}} 프리셋으로 계산해요.",
+    "presetBasisSplit": "특성은 {{mastery}} 프리셋, 몬스터 카드는 {{card}} 프리셋으로 계산해요.",
+    "presetNames": {
+      "presetId": "스테이지",
+      "bossId": "스테이지 보스",
+      "dungeonId6": "물 속성 던전",
+      "dungeonId1": "각성 던전",
+      "guildRaidId": "길드 레이드",
+      "guildRaidGlobalId": "글로벌 길드 레이드"
+    },
     "settingsSummary": "유저 레벨 {{level}} ('계정' 페이지의 '기본 정보' 에서 바꿔요). 스킬 한 번에 맞는 적 수는 일반 대상 {{targets}}마리, 글로벌 길드 레이드 {{raidTargets}}마리로 고정해요.",
     "runningOther": "{{target}} 계산 중이에요. 끝나면 그 대상의 결과로 저장돼요.",
     "userLevel": "유저 레벨",
@@ -454,10 +463,10 @@
     "loadFailed": "표를 불러오지 못했어요.",
     "userLevelNeeded": "유저 레벨을 입력하면 추천을 계산할 수 있어요.",
     "efficiencyTitle": "지금 배분의 효율",
-    "efficiencyOneCast": "효율 {{efficiency}} (평타와 스킬을 한 번씩 넣은 대미지 합의 log10 값이에요. 1 높으면 10배예요)",
+    "efficiencyOneCast": "효율 {{efficiency}} (적 한 마리가 받는 전용 스킬과 교체 스킬의 분당 대미지 합의 log10 값이에요. 1 높으면 10배예요)",
     "efficiencyNone": "계산할 수 없어요 (히어로, 스킬 입력을 확인하세요)",
     "partName": "내역",
-    "oneCastLog": "한 번 대미지 (log10)",
+    "oneCastLog": "분당 대미지 (log10)",
     "kind": {
       "normal": "평타",
       "buff": "버프 스킬",
@@ -477,6 +486,11 @@
       "changeSkillHits": "교체 스킬 {{skill}}: 맞는 횟수 일부는 정확하지 않아요",
       "unsupportedSkill": "{{skill}}: 몇 번 맞는지 몰라서 계산에서 뺐어요",
       "unsupportedCharSkill": "전용 스킬: 몇 번 맞는지 몰라서 계산에서 뺐어요",
+      "charSkillRateUnknown": "전용 스킬: 평타 횟수로 발동하는 스킬이 아니라 분당 횟수를 몰라서 계산에서 뺐어요",
+      "linDragonAuraNotCounted": "전용 스킬: 용의 기운 (10초 동안 주위 피해) 은 계산에 넣지 못했어요",
+      "activeCoolEstimated": "몬스터 카드 질풍 4세트: 액티브 스킬 시전 간격은 쿨타임과 쿨타임 감소만으로 어림한 값이에요",
+      "cardSetBuffTriggerNotCounted": "몬스터 카드 만개 4세트: 버프 스킬 확률 발동 때 걸리는 효과라 0으로 쳤어요",
+      "cardSetCoolSpeedNotCounted": "몬스터 카드 창공 2세트: 쿨타임 회복 속도 효과는 계산에 넣지 못했어요",
       "hpConditionNoFloor": "스테이지 층을 넣지 않아서, 적 체력에 따라 늘어나는 피해는 뺐어요",
       "attributeNormalKillCapIgnored": "속성 던전 일반 층은 80마리를 다 잡으면 일찍 끝나는데, 이것은 반영하지 않았어요 (분당 대미지로 60초를 다 싸운다고 계산)",
       "guildRaidLevelTimeIgnored": "길드 레벨의 레이드 시간 증가는 넣지 않았어요 (기본 40초)",
@@ -489,12 +503,12 @@
       "unknown": "계산에 넣지 못한 항목이 있어요"
     },
     "recommendTitle": "추천 특성 배분",
-    "recommendHelp": "아무것도 없는 상태에서 시작해, 가진 포인트 안에서 고른 콘텐츠의 대미지가 가장 높아지게 특성을 찍어 봐요. 쿨타임과 시간은 보지 않고, 평타와 스킬을 한 번씩 넣은 대미지 합으로 비교해요. 몬스터 카드는 비우고 계산해요 (카드는 따로 추천해요). 계산에 몇 분 걸려요.",
+    "recommendHelp": "아무것도 없는 상태에서 시작해, 가진 포인트 안에서 고른 콘텐츠의 대미지가 가장 높아지게 특성을 찍어 봐요. 적 한 마리가 받는 전용 스킬과 교체 스킬의 분당 대미지 합으로 비교해요 (공격속도는 최대로 봐요). 몬스터 카드는 비우고 계산해요 (카드는 따로 추천해요). 계산에 몇 분 걸려요.",
     "excluded": {
       "title": "계산에서 뺀 것과 이유",
       "items": [
         "PvP 무자비: PvP 에는 상태이상 무시 버프가 있어요.",
-        "시간, 쿨타임: 공격마다 한 번씩 넣은 배율만 비교해요.",
+        "평타, 액티브 스킬, 버프 스킬의 대미지: 합에 넣지 않아요. 이 공격들로 걸리는 효과는 넣어요.",
         "체력 조건 카드 (스테이지, 속성 던전): 시간 흐름이 없어 적 체력 구간을 알 수 없어요.",
         "스킬 효과 (분노 버프 등): 특성과 카드로 올라가는 것만 계산해요.",
         "특성마다 뺀 이유는 특성 칸 설명에 있어요."
@@ -504,11 +518,8 @@
     "recommendStart": "추천 계산",
     "recommendStop": "멈추기",
     "recommendStarting": "계산을 시작하는 중이에요.",
-    "sharedMasteryHint": {
-      "boss": "특성 추천은 두 버튼이 같아요. 상대가 보스 1마리로 같아서 하나만 계산하면 돼요.",
-      "hero": "특성 추천은 두 버튼이 같아요. 상대가 히어로 1마리로 같아서 하나만 계산하면 돼요."
-    },
     "batch": {
+      "masteryChip": "{{unit}}",
       "start": {
         "all": "일괄 계산 (특성 → 카드)",
         "mastery": "특성만 일괄 계산",
@@ -571,7 +582,9 @@
     "changeLevel": "레벨",
     "changePoints": "포인트",
     "treeTitle": "추천 배분 (특성 화면)",
-    "treeHelp": "계정 페이지의 특성 화면과 같아요. 아이콘 위에 올리면 이름과 효과가 나와요. 여기는 추천 결과를 보기만 하는 화면이라 값을 바꿔도 반영되지 않아요."
+    "treeHelp": "계정 페이지의 특성 화면과 같아요. 아이콘 위에 올리면 이름과 효과가 나와요. 여기는 추천 결과를 보기만 하는 화면이라 값을 바꿔도 반영되지 않아요.",
+    "monsterKindHint": "특성 추천은 일반, 보스, 히어로 대상을 따로 계산해요. 테두리를 두른 칸은 대상에 따라 달라지는 칸이에요.",
+    "monsterKindNote": "대상에 따라 달라지는 칸: 일반, 보스, 히어로 몬스터 중 대상에 맞는 것을 찍어요."
   },
   "status": {
     "importedAt": "마지막 불러오기 {{time}}",

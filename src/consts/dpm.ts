@@ -562,12 +562,51 @@ export const DPM_CONSTS = {
     /** 스킬 발동마다 val1 초간 val2 % (최대 val3 중첩) → 최대 중첩 val2 × val3 */
     PERK_DAMAGE_STACK: 'UseAndChangeCharSkillDmg',
     /**
-     * 린 (charId 0) 전용 스킬 12004 "용의 파동": 파동 value1 개를 날려 각각 데미지 (catalog-skill-hits.md 7절, 유력).
-     * 관통 99 (m994 @301dde8 → m2553, hero-skills-swordsman-2026-11-05.md, 직접 확인). 각성 12005 이후 용의 기운 (10초 지속) 은 넣지 않음
+     * 린 (charId 0) 전용 스킬 12004, 12005 "용의 파동": 파동 value1 개를 날려 각각 데미지 (catalog-skill-hits.md 7절,
+     * lin-charskill-12005-2026-12-14.md). 관통 99 (m994 @301dde8 → m2553, hero-skills-swordsman-2026-11-05.md, 직접 확인).
+     * 12005 의 용의 기운 (10초 지속 범위 피해) 은 넣지 않고 추정 표시를 남긴다
      */
     LIN_CHAR_ID: '0',
-    LIN_DRAGON_WAVE_SKILL: '12004',
+    LIN_DRAGON_WAVE_SKILLS: ['12004', '12005'] as readonly string[],
+    LIN_DRAGON_AURA_SKILL: '12005',
+    ESTIMATE_LIN_DRAGON_AURA: 'estimate:linDragonAuraNotCounted',
     LIN_WAVE_PIERCE: 99,
+    /** 전용 스킬 단계 규칙: 각성 레벨이 1 이상이면 각성 표의 마지막 (최대 단계) 전용 스킬, 0 이면 히어로 표 전용 스킬 중 이 단계 */
+    BASE_STAGE: 3,
+    /** 전용 스킬 표의 단계 열 (열 이름은 coolTime 이지만 값은 단계 1~5) */
+    STAGE_COLUMN: 'coolTime',
+  },
+  /**
+   * 분당 대미지 (대상 한 마리 기준). 합에 넣는 공격은 전용 스킬과 교체 스킬뿐 (평타, 액티브, 버프 스킬 대미지는 넣지 않는다).
+   * 평타 간격은 풀공속 (ATTACK_SPEED_LIMIT) 기준이고, 평타형 전용 스킬의 발동 간격과 평타 때 걸리는 효과에만 쓴다.
+   * 자동 교체면 두 히어로가 필드 시간을 반씩 나눈다
+   */
+  PER_MINUTE: {
+    SECONDS_PER_MINUTE: 60,
+    SWAP_FIELD_SHARE: 0.5,
+    /** 평타 N번마다가 아닌 전용 스킬 (처치, 교체 등장, 스킬 시전형): 분당 횟수를 못 구해 뺀다 */
+    CHAR_RATE_UNKNOWN_CODE: 'charSkillRateUnknown',
+  },
+  /**
+   * 몬스터 카드 마크 세트의 발동 시 공격력 버프 (card-set-option-2026-12-17.md): 공격력 (0x61) 버프라 지속 동안 모든 공격에 곱해지고,
+   * 버프를 건 그 스킬 자체에도 들어간다.
+   * - CHAR: 분쇄 4세트, 전용 스킬 시전 때 SECONDS 초 (중첩 1). 전용 스킬은 늘 받고, 교체 스킬은 켜짐 비율 min(1, 초 / 전용 스킬 간격)
+   * - SWAP: 매복 4세트, 교체 등장 때 SECONDS 초 (교체 스킬보다 먼저 걸림). 교체 스킬은 늘 받고, 전용 스킬은 min(1, 초 / 교체 간격)
+   * - ACTIVE: 질풍 4세트, 액티브 직업 스킬 시전 때 SECONDS 초, 최대 STACKS 중첩 (걸 때마다 +1, 모든 중첩 시간 갱신).
+   *   평균 중첩 = 시전 간격이 SECONDS 이하이면 STACKS, 넘으면 SECONDS / 간격. 액티브 간격은 쿨타임 × (1 − 쿨타임 감소) 로 어림 (추정 표시)
+   * - BUFF: 만개 4세트, 버프 스킬 확률 발동 때. 확률이 100 미만이라 0 으로 두고 표시만 남긴다
+   * - COOL_SPEED: 창공 2세트, 액티브 시전 뒤 쿨타임 회복 속도. 액티브 간격 어림에 넣지 않아 표시만 남긴다
+   */
+  CARD_SET_TRIGGERS: {
+    CHAR: { STAT: '_per_CharSkillDamage_AddDmg', SECONDS: 5 },
+    SWAP: { STAT: '_per_ChangeSkillDamage_AddDmg', SECONDS: 15 },
+    ACTIVE: { STAT: '_per_ActiveSkillDamage_AddDmg', SECONDS: 3, STACKS: 5 },
+    BUFF_STAT: '_per_BuffSkillDamage_AddDmg',
+    COOL_SPEED_STAT: 'skillCoolSpeed_ActiveUse',
+    ACTIVE_SKILL_TYPE: 'ActiveSkill',
+    ACTIVE_COOL_ESTIMATE_CODE: 'estimate:activeCoolEstimated',
+    BUFF_NOT_COUNTED_CODE: 'cardSetBuffTriggerNotCounted',
+    COOL_SPEED_NOT_COUNTED_CODE: 'cardSetCoolSpeedNotCounted',
   },
   /** 대상 체력 70% 이상 피해 (묶음 A 0x40, 스킬 옵션 종류 10): 체력이 늘 100% 인 대상에만 붙인다 (targetDamage.ts) */
   HP_CONDITION: { HIGH_STAT: '_per_hp70UpDamage', HIGH_OPTION_TYPE: '10' },
@@ -616,14 +655,17 @@ export const DPM_CONSTS = {
    * 남는 차이 (전투 시간에 따른 교체 효과 비율 · 상태이상 수) 는 작아서 무시한다
    */
   /**
-   * 특성 추천만 더 크게 묶는 대상 ("히어로도 특성 합쳐라").
-   * 근거: 22:26 계산 결과 보스 2개 · 히어로 2개의 추천 특성 85개가 모두 같았다. 카드 추천은 TARGET_BUNDLES 그대로
+   * 특성 추천을 같이 계산하는 대상: 몬스터 종류 (일반, 보스, 히어로) 마다 하나로 묶어 묶음 앞 대상으로 계산한다.
+   * 묶음끼리는 몬스터 종류에 따라 바뀌는 칸 (masteryOptimizer/monsterKindTraits.ts) 이 다르고, 그 칸은 트리에 표시한다.
+   * 카드 추천은 TARGET_BUNDLES 그대로
    */
   MASTERY_BUNDLES: [
-    ['stage', 'attributeNormal'],
+    ['stage', 'attributeNormal', 'globalRaidNormal'],
     ['stageBoss', 'attributeBoss', 'awaken', 'guildRaid', 'globalRaidBoss'],
-    ['attributeHero', 'nightmare', 'globalRaidHero'],
+    ['attributeHero'],
   ] as readonly (readonly string[])[],
+  /** 최적화 대상에서 빼는 대상 (버튼, 일괄 계산 모두): PvP, 악몽 던전, 글로벌 길드 레이드 히어로 */
+  OPTIMIZER_EXCLUDED_TARGETS: ['pvp', 'nightmare', 'globalRaidHero'] as readonly string[],
   TARGET_BUNDLES: [
     ['stage', 'attributeNormal'],
     ['stageBoss', 'attributeBoss'],

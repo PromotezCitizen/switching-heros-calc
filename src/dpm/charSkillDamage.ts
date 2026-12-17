@@ -1,7 +1,7 @@
 /**
  * 전용 스킬 시전 1번 (에이카 유성 + 보주 파편). 한 발 계수 = 행 damage / 100 × 영웅 옵션 곱 (meteor-hit-area.md 11~12절, damage-pipeline.md 3-4).
  * 영웅 옵션이 1슬롯 히어로에 장착한 직업 스킬의 문양 (전용/교체 스킬 데미지) 에서 온다는 것은 문구 기준 (코드의 출처 표는 확인 못 함).
- * 에이카 밖의 전용 스킬은 적중 구조를 안 넣어 supported false
+ * 에이카, 린 (용의 파동) 밖의 전용 스킬은 적중 구조를 안 넣어 supported false. 적중 수는 대상 한 마리 기준 (targets = 1 로 부른다)
  */
 import { CONSTS } from '@/CONSTS';
 import { heroFirstRow, slotHeroName } from '@/calc/sources/hero/character';
@@ -18,6 +18,8 @@ const TRANSCEND_TABLE = 'WeaponTranscend';
 export interface CharSkillHits {
   supported: boolean;
   skillId: string | null;
+  /** 단계 규칙으로 고른 전용 스킬 행 (발동 간격 계산용, 없으면 undefined) */
+  row?: TableRow;
   /** 한 발 계수 log10 (행 damage / 100 × 영웅 옵션) */
   coefficientLog: number;
   /** 한 발 계수가 곱해지는 횟수: 유성 수 × 맞는 적 수 + 보주 파편 배율 × 파편 맞는 수 */
@@ -66,26 +68,31 @@ export function charSkillHits(
 ): CharSkillHits {
   const hero = heroFirstRow(tables, slotHeroName(values, tables));
   const awakenLevel = hero ? Number(values[rosterAwakenField(hero.charId)]) || 0 : 0;
-  const row = hero ? charSkillRow(tables.CharacterAwaken, tables.CharSkill, hero.charId, awakenLevel) : undefined;
+  const row = hero
+    ? charSkillRow(tables.CharacterAwaken, tables.CharSkill, tables.Character, hero.charId, awakenLevel)
+    : undefined;
   if (!hero || !row) return { supported: false, skillId: null, coefficientLog: -Infinity, hits: 0 };
   const coefficientLog =
     Math.log10((Number(row.damage) || 0) / PERCENT_DIVISOR) + Math.log10(heroOptionMultiplier(values, tables));
-  if (hero.charId === CHAR_SKILL.LIN_CHAR_ID && row.skillId === CHAR_SKILL.LIN_DRAGON_WAVE_SKILL) {
-    // 용의 파동 value1 개 × 맞는 적 수 (관통 99)
+  if (hero.charId === CHAR_SKILL.LIN_CHAR_ID && CHAR_SKILL.LIN_DRAGON_WAVE_SKILLS.includes(row.skillId)) {
+    // 용의 파동 value1 개 × 맞는 적 수 (관통 99). 12005 의 용의 기운은 넣지 않는다
     return {
       supported: true,
       skillId: row.skillId,
+      row,
       coefficientLog,
       hits: (Number(row.value1) || 0) * Math.min(targets, CHAR_SKILL.LIN_WAVE_PIERCE),
+      ...(row.skillId === CHAR_SKILL.LIN_DRAGON_AURA_SKILL ? { estimates: [CHAR_SKILL.ESTIMATE_LIN_DRAGON_AURA] } : {}),
     };
   }
   if (hero.charId !== CHAR_SKILL.EIKA_CHAR_ID)
-    return { supported: false, skillId: row.skillId, coefficientLog, hits: 0 };
+    return { supported: false, skillId: row.skillId, row, coefficientLog, hits: 0 };
   const orbShardFactor =
-    Number(row.coolTime) >= CHAR_SKILL.ORB_FROM_STAGE ? (Number(row.value3) || 0) / PERCENT_DIVISOR : 0;
+    Number(row[CHAR_SKILL.STAGE_COLUMN]) >= CHAR_SKILL.ORB_FROM_STAGE ? (Number(row.value3) || 0) / PERCENT_DIVISOR : 0;
   return {
     supported: true,
     skillId: row.skillId,
+    row,
     coefficientLog,
     hits: meteorCount(values, tables, row) * targets + orbShardFactor * orbShardHits,
   };

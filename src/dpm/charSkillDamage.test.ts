@@ -21,10 +21,12 @@ describe('전용 스킬 12217 (에이카)', () => {
     expect(charSkillHits(equipped, tables, 3, 0).hits).toBe(33);
     expect(charSkillHits(equipped, tables, 3, 2).hits).toBe(33 + 600);
   });
-  it('각성 5 (12216, 단계 4) 는 보주 없음: 파편 수를 넣어도 유성만', () => {
-    const hits = charSkillHits({ ...EIKA, heroOwnedAwaken_205: '5' }, tables, 3, 2);
-    expect(hits.skillId).toBe('12216');
-    expect(hits.hits).toBe(15);
+  it('각성 5 도 최대 단계 12217 (단계 규칙), 각성 0 은 3단계 2218 이라 보주 없음: 파편 수를 넣어도 유성만', () => {
+    expect(charSkillHits({ ...EIKA, heroOwnedAwaken_205: '5' }, tables, 3, 2).skillId).toBe('12217');
+    const base = charSkillHits({ ...EIKA, heroOwnedAwaken_205: '0' }, tables, 1, 2);
+    expect(base.skillId).toBe('2218');
+    expect(base.row?.coolTime).toBe('3');
+    expect(base.hits).toBe(charSkillHits({ ...EIKA, heroOwnedAwaken_205: '0' }, tables, 1, 0).hits);
   });
   it('히어로가 없으면 supported false', () => {
     expect(charSkillHits({}, tables, 3, 0).supported).toBe(false);

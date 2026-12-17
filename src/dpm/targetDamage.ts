@@ -1,22 +1,15 @@
 /**
- * 대상 하나의 공격 한 번씩 대미지 (시간 · 쿨타임 · 시전 횟수는 보지 않는다).
- * 평타 1번 + 장착 직업 스킬 1번씩 + 전용 스킬 1번 + 교체 스킬 1번 (자동 교체를 켰을 때) 의 대미지와 그 합.
+ * 대상 한 마리가 받는 분당 대미지 (consts PER_MINUTE): 전용 스킬 + 교체 스킬 (자동 교체를 켰을 때) 만 더한다.
+ * 평타, 액티브, 버프 스킬 대미지는 합에 넣지 않는다 (평타 간격은 평타형 전용 스킬 간격과 발동 효과에만 쓴다).
+ * 분당 횟수: 전용 스킬 = 60 / (평타 N번 × 풀공속 평타 간격), 교체 스킬 = 60 / 교체 간격, 자동 교체면 필드 시간 반.
  * 한 적중 = 대상 기준 최종 공격력 × 공격 종류 추가 곱 × (스킬이면 한 발 계수 × 적중 수) × 치명 · 관통 · 무자비 기대 배수.
  * 조건 효과는 최대 상태로 둔다: 대상 상태이상 수는 OPTIMIZER_RULES, 체력이 늘 100% 인 대상은 체력 70% 이상 배수,
  * 스테이지 보스는 남은 시간 50% 이하 줄, 데빌윙크는 늘 걸림. 큰 수라 대미지는 모두 log10
  */
 import { CONSTS } from '@/CONSTS';
-import {
-  SKILL_EQUIP_SLOT_NUMBERS,
-  chosenSkillOptions,
-  skillEquipField,
-  skillLevel,
-  skillRows,
-  skillRuneValue,
-} from '@/calc/sources/skill/skill';
+import { skillRuneValue } from '@/calc/sources/skill/skill';
 import type { CalcValues } from '@/calc/types';
 import type { StatTables, TableRow } from '@/data/statTables';
-import { jobSkillHits } from '@/dpm/jobSkillHits';
 import { kindModifiers, type AttackKind } from '@/dpm/attackKind';
 import { attackStats, lineValueSum, type AttackStats } from '@/dpm/attackStats';
 import { charSkillHits, heroOptionMultiplier } from '@/dpm/charSkillDamage';
@@ -24,7 +17,9 @@ import { changeSkillHits } from '@/dpm/changeSkillHits';
 import { changeSkillRow } from '@/dpm/charSkillCycle';
 import { rosterAwakenField } from '@/calc/sources/hero/rosterFields';
 import { chanceOf, expectedSmite, expectedSpear, expectedSuperCritical } from '@/dpm/hitMultipliers';
-import { skillCoefficient } from '@/dpm/skillCoefficient';
+import { chancesFromLines } from '@/calc/sources/masteryRuneBuff/chances';
+import { activeCastIntervalSeconds, charSkillIntervalSeconds, normalAttackSeconds } from '@/dpm/castRate';
+import { swapCycle } from '@/dpm/swapCycle';
 
 const {
   PERCENT_DIVISOR,
@@ -33,8 +28,6 @@ const {
   UNCOUNTED_CONDITION_STATS,
   DAMAGE_TARGET_FIELD,
   TARGETS_PER_SKILL_FIELD,
-  BURN_OPTION_TYPES,
-  BUFF_SKILL_TYPE,
   SUPER_CRITICAL,
   SPEAR,
   SMITE,
@@ -43,7 +36,12 @@ const {
   DEVIL_WINK,
   INFINITE_HP_TARGETS,
   OPTIMIZER_RULES,
+  PER_MINUTE,
+  CARD_SET_TRIGGERS,
+  ACTIVE_COOL,
 } = CONSTS.dpm;
+/** 대미지는 대상 한 마리 기준: 적중 수를 셀 때 맞는 적 수 */
+const ONE_TARGET = 1;
 
 export type DamageTarget =
   | 'stage'
@@ -89,13 +87,17 @@ export interface DamagePart {
   skillId?: string;
   /** 교체 계산에서 이 몫을 내는 히어로 이름 (1슬롯만 계산하면 비어 있음) */
   hero?: string;
-  /** 시전 · 공격 1번 대미지 (log10, 조건 배수 포함) */
+  /** 시전 1번 대미지 (log10, 조건 배수 포함, 대상 한 마리) */
   damagePerCastLog: number;
+  /** 분당 시전 횟수 (자동 교체면 필드 시간 반을 넣은 값) */
+  castsPerMinute: number;
+  /** 분당 대미지 (log10) = damagePerCastLog + log10(castsPerMinute) */
+  perMinuteLog: number;
 }
 
 export interface TargetDamage {
   target: DamageTarget;
-  /** 공격 한 번씩 대미지 합 (log10). 계산할 수 없으면 −Infinity */
+  /** 분당 대미지 합 (log10, 전용 + 교체 스킬). 계산할 수 없으면 −Infinity */
   totalLog: number;
   parts: DamagePart[];
   /** 계산에 못 넣은 몫 (코드: 이유 + 대상 번호) */
@@ -175,10 +177,10 @@ export function targetDamage(
   inputs: DamageInputs,
 ): TargetDamage {
   const unit = TARGETS[target].UNIT;
-  // 한 번에 맞는 적 수: 일반 묶음 대상 (스테이지 · 속성 일반 층 · 글로벌 일반 주) 은 받은 값 (글로벌은 5기라 최대 5), 보스 · 히어로는 1
+  // 한 번에 맞는 적 수: 일반 묶음 대상 (스테이지 · 속성 일반 층 · 글로벌 일반 주) 은 받은 값 (글로벌은 5기라 최대 5), 보스 · 히어로는 1.
+  // 대미지는 대상 한 마리 기준이라 적중 수에는 쓰지 않고, 카드 전투 조건 (주위 적 수 · 스테이지 보스전 …) 판정에만 쓴다
   const maxTargets = CONSTS.dpm.MAX_TARGETS[target] ?? Infinity;
   const targets = unit === 'normal' ? Math.min(Math.max(inputs.targetsPerSkill, 1), maxTargets) : 1;
-  // 카드 전투 조건 (주위 적 수 · 스테이지 보스전 …) 판정용: 대미지 대상과 스킬 한 번에 맞는 적 수
   const battleValues = { ...values, [DAMAGE_TARGET_FIELD]: target, [TARGETS_PER_SKILL_FIELD]: String(targets) };
   const stats = attackStats(battleValues, tables, unit);
   const missing: string[] = [];
@@ -186,62 +188,55 @@ export function targetDamage(
 
   const statusCount = statusCountOf(target, inputs);
   const fullHp = INFINITE_HP_TARGETS.includes(target) || OPTIMIZER_RULES.FULL_HP_EXTRA_TARGETS.includes(target);
-  const charHits = charSkillHits(values, tables, targets, inputs.orbShardHits[target] ?? 0);
+  const charHits = charSkillHits(values, tables, ONE_TARGET, inputs.orbShardHits[target] ?? 0);
   // 피규어 데빌윙크 (전용 스킬 적중으로 거는 받는 피해 증가): 최대 상태라 늘 걸려 있다고 둔다
   const devilWinkLog = charHits.supported ? Math.log10(1 + stats.read.sum(DEVIL_WINK.STAT) / PERCENT_DIVISOR) : 0;
   // 스테이지 보스 남은 시간 50% 이하 줄: 최대 상태라 늘 붙는다
-  const bossTimeLog = (isSkill: boolean) =>
+  const bossTimeLog =
     target === 'stageBoss'
-      ? stats.read.log(BOSS_TIME_SHORT.ATTACK_STAT) + (isSkill ? stats.read.log(BOSS_TIME_SHORT.SKILL_STAT) : 0)
+      ? stats.read.log(BOSS_TIME_SHORT.ATTACK_STAT) + stats.read.log(BOSS_TIME_SHORT.SKILL_STAT)
       : 0;
-  const conditionLog = (isSkill: boolean, options: TableRow[]) =>
-    devilWinkLog + bossTimeLog(isSkill) + (fullHp ? hpHighLog(stats, options) : 0);
+  const conditionLog = devilWinkLog + bossTimeLog + (fullHp ? hpHighLog(stats, []) : 0);
+
+  // 시간: 풀공속 평타 간격 → 평타형 전용 스킬 간격, 교체 간격. 자동 교체면 이 히어로는 필드 시간의 반
+  const fieldShare = inputs.swap === true ? PER_MINUTE.SWAP_FIELD_SHARE : 1;
+  const doubleAttackChance = chancesFromLines(stats.lines, battleValues, tables).doubleAttack ?? 0;
+  const normalSeconds = normalAttackSeconds(stats.hero?.charId, doubleAttackChance);
+  const charSeconds = charSkillIntervalSeconds(charHits.row, normalSeconds);
+  const swapSeconds = inputs.swap === true ? (swapCycle(tables)?.fullSeconds ?? null) : null;
+  const perMinute = (seconds: number | null) =>
+    seconds && seconds > 0 ? (fieldShare * PER_MINUTE.SECONDS_PER_MINUTE) / seconds : null;
+
+  // 마크 세트 발동 시 공격력 버프 (consts CARD_SET_TRIGGERS): 공격 종류마다 평균 배수 log
+  const triggerLog = cardSetTriggerLogs(stats, values, tables, charSeconds, swapSeconds, missing);
+
   const parts: DamagePart[] = [];
-
-  // 평타: 대상 1, 한 번 = 한 적중
-  parts.push({ kind: 'normal', damagePerCastLog: kindHitLog(stats, 'normal', statusCount) + conditionLog(false, []) });
-
-  // 직업 스킬 (장착 5칸)
-  const rows = skillRows(tables);
-  const equipped = [...new Set(SKILL_EQUIP_SLOT_NUMBERS.map((slot) => values[skillEquipField(slot)]).filter(Boolean))];
-  for (const skillId of equipped) {
-    const row = rows.find((candidate) => candidate.skillId === skillId);
-    if (!row || skillLevel(values, skillId) <= 0) continue;
-    const kind: AttackKind = row.skillType === BUFF_SKILL_TYPE ? 'buff' : 'active';
-    const options = chosenSkillOptions(values, tables, skillId);
-    if (options.some((option) => (BURN_OPTION_TYPES as readonly string[]).includes(option.type)))
-      missing.push(`burnOption:${skillId}`);
-    const hits = jobSkillHits(values, tables, skillId, targets, statusCount);
-    if (!hits.supported) {
-      missing.push(`unsupportedSkill:${skillId}`);
-      continue;
-    }
-    missing.push(...(hits.estimates ?? []).map((estimate) => `${estimate}:${skillId}`));
-    const coefficient = skillCoefficient(values, tables, {
-      skillId,
-      target: unit,
-      targets,
-      heroAttribute: stats.hero?.attribute,
-    });
-    const hitLog =
-      kindHitLog(stats, kind, statusCount) + coefficient.coefficientLog + Math.log10(hits.coefficientFactor);
-    parts.push({ kind, skillId, damagePerCastLog: hitLog + Math.log10(hits.hits) + conditionLog(true, options) });
-  }
-
   // 전용 스킬
   if (charHits.supported) {
     missing.push(...(charHits.estimates ?? []).map((estimate) => `${estimate}:${charHits.skillId}`));
-    const hitLog = kindHitLog(stats, 'char', statusCount) + charHits.coefficientLog;
-    parts.push({
-      kind: 'char',
-      skillId: charHits.skillId ?? undefined,
-      damagePerCastLog: hitLog + Math.log10(charHits.hits) + conditionLog(true, []),
-    });
+    const castsPerMinute = perMinute(charSeconds);
+    if (castsPerMinute === null) {
+      missing.push(`${PER_MINUTE.CHAR_RATE_UNKNOWN_CODE}:${charHits.skillId ?? ''}`);
+    } else {
+      const damagePerCastLog =
+        kindHitLog(stats, 'char', statusCount) +
+        charHits.coefficientLog +
+        Math.log10(charHits.hits) +
+        conditionLog +
+        triggerLog.char;
+      parts.push({
+        kind: 'char',
+        skillId: charHits.skillId ?? undefined,
+        damagePerCastLog,
+        castsPerMinute,
+        perMinuteLog: damagePerCastLog + Math.log10(castsPerMinute),
+      });
+    }
   } else if (charHits.skillId) {
     missing.push(`unsupportedCharSkill:${charHits.skillId}`);
   }
 
-  // 교체 스킬 (공격 종류 3): 자동 교체를 켰을 때만
+  // 교체 스킬 (공격 종류 3): 자동 교체를 켰을 때만. 교체마다 들어오는 히어로가 한 번 쓴다
   if (inputs.swap === true && stats.hero) {
     const awakenLevel = Number(values[rosterAwakenField(stats.hero.charId)]) || 0;
     const swapRow = changeSkillRow(
@@ -251,18 +246,24 @@ export function targetDamage(
       awakenLevel,
       stats.hero.changeSkillId,
     );
-    const swapHits = changeSkillHits(swapRow, targets);
-    if (swapRow && swapHits.supported && swapHits.hits > 0) {
+    const swapHits = changeSkillHits(swapRow, ONE_TARGET);
+    const castsPerMinute = perMinute(swapSeconds);
+    if (swapRow && swapHits.supported && swapHits.hits > 0 && castsPerMinute !== null) {
       missing.push(...(swapHits.estimates ?? []).map((estimate) => `${estimate}:${swapRow.skillId}`));
       // 대미지 한 번 = 공격력 × damage / 100 × 영웅 옵션 곱 (전용 스킬과 같은 정보 만들기, damage-pipeline.md 3-4)
-      const hitLog =
+      const damagePerCastLog =
         kindHitLog(stats, 'swap', statusCount) +
         Math.log10((Number(swapRow.damage) || 0) / PERCENT_DIVISOR) +
-        Math.log10(heroOptionMultiplier(values, tables));
+        Math.log10(heroOptionMultiplier(values, tables)) +
+        Math.log10(swapHits.hits) +
+        conditionLog +
+        triggerLog.swap;
       parts.push({
         kind: 'swap',
         skillId: swapRow.skillId,
-        damagePerCastLog: hitLog + Math.log10(swapHits.hits) + conditionLog(true, []),
+        damagePerCastLog,
+        castsPerMinute,
+        perMinuteLog: damagePerCastLog + Math.log10(castsPerMinute),
       });
     } else {
       missing.push(`${CHANGE_SKILL.UNSUPPORTED_CODE}:${swapRow?.skillId ?? stats.hero.changeSkillId ?? ''}`);
@@ -273,5 +274,60 @@ export function targetDamage(
     stats.lines.some((line) => line.stat.toLowerCase() === stat.toLowerCase() && line.value),
   );
   if (uncountedConditions.length) missing.push(`conditionStatsNotCounted:${uncountedConditions.join(',')}`);
-  return { target, totalLog: logSum(parts.map((part) => part.damagePerCastLog)), parts, missing };
+  return { target, totalLog: logSum(parts.map((part) => part.perMinuteLog)), parts, missing };
+}
+
+/** `_per_` 줄 곱 → (곱 − 1) × 100 (대소문자 무시) */
+function productPercent(stats: AttackStats, stat: string): number {
+  const lower = stat.toLowerCase();
+  const product = stats.lines
+    .filter((line) => line.stat.toLowerCase() === lower && Number(line.value))
+    .reduce((total, line) => total * (1 + Number(line.value) / PERCENT_DIVISOR), 1);
+  return (product - 1) * PERCENT_DIVISOR;
+}
+
+/** 평균 배수 1 + 값 × 켜짐 (또는 평균 중첩) / 100 의 log10 */
+function uptimeLog(percent: number, share: number): number {
+  return percent > 0 && share > 0 ? Math.log10(1 + (percent * share) / PERCENT_DIVISOR) : 0;
+}
+
+/**
+ * 마크 세트 발동 시 공격력 버프 (consts CARD_SET_TRIGGERS) 의 공격 종류별 평균 배수 log10.
+ * 분쇄 (전용 스킬 시전): 전용 스킬은 늘, 교체 스킬은 min(1, 초 / 전용 간격). 매복 (교체 등장): 교체 스킬은 늘, 전용 스킬은 min(1, 초 / 교체 간격).
+ * 질풍 (액티브 시전): 평균 중첩만큼 두 종류 모두. 만개 (확률 발동), 창공 (쿨타임 속도) 은 넣지 않고 표시만
+ */
+function cardSetTriggerLogs(
+  stats: AttackStats,
+  values: CalcValues,
+  tables: StatTables,
+  charSeconds: number | null,
+  swapSeconds: number | null,
+  missing: string[],
+): Record<'char' | 'swap', number> {
+  const logs = { char: 0, swap: 0 };
+  const crush = productPercent(stats, CARD_SET_TRIGGERS.CHAR.STAT);
+  if (crush > 0 && charSeconds) {
+    logs.char += uptimeLog(crush, 1);
+    logs.swap += uptimeLog(crush, Math.min(1, CARD_SET_TRIGGERS.CHAR.SECONDS / charSeconds));
+  }
+  const ambush = productPercent(stats, CARD_SET_TRIGGERS.SWAP.STAT);
+  if (ambush > 0 && swapSeconds) {
+    logs.swap += uptimeLog(ambush, 1);
+    logs.char += uptimeLog(ambush, Math.min(1, CARD_SET_TRIGGERS.SWAP.SECONDS / swapSeconds));
+  }
+  const gale = productPercent(stats, CARD_SET_TRIGGERS.ACTIVE.STAT);
+  if (gale > 0) {
+    const interval = activeCastIntervalSeconds(values, tables, stats.read.sum(ACTIVE_COOL.COOL_REDUCTION_STAT));
+    if (interval) {
+      const { SECONDS, STACKS } = CARD_SET_TRIGGERS.ACTIVE;
+      const stacks = interval <= SECONDS ? STACKS : SECONDS / interval;
+      logs.char += uptimeLog(gale, stacks);
+      logs.swap += uptimeLog(gale, stacks);
+      missing.push(CARD_SET_TRIGGERS.ACTIVE_COOL_ESTIMATE_CODE);
+    }
+  }
+  if (productPercent(stats, CARD_SET_TRIGGERS.BUFF_STAT) > 0) missing.push(CARD_SET_TRIGGERS.BUFF_NOT_COUNTED_CODE);
+  if (stats.read.sum(CARD_SET_TRIGGERS.COOL_SPEED_STAT) > 0)
+    missing.push(CARD_SET_TRIGGERS.COOL_SPEED_NOT_COUNTED_CODE);
+  return logs;
 }

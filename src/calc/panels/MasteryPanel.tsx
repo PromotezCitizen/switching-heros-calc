@@ -168,6 +168,8 @@ interface TraitNodeProps {
   locked?: boolean;
   /** 지금 들어간 값 글 (모든 탭 줄을 받은 경우만, 쌓이는 특성에만 보인다) */
   current?: string;
+  /** 표시하는 칸이면 그 안내 글 (아이콘에 테두리, 말풍선에 이 글) */
+  markNote?: string;
 }
 
 /**
@@ -175,7 +177,15 @@ interface TraitNodeProps {
  * 일반 = 아이콘을 누르면 최대 (최대면 0) + 레벨 칸, 얼티밋 = 아이콘을 눌러 켬/끔.
  * memo: 특성 하나를 바꿀 때 나머지 100여 칸은 다시 그리지 않는다 (전에는 클릭마다 나무 전체를 다시 그려 0.7초)
  */
-const TraitNode = memo(function TraitNode({ trait, level, onChangeLevel, readOnly, locked, current }: TraitNodeProps) {
+const TraitNode = memo(function TraitNode({
+  trait,
+  level,
+  onChangeLevel,
+  readOnly,
+  locked,
+  current,
+  markNote,
+}: TraitNodeProps) {
   const { t: translate } = useTranslation();
   const name = translate(`calc.mastery.names.${trait.rNo}`, { defaultValue: trait.statName });
   const active = level > 0;
@@ -196,7 +206,7 @@ const TraitNode = memo(function TraitNode({ trait, level, onChangeLevel, readOnl
       w={PANEL.NODE_ICON_SIZE}
       h={PANEL.NODE_ICON_SIZE}
       alt={name}
-      style={!active ? PANEL.INACTIVE_ICON_STYLE : undefined}
+      style={{ ...(!active ? PANEL.INACTIVE_ICON_STYLE : {}), ...(markNote ? PANEL.MARKED_ICON_STYLE : {}) }}
     />
   );
   return (
@@ -226,6 +236,11 @@ const TraitNode = memo(function TraitNode({ trait, level, onChangeLevel, readOnl
           {lockedText && (
             <Text size="xs" mt={4}>
               {lockedText}
+            </Text>
+          )}
+          {markNote && (
+            <Text size="xs" mt={4} fw={700}>
+              {markNote}
             </Text>
           )}
         </HoverCard.Dropdown>
@@ -318,10 +333,16 @@ export default function MasteryPanel({
   tables,
   readOnly,
   traitLines,
+  markedTraits,
+  markNote,
 }: TabPanelProps & {
   readOnly?: boolean;
   /** 모든 탭 줄 (있으면 툴팁에 특성마다 지금 들어간 값) */
   traitLines?: (values: CalcValues, tables: StatTables) => Line[];
+  /** 표시할 특성 번호 (아이콘에 테두리, 추천 결과 화면) */
+  markedTraits?: ReadonlySet<string>;
+  /** 표시한 칸의 말풍선 안내 글 */
+  markNote?: string;
 }) {
   const { t: translate } = useTranslation();
   const changeLevel = useCallback(
@@ -402,6 +423,7 @@ export default function MasteryPanel({
               readOnly={readOnly}
               locked={!readOnly && lockedSet.has(trait.rNo)}
               current={currentOf(trait)}
+              markNote={markedTraits?.has(trait.rNo) ? markNote : undefined}
             />
           ))}
         </Group>

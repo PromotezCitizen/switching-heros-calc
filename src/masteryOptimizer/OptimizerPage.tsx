@@ -8,7 +8,7 @@ import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { skillRows } from '@/calc/sources/skill/skill';
 import { statDescription, statLabel, type StatDescriptions } from '@/calc/statText';
 import { formatEfficiency } from '@/masteryOptimizer/formatEfficiency';
-import { ATTRIBUTE_DUNGEON_PRESET_FIELD, TARGET_PRESET_FIELD, valuesForTarget } from '@/usb/saveImport/contentPresets';
+import { TARGET_PRESET_FIELD, valuesForTarget } from '@/usb/saveImport/contentPresets';
 import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
 import { FlagField, GroupedSelectField } from '@/components/StoreFields';
@@ -17,14 +17,15 @@ import { useStatTables, type StatTables } from '@/data/statTables';
 import { expandedTabLines } from '@/calc/tabLines';
 import { CALC_TABS } from '@/calc/tabs';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
-import { bundleTarget, masteryBundleTarget } from '@/masteryOptimizer/targetBundles';
+import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
 import { useJsonData } from '@/data/useJsonData';
-import { DAMAGE_TARGETS, type DamageTarget } from '@/dpm/targetDamage';
+import type { DamageTarget } from '@/dpm/targetDamage';
 import { valuesWithAllocation } from '@/masteryOptimizer/evaluate';
 import { OPTIMIZER_TABLES } from '@/masteryOptimizer/optimizerTables';
 import { usedPoints } from '@/masteryOptimizer/rules';
 import { optimizerSnapshot, type OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { masteryResultKey, parseMasteryResult, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
+import { monsterKindTraitIds } from '@/masteryOptimizer/monsterKindTraits';
 import { useRecommendation } from '@/masteryOptimizer/useRecommendation';
 import { useBatchRecommendation } from '@/masteryOptimizer/useBatchRecommendation';
 import { BATCH_CARD_TARGETS, BATCH_MASTERY_TARGETS, type BatchParts } from '@/masteryOptimizer/batchRecommend';
@@ -95,30 +96,21 @@ export default function OptimizerPage() {
 
   // 계산에는 계산식 확인기 칸 (접두사 뗀 것) 과 VIP 레벨을 넘긴다 (src/dpm 이 읽는 형태)
   const chosenTarget: DamageTarget =
-    DAMAGE_TARGETS.find((candidate) => candidate === storeValues[TARGET_KEY]) ?? DAMAGE_TARGETS[0];
+    OPTIMIZER_TARGETS.find((candidate) => candidate === storeValues[TARGET_KEY]) ?? OPTIMIZER_TARGETS[0];
   // 게임 조건이 같은 대상끼리는 한 번만 계산한다 (묶음 앞 대상으로 계산 · 저장, targetBundles.ts)
   const target = bundleTarget(chosenTarget);
-  // 특성 추천은 더 크게 묶어 계산 · 저장한다 (보스끼리 · 히어로끼리 하나, MASTERY_BUNDLES). 카드 추천은 target 그대로
+  // 특성 추천은 일반, 보스, 히어로 묶음마다 계산, 저장한다 (MASTERY_BUNDLES). 카드 추천은 target 그대로
   const masteryTarget = masteryBundleTarget(chosenTarget);
   // 버튼도 묶는다: 같은 대상으로 계산되는 대상은 버튼 하나, 이름은 이어 붙이고 값은 묶음 앞 대상
   const targetGroups = useMemo(() => {
     return TARGET_UNITS.map((unit) => {
       const merged = new Map<DamageTarget, string[]>();
-      for (const value of DAMAGE_TARGETS.filter((candidate) => TARGETS[candidate].UNIT === unit)) {
+      for (const value of OPTIMIZER_TARGETS.filter((candidate) => TARGETS[candidate].UNIT === unit)) {
         const representative = bundleTarget(value);
         merged.set(representative, [...(merged.get(representative) ?? []), translate(`optimizer.targets.${value}`)]);
       }
       const options = [...merged].map(([value, labels]) => ({ value, label: labels.join(TARGET_LABEL_JOINER) }));
-      // 특성 추천을 같이 쓰는 버튼이 여러 개인 줄 (보스 · 히어로, MASTERY_BUNDLES) 에 설명
-      const sharesMastery =
-        options.length > 1 && new Set(options.map((option) => masteryBundleTarget(option.value))).size === 1;
-      return {
-        label: translate(`optimizer.targetGroups.${unit}`),
-        options,
-        hint: sharesMastery
-          ? translate(`optimizer.sharedMasteryHint.${unit}`, { defaultValue: '' }) || undefined
-          : undefined,
-      };
+      return { label: translate(`optimizer.targetGroups.${unit}`), options };
     });
   }, [translate]);
   // 최적화 대상의 콘텐츠 프리셋 칸으로 바꿔 계산한다 (저장 가져오기가 남긴 프리셋별 칸, contentPresets.ts. 정보가 없으면 지금 칸 그대로)
@@ -231,6 +223,8 @@ export default function OptimizerPage() {
     () => parseMasteryResult(storedText) ?? (done && runKeyRef.current === resultKey ? done : null),
     [storedText, done, resultKey],
   );
+  /** 몬스터 종류에 따라 바꿔 찍는 칸 (트리에 표시) */
+  const markedTraits = useMemo(() => monsterKindTraitIds(traits), [traits]);
   /** 추천 레벨을 넣은 입력값 (특성 화면이 읽는 형태: 칸 이름 `mastery_<번호>`) */
   const recommendedValues = useMemo(
     () => (shown ? valuesWithAllocation(masteryCalcValues, traits, shown.allocation) : null),
@@ -302,9 +296,17 @@ export default function OptimizerPage() {
       {/* 최적화 대상에 딸린 설정 (위에 붙지 않는다) */}
       <Paper withBorder p="md">
         <Stack gap="sm">
-          {TARGET_PRESET_FIELD[chosenTarget] === ATTRIBUTE_DUNGEON_PRESET_FIELD && (
-            <Text size="sm">{translate('optimizer.attributePresetHint')}</Text>
-          )}
+          {/* 특성, 몬스터 카드가 어느 게임 프리셋으로 계산하는지 (각 묶음 앞 대상의 프리셋, 같으면 한 번만) */}
+          <Text size="sm">
+            {TARGET_PRESET_FIELD[masteryTarget] === TARGET_PRESET_FIELD[target]
+              ? translate('optimizer.presetBasisSame', {
+                  preset: translate(`optimizer.presetNames.${TARGET_PRESET_FIELD[target]}`),
+                })
+              : translate('optimizer.presetBasisSplit', {
+                  mastery: translate(`optimizer.presetNames.${TARGET_PRESET_FIELD[masteryTarget]}`),
+                  card: translate(`optimizer.presetNames.${TARGET_PRESET_FIELD[target]}`),
+                })}
+          </Text>
           <FlagField
             storeKey={AUTO_SWAP_KEY}
             label={translate('optimizer.autoSwap')}
@@ -378,9 +380,15 @@ export default function OptimizerPage() {
                 <Chip.Group multiple value={picked} onChange={(next) => setPicked(JSON.stringify(next))}>
                   {all.map((target) => (
                     <Chip key={target} value={target} size="xs" disabled={batch.running}>
-                      {translate(`optimizer.targetGroups.${TARGETS[target].UNIT}`) +
-                        ' ' +
-                        translate(`optimizer.targets.${target}`)}
+                      {/* 특성 칩은 "일반 특성 (스테이지)" 처럼 특성 종류와 가져오는 프리셋 */}
+                      {kind === 'mastery'
+                        ? translate('optimizer.batch.masteryChip', {
+                            unit: translate(`optimizer.targetGroups.${TARGETS[target].UNIT}`),
+                            preset: translate(`optimizer.presetNames.${TARGET_PRESET_FIELD[target]}`),
+                          })
+                        : translate(`optimizer.targetGroups.${TARGETS[target].UNIT}`) +
+                          ' ' +
+                          translate(`optimizer.targets.${target}`)}
                     </Chip>
                   ))}
                 </Chip.Group>
@@ -517,6 +525,7 @@ export default function OptimizerPage() {
                     {translate('optimizer.treeTitle')}
                   </Title>
                   <Text size="sm">{translate('optimizer.treeHelp')}</Text>
+                  <Text size="sm">{translate('optimizer.monsterKindHint')}</Text>
                   {recommendedValues && tables.status === 'ready' && (
                     <MasteryPanel
                       values={recommendedValues}
@@ -525,6 +534,8 @@ export default function OptimizerPage() {
                       traitLines={allTabLines}
                       tables={tables.data}
                       descriptions={descriptions.status === 'ready' ? descriptions.data : NO_DESCRIPTIONS}
+                      markedTraits={markedTraits}
+                      markNote={translate('optimizer.monsterKindNote')}
                     />
                   )}
                 </Stack>
@@ -570,7 +581,7 @@ export default function OptimizerPage() {
                             ? ` ${skillNames.get(part.skillId) ?? part.skillId}`
                             : ''}
                         </Table.Td>
-                        <Table.Td>{formatEfficiency(part.damagePerCastLog)}</Table.Td>
+                        <Table.Td>{formatEfficiency(part.perMinuteLog)}</Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>

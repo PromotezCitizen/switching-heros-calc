@@ -6,7 +6,7 @@
  */
 import { CONSTS } from '@/CONSTS';
 import type { StatTables } from '@/data/statTables';
-import { DAMAGE_TARGETS, type DamageTarget } from '@/dpm/targetDamage';
+import type { DamageTarget } from '@/dpm/targetDamage';
 import type { CardRecommendMessage, CardRecommendRequest } from '@/cardOptimizer/cardWorkerTypes';
 import type { CardRecommendation } from '@/cardOptimizer/recommendCards';
 import { CARD_FIXED_KEY, cardResultKey, fixedCardIdsOf, storedCardResult } from '@/cardOptimizer/cardResult';
@@ -14,26 +14,16 @@ import { optimizerInputsFor, optimizerValuesFor } from '@/masteryOptimizer/optim
 import type { Recommendation } from '@/masteryOptimizer/recommend';
 import type { RecommendMessage, RecommendRequest } from '@/masteryOptimizer/recommendWorkerTypes';
 import { masteryResultKey, resultSlot, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
-import { bundleTarget, masteryBundleTarget } from '@/masteryOptimizer/targetBundles';
+import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
 
 const { BATCH } = CONSTS.dpm;
 
 /** 묶음마다 앞 대상 하나 (대상 순서대로) */
 function representatives(pick: (target: DamageTarget) => DamageTarget): DamageTarget[] {
-  return [...new Set(DAMAGE_TARGETS.map(pick))];
+  return [...new Set(OPTIMIZER_TARGETS.map(pick))];
 }
-/** 특성 일괄 계산 대상의 순서 (화면 칩 순서, 계산 순서) */
-const MASTERY_TARGET_ORDER: readonly DamageTarget[] = [
-  'stage',
-  'stageBoss',
-  'attributeHero',
-  'globalRaidNormal',
-  'pvp',
-];
-export const BATCH_MASTERY_TARGETS = representatives(masteryBundleTarget).sort(
-  (left, right) => MASTERY_TARGET_ORDER.indexOf(left) - MASTERY_TARGET_ORDER.indexOf(right),
-);
+export const BATCH_MASTERY_TARGETS = representatives(masteryBundleTarget);
 export const BATCH_CARD_TARGETS = representatives(bundleTarget);
 
 /** 일괄 계산 범위: 둘 다 (특성 → 카드) / 특성만 / 몬스터 카드만 */

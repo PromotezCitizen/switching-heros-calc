@@ -20,22 +20,46 @@ const INPUTS: DamageInputs = {
 const damageOf = (values: CalcValues, target: DamageTarget, inputs: DamageInputs = INPUTS) =>
   targetDamage(values, tables, target, inputs);
 
-describe('10-18 계정 공격 한 번씩 대미지', () => {
-  it('대상마다 값이 나온다 (평타 · 버프 4 · 액티브 화살 폭격 255 · 전용 12217)', () => {
+describe('10-18 계정 분당 대미지 (전용 + 교체 스킬, 한 마리 기준)', () => {
+  it('대상마다 값이 나오고, 합에는 전용 스킬만 들어간다 (자동 교체 꺼짐: 평타, 직업 스킬 몫 없음)', () => {
     for (const target of ['stage', 'stageBoss', 'awaken', 'attributeHero'] as const) {
       const result = damageOf(VALUES, target);
       expect(isFinite(result.totalLog), target).toBe(true);
-      const kinds = result.parts.map((part) => `${part.kind}:${part.skillId ?? ''}`).sort();
-      expect(kinds, target).toEqual(
-        ['active:255', 'buff:201', 'buff:202', 'buff:203', 'buff:204', 'char:12217', 'normal:'].sort(),
-      );
-      expect(result.missing, target).not.toContain('unsupportedSkill:255');
+      const kinds = result.parts.map((part) => `${part.kind}:${part.skillId ?? ''}`);
+      expect(kinds, target).toEqual(['char:12217']);
     }
   });
 
-  it('합 = 부분 대미지의 합', () => {
+  it('합 = 몫마다 (한 번 대미지 + log10 분당 횟수) 의 합', () => {
     const stage = damageOf(VALUES, 'stage');
-    expect(stage.totalLog).toBeCloseTo(logSum(stage.parts.map((part) => part.damagePerCastLog)), 12);
+    for (const part of stage.parts)
+      expect(part.perMinuteLog).toBeCloseTo(part.damagePerCastLog + Math.log10(part.castsPerMinute), 12);
+    expect(stage.totalLog).toBeCloseTo(logSum(stage.parts.map((part) => part.perMinuteLog)), 12);
+  });
+
+  it('에이카 12217 (평타 10번마다): 연타 100% 이상이면 평타 0.14초 → 1.4초마다, 분당 60 / 1.4 번', () => {
+    const [part] = damageOf(VALUES, 'stage').parts;
+    expect(part.castsPerMinute).toBeCloseTo(60 / 1.4, 6);
+  });
+
+  it('한 마리 기준: 스킬 한 번에 맞는 적 수를 바꿔도 전용 스킬 한 번 대미지는 같다', () => {
+    const one = damageOf(VALUES, 'stage', { ...INPUTS, targetsPerSkill: 1 }).parts[0];
+    const five = damageOf(VALUES, 'stage', { ...INPUTS, targetsPerSkill: 5 }).parts[0];
+    expect(five.damagePerCastLog).toBeCloseTo(one.damagePerCastLog, 6);
+  });
+
+  it('분쇄 4세트 (전용 스킬 시전 때 5초 공격력) 는 전용 스킬 한 방에 들어간다', () => {
+    const marks = (sets: Record<string, number>) => ({ ...VALUES, cardExtraSetMarks: JSON.stringify(sets) });
+    const two = damageOf(marks({ 19: 2 }), 'stage').parts[0].damagePerCastLog;
+    const four = damageOf(marks({ 19: 4 }), 'stage').parts[0].damagePerCastLog;
+    expect(four).toBeGreaterThan(two + 0.5);
+  });
+
+  it('전용 스킬만 보면 6분쇄가 4충격 2분쇄보다 세다', () => {
+    const marks = (sets: Record<string, number>) => ({ ...VALUES, cardExtraSetMarks: JSON.stringify(sets) });
+    const crush6 = damageOf(marks({ 19: 6 }), 'stage').totalLog;
+    const shock4Crush2 = damageOf(marks({ 20: 4, 19: 2 }), 'stage').totalLog;
+    expect(crush6).toBeGreaterThan(shock4Crush2);
   });
 
   it('공격력 이벤트 버프를 켜면 줄지 않는다', () => {

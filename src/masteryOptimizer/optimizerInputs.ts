@@ -18,6 +18,11 @@ export const OPTIMIZER_KEYS = {
   AUTO_SWAP: `${KEY_PREFIX}autoSwap`,
 } as const;
 
+/** 유니크까지 켜짐 (저장된 값이 없으면 꺼짐) */
+export function withUniqueOn(storeValues: Record<string, string>): boolean {
+  return storeValues[`${KEY_PREFIX}withUnique`] === 'true';
+}
+
 /** 자동 교체 켜짐 (저장된 값이 없으면 켜짐) */
 export function autoSwapOn(storeValues: Record<string, string>): boolean {
   return storeValues[OPTIMIZER_KEYS.AUTO_SWAP] !== 'false';

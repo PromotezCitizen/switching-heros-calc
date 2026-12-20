@@ -59,7 +59,7 @@ export interface RecommendProgress {
   /** 지금까지의 최선 배분 (멈출 때 이걸 쓴다) */
   allocation: Allocation;
   /** 출발 배분을 만드는 중이면 그 단계 (뼈대 · 얼티밋). 없으면 포인트 옮기기 탐색 */
-  phase?: 'skeleton' | 'ultimates';
+  phase?: 'skeleton' | 'ultimates' | 'unique';
 }
 
 export interface Recommendation {

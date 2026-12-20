@@ -74,8 +74,10 @@ const ARCHIVE_LEVEL_KEY = 'libraryArchiveLevel';
 /** 속성 던전 기록 · 모험 던전 진행도 (2026-11-07 추가, 파이썬 변환에 없는 칸). 따로 대조 */
 /** 얼티밋 개수용으로 나중에 넣은 칸 (파이썬 변환에 없는 칸): 전용 무기 클리어 미션 수, 미지의 비석 레벨 */
 const NEW_ULTIMATE_COUNT_KEY = /^(weaponTransMissionCount2?|runeStoneLevel|runeLab_(Fire|Water|Earth))$/;
-/** 전승된 능력 묶음 목록과 프리셋 → 묶음 표 (파이썬 변환에 없는 칸) */
-const INHERIT_BUNDLE_KEY = /^inherit(Preset)?Bundles$/;
+/** 전승된 능력 묶음 목록과 프리셋 → 묶음 표, 칸 등급 (파이썬 변환에 없는 칸) */
+const INHERIT_BUNDLE_KEY = /^(inherit(Preset)?Bundles|inheritGrade\d+)$/;
+// 아티팩트 장비마다 유니크 옵션 칸 (유니크 옵션 추천용, Python 변환에 없는 칸)
+const ARTIFACT_UNIQUE_SLOTS_KEY = CONSTS.usb.ALCHEMY_UNIQUE_SLOTS_FIELD;
 /** 이 시험 저장들보다 뒤에 생긴 저장 키 (빠진 키로 알린다) */
 const LATER_SAVE_KEYS = ['Dispatch.labData'];
 const NEW_DUNGEON_KEY = /^(relicLink_dungeon(Fire|Water|Earth)|petRescueBest_[123])$/;
@@ -137,6 +139,7 @@ describe('저장 데이터 → 입력 칸 (저장 파일 10종)', () => {
         !NEW_DUNGEON_KEY.test(key) &&
         !NEW_ULTIMATE_COUNT_KEY.test(key) &&
         !INHERIT_BUNDLE_KEY.test(key) &&
+        key !== ARTIFACT_UNIQUE_SLOTS_KEY &&
         !(key.startsWith('mastery_') && result.values[key] === '') &&
         !((ZERO_AWAKEN_KEY.test(key) || ZERO_AFFINITY_KEY.test(key)) && result.values[key] === '0'),
     );

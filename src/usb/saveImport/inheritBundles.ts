@@ -5,7 +5,7 @@
  * 그 묶음을 쓰는 프리셋의 칸을 함께 바꾼다. 묶음 정보가 없으면 (불러온 적 없음, 기본 프리셋) 칸을 직접 고친다
  */
 import { CONSTS } from '@/CONSTS';
-import { inheritStatField, inheritValueField } from '@/calc/sources/heroWeaponCardPet/library';
+import { inheritGradeField, inheritStatField, inheritValueField } from '@/calc/sources/heroWeaponCardPet/library';
 import type { CalcValues } from '@/calc/types';
 import {
   DEFAULT_PRESET_KEY,
@@ -21,6 +21,8 @@ const { LIBRARY_OPTION_KEY } = CONSTS.usb;
 export interface InheritOption {
   stat: string;
   value: string;
+  /** 칸 등급 (C ~ SSS, 세이브에서 불러온 것만) */
+  grade?: string;
 }
 export type InheritBundles = Record<string, InheritOption[]>;
 
@@ -66,6 +68,7 @@ export function bundleFieldValues(options: readonly InheritOption[] | undefined)
   for (let slot = 1; slot <= INHERIT_ROWS; slot += 1) {
     fields[inheritStatField(slot)] = options?.[slot - 1]?.stat ?? '';
     fields[inheritValueField(slot)] = options?.[slot - 1]?.value ?? '';
+    fields[inheritGradeField(slot)] = options?.[slot - 1]?.grade ?? '';
   }
   return fields;
 }
@@ -74,7 +77,12 @@ export function bundleFieldValues(options: readonly InheritOption[] | undefined)
 function optionsOfFields(fields: Record<string, string>): InheritOption[] {
   const options: InheritOption[] = [];
   for (let slot = 1; slot <= INHERIT_ROWS; slot += 1) {
-    options.push({ stat: fields[inheritStatField(slot)] ?? '', value: fields[inheritValueField(slot)] ?? '' });
+    const grade = fields[inheritGradeField(slot)];
+    options.push({
+      stat: fields[inheritStatField(slot)] ?? '',
+      value: fields[inheritValueField(slot)] ?? '',
+      ...(grade ? { grade } : {}),
+    });
   }
   while (options.length > 0 && !options[options.length - 1].stat && !options[options.length - 1].value) options.pop();
   return options;

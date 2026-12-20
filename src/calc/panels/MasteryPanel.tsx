@@ -1,4 +1,4 @@
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Button, Group, Image, NumberInput, Stack, Text, HoverCard, UnstyledButton } from '@mantine/core';
 import SectionTitle from '@/components/SectionTitle';
@@ -166,10 +166,23 @@ interface TraitNodeProps {
   readOnly?: boolean;
   /** 앞 단계 조건 (일반: 앞 단계 특성 하나가 최대, 얼티밋: 같은 종류 마지막 단계 특성 하나가 최대) 을 못 채움. 올리기는 막고 내리기만 된다 */
   locked?: boolean;
-  /** 지금 들어간 값 글 (모든 탭 줄을 받은 경우만, 쌓이는 특성에만 보인다) */
-  current?: string;
+  /** 지금 들어간 값 글을 꺼내는 함수 (모든 탭 줄을 받은 경우만, 쌓이는 특성에만 보인다). 말풍선이 열릴 때만 부른다 */
+  currentOf?: (trait: MasteryTrait) => string | undefined;
   /** 표시하는 칸이면 그 안내 글 (아이콘에 테두리, 말풍선에 이 글) */
   markNote?: string;
+}
+
+/** 말풍선의 지금 값 글: 말풍선이 열릴 때만 그려지므로, 무거운 지금 값 계산도 그때 처음 한다 */
+function CurrentText({
+  trait,
+  currentOf,
+}: {
+  trait: MasteryTrait;
+  currentOf: (trait: MasteryTrait) => string | undefined;
+}) {
+  const { t: translate } = useTranslation();
+  const current = currentOf(trait);
+  return current === undefined ? null : <>{` ${translate('calc.mastery.current', { value: current })}`}</>;
 }
 
 /**
@@ -183,7 +196,7 @@ const TraitNode = memo(function TraitNode({
   onChangeLevel,
   readOnly,
   locked,
-  current,
+  currentOf,
   markNote,
 }: TraitNodeProps) {
   const { t: translate } = useTranslation();
@@ -220,7 +233,7 @@ const TraitNode = memo(function TraitNode({
           </Text>
           <Text size="xs">
             {effectText}
-            {stackKey && current !== undefined && ` ${translate('calc.mastery.current', { value: current })}`}
+            {stackKey && currentOf && <CurrentText trait={trait} currentOf={currentOf} />}
           </Text>
           {/* 특성별 안내 (예: 같은 등급 연성장비 조건에서 GR · GR+ 는 다른 등급) */}
           {note && (
@@ -283,27 +296,33 @@ const TraitNode = memo(function TraitNode({
         <Box h={PANEL.NODE_LEVEL_INPUT_HEIGHT} />
       ) : (
         <Group gap={2} wrap="nowrap" align="center" h={PANEL.NODE_LEVEL_INPUT_HEIGHT}>
-          <NumberInput
-            size="xs"
-            w={PANEL.NODE_LEVEL_INPUT_WIDTH}
-            styles={{
-              input: {
-                paddingInline: PANEL.NODE_LEVEL_INPUT_PADDING,
-                height: PANEL.NODE_LEVEL_INPUT_HEIGHT,
-                minHeight: PANEL.NODE_LEVEL_INPUT_HEIGHT,
-              },
-            }}
-            hideControls
-            min={MIN_LEVEL}
-            max={trait.maxLevel}
-            allowNegative={false}
-            allowDecimal={false}
-            aria-label={translate('calc.mastery.levelInput', { name })}
-            value={level}
-            readOnly={readOnly}
-            error={locked && active}
-            onChange={(next) => changeLevel(Number(next) || MIN_LEVEL)}
-          />
+          {/* 보기 전용이면 입력 칸 대신 레벨 글자 (칸 100여 개를 새로 그릴 때 입력 부품을 만들지 않는다) */}
+          {readOnly ? (
+            <Text size={PANEL.NODE_SMALL_TEXT_SIZE} fw={700} c={locked && active ? 'red' : undefined}>
+              {level.toLocaleString('ko-KR')}
+            </Text>
+          ) : (
+            <NumberInput
+              size="xs"
+              w={PANEL.NODE_LEVEL_INPUT_WIDTH}
+              styles={{
+                input: {
+                  paddingInline: PANEL.NODE_LEVEL_INPUT_PADDING,
+                  height: PANEL.NODE_LEVEL_INPUT_HEIGHT,
+                  minHeight: PANEL.NODE_LEVEL_INPUT_HEIGHT,
+                },
+              }}
+              hideControls
+              min={MIN_LEVEL}
+              max={trait.maxLevel}
+              allowNegative={false}
+              allowDecimal={false}
+              aria-label={translate('calc.mastery.levelInput', { name })}
+              value={level}
+              error={locked && active}
+              onChange={(next) => changeLevel(Number(next) || MIN_LEVEL)}
+            />
+          )}
           {readOnly ? (
             <Text size={PANEL.NODE_SMALL_TEXT_SIZE}>{translate('calc.mastery.maxLevel', { max: trait.maxLevel })}</Text>
           ) : (
@@ -327,7 +346,7 @@ const TraitNode = memo(function TraitNode({
  * 특성 탭: 게임 특성 화면처럼 단계마다 한 줄에 아이콘과 레벨 칸만 놓는다.
  * 이름·효과는 아이콘 위에 올렸을 때 말풍선으로. 레벨은 칸 mastery_<rNo> 에 저장
  */
-export default function MasteryPanel({
+function MasteryPanel({
   values,
   setValue,
   tables,
@@ -353,29 +372,40 @@ export default function MasteryPanel({
   /** 보기 전용일 때 보여 줄 묶음 (스탯, 스킬, 히어로 버튼으로 하나씩) */
   const [pickedGroup, setPickedGroup] = useState<string>(MASTERY_GROUPS[0]);
   const masteryTable = tables.Mastery;
+  const traits = useMemo(() => (masteryTable ? masteryTraits(masteryTable) : []), [masteryTable]);
+  // 지금 계정에 붙을 수 있는 값: 설명과 같은 기준 (얼티밋은 켠 것으로, 일반 특성은 지금 레벨) 으로 지금 계정의 개수, 확률로 계산한다.
+  // 2슬롯 히어로가 있으면 1슬롯, 2슬롯을 바꾼 입력값으로 한 번 더 계산해 두 값을 같이 보인다.
+  // 모든 탭 줄을 다시 만드는 무거운 계산이라 칸 위에 올려 말풍선이 처음 열릴 때 한 번만 하고,
+  // 입력값, 표, 줄 함수가 바뀔 때까지 그 결과를 쓴다 (나무를 그릴 때는 계산하지 않음)
+  const currentOf = useMemo(() => {
+    if (!traitLines || !traits.length) return undefined;
+    let cached: Map<string, string | undefined> | null = null;
+    return (trait: MasteryTrait) => {
+      cached ??= buildTexts();
+      return cached.get(trait.rNo);
+    };
+    function buildTexts(): Map<string, string | undefined> {
+      const texts = new Map<string, string | undefined>();
+      if (!traitLines) return texts;
+      const potential: CalcValues = { ...values };
+      for (const trait of traits) {
+        if (trait.ultimate) potential[masteryLevelKey(trait.rNo)] = String(ULTIMATE_ON_LEVEL);
+      }
+      const swapped = swappedHeroValues(potential);
+      const slotStates = (swapped ? [potential, swapped] : [potential]).map((slotValues) =>
+        slotStateOf(slotValues, traitLines(slotValues, tables), tables),
+      );
+      for (const trait of traits) {
+        // 히어로에 따라 달라지는 특성만 1슬롯, 2슬롯을 나눠 보인다
+        const states = heroDependent(trait) ? slotStates : slotStates.slice(0, 1);
+        const [first, second] = states.map((state) => currentValueOf(trait, state, tables));
+        texts.set(trait.rNo, second === undefined ? first : translate('calc.mastery.currentSlots', { first, second }));
+      }
+      return texts;
+    }
+  }, [traits, traitLines, values, tables, translate]);
   if (!masteryTable) return null;
 
-  const traits = masteryTraits(masteryTable);
-  // 지금 계정에 붙을 수 있는 값: 설명과 같은 기준 (얼티밋은 켠 것으로, 일반 특성은 지금 레벨) 으로 지금 계정의 개수, 확률로 계산한다.
-  // 2슬롯 히어로가 있으면 1슬롯, 2슬롯을 바꾼 입력값으로 한 번 더 계산해 두 값을 같이 보인다
-  const slotStates: SlotState[] = [];
-  if (traitLines) {
-    const potential: CalcValues = { ...values };
-    for (const trait of traits) {
-      if (trait.ultimate) potential[masteryLevelKey(trait.rNo)] = String(ULTIMATE_ON_LEVEL);
-    }
-    const swapped = swappedHeroValues(potential);
-    for (const slotValues of swapped ? [potential, swapped] : [potential]) {
-      slotStates.push(slotStateOf(slotValues, traitLines(slotValues, tables), tables));
-    }
-  }
-  const currentOf = (trait: MasteryTrait) => {
-    if (!slotStates.length) return undefined;
-    // 히어로에 따라 달라지는 특성만 1슬롯, 2슬롯을 나눠 보인다
-    const states = heroDependent(trait) ? slotStates : slotStates.slice(0, 1);
-    const [first, second] = states.map((state) => currentValueOf(trait, state, tables));
-    return second === undefined ? first : translate('calc.mastery.currentSlots', { first, second });
-  };
   const totals = masteryTotals(traits, values);
   // 앞 단계 조건: 최적 추천과 같은 규칙 (masteryOptimizer/rules.ts)
   const allocation: Allocation = Object.fromEntries(traits.map((trait) => [trait.rNo, masteryLevel(values, trait)]));
@@ -422,7 +452,7 @@ export default function MasteryPanel({
               onChangeLevel={changeLevel}
               readOnly={readOnly}
               locked={!readOnly && lockedSet.has(trait.rNo)}
-              current={currentOf(trait)}
+              currentOf={currentOf}
               markNote={markedTraits?.has(trait.rNo) ? markNote : undefined}
             />
           ))}
@@ -528,3 +558,6 @@ export default function MasteryPanel({
     </Stack>
   );
 }
+
+/** 넘기는 값이 그대로면 다시 그리지 않는다 (추천 계산 중 진행 메시지로 부모가 다시 그려질 때) */
+export default memo(MasteryPanel);

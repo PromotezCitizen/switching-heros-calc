@@ -548,13 +548,25 @@
     "recommendRunning": "계산 중… 한 번에 옮기는 포인트 {{block}}, 계산해 본 배분 {{evaluations}}개, 지금까지 찾은 가장 높은 효율 {{efficiency}}",
     "phase": {
       "skeleton": "단계마다 특성을 하나씩 최대로 찍는 중, 계산 {{evaluations}}개, 가장 높은 효율 {{efficiency}}",
-      "ultimates": "얼티밋 특성을 계정 기준 순서대로 켜는 중, 계산 {{evaluations}}개, 가장 높은 효율 {{efficiency}}"
+      "ultimates": "얼티밋 특성을 계정 기준 순서대로 켜는 중, 계산 {{evaluations}}개, 가장 높은 효율 {{efficiency}}",
+      "unique": "지금 특성으로 유니크 옵션 배치를 고르는 중, 계산 {{evaluations}}개, 가장 높은 효율 {{efficiency}}"
     },
     "recommendFailed": "계산하지 못했어요. (오류 내용: {{message}})",
     "recommendDone": "효율 {{before}} → {{after}}",
     "recommendWorse": "지금 배분이 더 높아요: 효율 지금 {{before}}, 추천 {{after}}",
     "recommendPoints": "사용 포인트 {{used}} / 총 {{total}} / 남음 {{remaining}}",
     "recommendNoChange": "지금 배분이 이미 가장 좋아요.",
+    "unique": {
+      "title": "추천 유니크 옵션",
+      "noItems": "아티팩트 장비 정보가 없어요. 세이브를 다시 불러와주세요.",
+      "resources": "아티팩트 유니크 칸 {{slots}}칸 (장비 {{items}}개, 평균 장비 레벨 {{level}}, 칸 하나 {{value}}%), 전승된 능력 칸 {{inherit}}칸",
+      "chance": "확률",
+      "artifactRow": "장비 유니크",
+      "inheritRow": "전승 능력",
+      "slots": "{{count}}칸"
+    },
+    "withUnique": "유니크까지",
+    "withUniqueHelp": "켜면 특성 추천 (버튼, 일괄 계산) 이 아티팩트 유니크 옵션 칸과 전승된 능력 칸도 함께 골라요. 넣는 옵션은 관통, 스위칭 부스트, 무자비, 스킬 콤보, 매직 가드예요. 아티팩트 칸 값은 장착 장비 평균 레벨의 범위 가운데 값, 전승된 능력 값은 칸 등급의 최댓값이에요. 결과는 끈 때와 따로 저장하고, 대상마다 몇 분 더 걸려요. 세이브를 불러와야 쓸 수 있어요.",
     "cards": {
       "title": "추천 몬스터 카드",
       "help": "고정 카드를 먼저 넣어요. 남은 칸에 넣을 카드를 골라 6장을 채운 뒤, 그 카드들의 세트 마크를 골라요. 카드는 지금 가진 것만, 세트 마크는 아직 못 연 세트까지 포함해요. 특성은 비우고 계산해요. 계산에 몇 분 걸려요.",

@@ -17,6 +17,7 @@ const {
   ALCHEMY_SUM_FIELDS,
   ALCHEMY_SUM_DECIMALS,
   ALCHEMY_PART_FIELDS,
+  ALCHEMY_UNIQUE_SLOTS_FIELD,
 } = CONSTS.usb;
 
 export interface CollectionProgress {
@@ -25,8 +26,11 @@ export interface CollectionProgress {
 }
 
 export interface AlchemySave {
-  /** 장착 아이템: uTypes2 · uValues = 보조 능력치, pValues = [공격력 %, 체력 %, …] */
-  equipItemDic: SaveDictionary<number, { rarity: number; uTypes2: string[]; uValues: number[]; pValues: number[] }>;
+  /** 장착 아이템: lv = 장비 레벨, uTypes2 · uValues = 보조 능력치 (유니크 옵션), pValues = [공격력 %, 체력 %, …] */
+  equipItemDic: SaveDictionary<
+    number,
+    { lv?: number; rarity: number; uTypes2: string[]; uValues: number[]; pValues: number[] }
+  >;
   slotData: { slotLvDic: SaveDictionary<number, number> };
 }
 
@@ -129,6 +133,13 @@ function alchemyTotals(
   for (const [field, stat] of Object.entries(ALCHEMY_SUM_FIELDS)) {
     values[field] = (subStatSums.get(stat) ?? 0).toFixed(ALCHEMY_SUM_DECIMALS);
   }
+  // 장비마다 장비 레벨과 유니크 옵션 칸 (종류, 값): 유니크 옵션 추천이 칸 수와 평균 장비 레벨을 읽는다
+  values[ALCHEMY_UNIQUE_SLOTS_FIELD] = JSON.stringify(
+    items.map((item) => ({
+      level: item.lv ?? 0,
+      slots: item.uTypes2.map((stat, index) => ({ stat, value: item.uValues[index] })),
+    })),
+  );
   for (const [field, stat] of Object.entries(ALCHEMY_PART_FIELDS)) {
     const log = partLogByStat.get(stat);
     if (log === undefined) notes.push('아티팩트 슬롯 정보에 없는 능력치가 있어서 그 값은 뺐어요');

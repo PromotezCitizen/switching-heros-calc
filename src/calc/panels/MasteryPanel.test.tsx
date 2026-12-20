@@ -25,13 +25,14 @@ describe('특성 패널 (MasteryPanel) 읽기 전용', () => {
     expect(levelInputs.length).toBeGreaterThan(0);
   });
 
-  it('읽기 전용이면 초기화 버튼이 없고 레벨 입력 칸은 모두 읽기 전용이다', () => {
+  it('읽기 전용이면 초기화 버튼과 레벨 입력 칸이 없다 (레벨은 글자로, 고칠 수 있을 때는 입력 칸)', () => {
+    const editable = renderPanel();
+    expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0);
+    editable.unmount();
     renderPanel(true);
     expect(screen.queryByRole('button', { name: '전체 초기화' })).toBeNull();
     expect(screen.queryAllByRole('button', { name: '이 종류 초기화' })).toHaveLength(0);
-    const inputs = screen.getAllByRole('textbox') as HTMLInputElement[];
-    expect(inputs.length).toBeGreaterThan(0);
-    expect(inputs.every((input) => input.readOnly)).toBe(true);
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
   });
 
   it('읽기 전용이면 아이콘 · 최대 레벨 칸이 버튼이 아니다 (고칠 수 있을 때는 버튼이다)', () => {

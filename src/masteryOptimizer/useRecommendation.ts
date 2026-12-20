@@ -2,11 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Allocation } from '@/masteryOptimizer/rules';
 import type { RecommendProgress } from '@/masteryOptimizer/recommend';
 import type { RecommendMessage, RecommendRequest } from '@/masteryOptimizer/recommendWorkerTypes';
+import type { UniquePick } from '@/uniqueOptimizer/runUniqueRecommendation';
 
 export type RecommendationState =
   | { status: 'idle' }
   | { status: 'running'; progress: RecommendProgress | null }
-  | { status: 'done'; allocation: Allocation; baseEfficiency: number | null; efficiency: number; evaluations: number }
+  | {
+      status: 'done';
+      allocation: Allocation;
+      baseEfficiency: number | null;
+      efficiency: number;
+      evaluations: number;
+      unique?: UniquePick;
+    }
   | { status: 'failed'; message: string };
 
 /**

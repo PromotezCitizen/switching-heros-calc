@@ -10,4 +10,6 @@ export const OPTIMIZER_KEYS = {
   target: `${KEY_PREFIX}target`,
   /** 자동 교체 (저장된 값이 없으면 켜짐: 2026-10-28 결정) */
   autoSwap: `${KEY_PREFIX}autoSwap`,
+  /** 유니크까지: 특성 추천이 아티팩트 유니크 칸, 전승된 능력 칸도 함께 고른다 (저장된 값이 없으면 꺼짐) */
+  withUnique: `${KEY_PREFIX}withUnique`,
 } as const;

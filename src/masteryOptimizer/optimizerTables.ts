@@ -2,8 +2,8 @@
 import { CALC_TABS } from '@/calc/tabs';
 import { SUMMARY_TAB_ID } from '@/calc/sources/summary';
 
-/** 계산기 탭에는 없고 대미지 계산만 읽는 표 (게임 속도 · 보스 시간 · 특성 포인트, 전용 스킬, 히어로 각성) */
-const DAMAGE_ONLY_TABLES = ['Vip', 'CharSkill', 'ChangeSkill', 'CharacterAwaken'];
+/** 계산기 탭에는 없고 대미지 계산과 추천만 읽는 표 (게임 속도, 보스 시간, 특성 포인트, 전용 스킬, 히어로 각성, 아티팩트 유니크 옵션 범위) */
+const DAMAGE_ONLY_TABLES = ['Vip', 'CharSkill', 'ChangeSkill', 'CharacterAwaken', 'AlchemyUniqueRange'];
 
 export const OPTIMIZER_TABLES: readonly string[] = [
   ...new Set([...(CALC_TABS.find((tab) => tab.id === SUMMARY_TAB_ID)?.tableNames ?? []), ...DAMAGE_ONLY_TABLES]),

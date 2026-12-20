@@ -212,6 +212,8 @@ export const USB_CONSTS = {
     artifactTotalSkillCombo: 'skillCombo',
   } as Record<string, string>,
   ALCHEMY_SUM_DECIMALS: 2,
+  /** 연성 장착 장비마다의 장비 레벨과 유니크 옵션 칸 (JSON: 장비마다 { level, slots: [{ stat, value }] }, 유니크 옵션 추천이 읽는다) */
+  ALCHEMY_UNIQUE_SLOTS_FIELD: 'artifactUniqueSlots',
   /** 연성 장착 아이템 pValues 의 공격력 % · 체력 % 자리 */
   ALCHEMY_ITEM_ATTACK_INDEX: 0,
   ALCHEMY_ITEM_HP_INDEX: 1,

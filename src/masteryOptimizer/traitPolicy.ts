@@ -1,7 +1,7 @@
 /**
  * 특성 추천의 고정 · 무시 규칙 (consts OPTIMIZER_RULES).
  * - fixed: 출발 배분에서 최대 레벨로 찍고, 탐색 중에 빼지 않는다
- * - ignored: 찍지 않는다 (무시 목록 + 대상 종류에 맞지 않는 방어 특성 + 체력을 올리는 얼티밋)
+ * - ignored: 찍지 않는다 (무시 목록 + 체력을 올리는 얼티밋 + 편성, 대상에 맞지 않는 특성)
  */
 import { CONSTS } from '@/CONSTS';
 import type { MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
@@ -54,9 +54,6 @@ function offFormation(kind: string, formationValues: readonly string[]): readonl
 
 export function traitPolicyFor(target: DamageTarget, traits: MasteryTrait[] = [], formation?: Formation): TraitPolicy {
   const unit = TARGETS[target].UNIT;
-  const otherDefense = Object.entries(OPTIMIZER_RULES.DEFENSE)
-    .filter(([kind]) => kind !== unit)
-    .flatMap(([, rNos]) => rNos);
   // 체력은 전부 빼고 계산한다: 체력을 올리는 얼티밋은 찍지 않는다
   const hpUltimates = traits
     .filter((trait) => trait.ultimate && HP_STAT.test(trait.statName))
@@ -65,7 +62,6 @@ export function traitPolicyFor(target: DamageTarget, traits: MasteryTrait[] = []
     ...OPTIMIZER_RULES.IGNORED,
     ...(OPTIMIZER_RULES.IGNORED_BY_UNIT[unit] ?? []),
     ...(target === 'pvp' ? [] : OPTIMIZER_RULES.IGNORED_OUTSIDE_PVP),
-    ...otherDefense,
     ...Object.entries(OPTIMIZER_RULES.UNIT_DAMAGE)
       .filter(([kind]) => kind !== unit)
       .flatMap(([, rNos]) => rNos),

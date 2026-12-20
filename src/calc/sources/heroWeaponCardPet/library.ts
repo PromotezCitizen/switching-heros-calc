@@ -21,6 +21,10 @@ export function inheritStatField(index: number): string {
 export function inheritValueField(index: number): string {
   return `inheritValue${index}`;
 }
+/** 전승된 능력 칸 등급 (세이브 불러오기가 채움, 유니크 옵션 추천이 칸마다 등급 최댓값을 쓴다) */
+export function inheritGradeField(index: number): string {
+  return `inheritGrade${index}`;
+}
 
 /**
  * 폰 불러오기가 채우는 기록 보관소 레벨 칸 (저장 _libraryData.mainLv). 게임은 보관소 레벨을 계산하지 않고 이 저장값을 쓴다

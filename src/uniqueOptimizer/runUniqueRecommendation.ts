@@ -1,0 +1,109 @@
+/**
+ * 유니크 옵션 추천 (대상 하나): 아티팩트 유니크 옵션 칸, 전승된 능력 칸, 특성 포인트를 함께 고른다.
+ * 1. 빠른 선별: 지금 특성 배분으로 배치를 재며 칸을 옮긴다 (searchUniqueLoadouts)
+ * 2. 최종: 선별 상위 배치마다 특성 추천 (runMasteryRecommendation) 을 돌려 효율이 가장 높은 배치와 특성 배분을 고른다
+ * 비교 기준은 지금 계정 그대로 (지금 칸 값, 지금 특성 배분, 카드는 비움) 의 효율
+ */
+import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
+import type { CalcValues } from '@/calc/types';
+import { valuesWithLoadout } from '@/cardOptimizer/loadout';
+import type { StatTables } from '@/data/statTables';
+import { allocationFromValues, evaluateOneCastEach } from '@/masteryOptimizer/evaluate';
+import type { RecommendProgress } from '@/masteryOptimizer/recommend';
+import type { Allocation } from '@/masteryOptimizer/rules';
+import { runMasteryRecommendation } from '@/masteryOptimizer/runRecommendation';
+import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
+import {
+  applyLoadout,
+  baseValues,
+  currentLoadout,
+  uniqueResources,
+  type UniqueLoadout,
+} from '@/uniqueOptimizer/uniqueLoadout';
+import { searchUniqueLoadouts, type ScoredLoadout } from '@/uniqueOptimizer/uniqueSearch';
+
+/** 특성 추천까지 돌려 보는 선별 상위 배치 수 */
+export const FINAL_CANDIDATES = 3;
+
+/** 특성 추천 결과에 붙이는 유니크 옵션 부분: 고른 배치와 그때의 지금 배치 */
+export interface UniquePick {
+  loadout: UniqueLoadout;
+  current: UniqueLoadout;
+}
+
+export type UniqueProgress =
+  | { phase: 'screen'; evaluations: number; efficiency: number }
+  | { phase: 'traits'; candidate: number; candidates: number; progress: RecommendProgress };
+
+export interface UniqueRecommendation {
+  /** 고른 배치 */
+  loadout: UniqueLoadout;
+  /** 그 배치에서 추천한 특성 배분 */
+  allocation: Allocation;
+  efficiency: number;
+  /** 지금 계정 그대로의 효율 */
+  baseEfficiency: number;
+  /** 지금 배치 (비교 표시용) */
+  current: UniqueLoadout;
+  /** 선별 상위 배치와 특성 추천 뒤 효율 */
+  finalists: (ScoredLoadout & { recommended: number })[];
+  screenEvaluations: number;
+}
+
+export interface UniqueRunOptions {
+  onProgress?: (progress: UniqueProgress) => void;
+  finalCandidates?: number;
+  maxScreenEvaluations?: number;
+  /** 특성 추천 단계를 건너뛴다 (시험, 측정용) */
+  skipTraits?: boolean;
+}
+
+/** 세이브를 불러오지 않아 아티팩트 장비 정보가 없을 때 던지는 메시지 */
+export const NO_ARTIFACT_ITEMS = 'noArtifactItems';
+
+export function runUniqueRecommendation(
+  values: CalcValues,
+  tables: StatTables,
+  inputs: OptimizerInputs,
+  { onProgress, finalCandidates = FINAL_CANDIDATES, maxScreenEvaluations, skipTraits = false }: UniqueRunOptions = {},
+): UniqueRecommendation {
+  const resources = uniqueResources(values, tables);
+  if (!resources) throw new Error(NO_ARTIFACT_ITEMS);
+  const traits = masteryTraits(tables.Mastery);
+  // 카드는 비운다 (특성 추천과 같은 조건)
+  const noCardValues = valuesWithLoadout(values, tables, []);
+  const allocation = allocationFromValues(noCardValues, traits);
+  const evaluateValues = (next: CalcValues, at: Allocation) =>
+    evaluateOneCastEach(next, traits, tables, at, inputs.target, inputs.damage);
+  const baseEfficiency = evaluateValues(noCardValues, allocation);
+  const screenBase = baseValues(noCardValues, resources);
+  const current = currentLoadout(values, resources);
+  const screen = searchUniqueLoadouts({
+    resources,
+    current,
+    keep: finalCandidates,
+    maxEvaluations: maxScreenEvaluations,
+    evaluate: (loadout) => evaluateValues(applyLoadout(screenBase, resources, loadout), allocation),
+    onProgress: ({ evaluations, best }) => onProgress?.({ phase: 'screen', evaluations, efficiency: best.efficiency }),
+  });
+  if (screen.top.length === 0) throw new Error('noLoadout');
+  const fullBase = baseValues(values, resources);
+  const finalists = screen.top.map((scored, index) => {
+    if (skipTraits) return { ...scored, recommended: scored.efficiency, allocation };
+    const result = runMasteryRecommendation(applyLoadout(fullBase, resources, scored.loadout), tables, inputs, {
+      onProgress: (progress) =>
+        onProgress?.({ phase: 'traits', candidate: index + 1, candidates: screen.top.length, progress }),
+    });
+    return { ...scored, recommended: result.efficiency, allocation: result.allocation };
+  });
+  const best = finalists.reduce((left, right) => (right.recommended > left.recommended ? right : left));
+  return {
+    loadout: best.loadout,
+    allocation: best.allocation,
+    efficiency: best.recommended,
+    baseEfficiency,
+    current,
+    finalists: finalists.map(({ loadout, efficiency, recommended }) => ({ loadout, efficiency, recommended })),
+    screenEvaluations: screen.evaluations,
+  };
+}

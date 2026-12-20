@@ -10,9 +10,8 @@ import type { DamageTarget } from '@/dpm/targetDamage';
 import type { CardRecommendMessage, CardRecommendRequest } from '@/cardOptimizer/cardWorkerTypes';
 import type { CardRecommendation } from '@/cardOptimizer/recommendCards';
 import { CARD_FIXED_KEY, cardResultKey, fixedCardIdsOf, storedCardResult } from '@/cardOptimizer/cardResult';
-import { optimizerInputsFor, optimizerValuesFor } from '@/masteryOptimizer/optimizerInputs';
-import type { Recommendation } from '@/masteryOptimizer/recommend';
-import type { RecommendMessage, RecommendRequest } from '@/masteryOptimizer/recommendWorkerTypes';
+import { optimizerInputsFor, optimizerValuesFor, withUniqueOn } from '@/masteryOptimizer/optimizerInputs';
+import type { RecommendMessage, RecommendRequest, RecommendResult } from '@/masteryOptimizer/recommendWorkerTypes';
 import { masteryResultKey, resultSlot, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
 import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
@@ -135,6 +134,8 @@ export function startBatch({
   const cardWorker = () =>
     new Worker(new URL('/src/cardOptimizer/cardRecommend.worker.ts', import.meta.url), { type: 'module' });
   const swap = optimizerInputsFor(storeValues, BATCH_MASTERY_TARGETS[0]).damage.swap === true;
+  // 유니크까지: 특성 추천이 유니크 칸도 함께 고르고, 결과는 따로 저장한다
+  const withUnique = withUniqueOn(storeValues);
   const ownedText = storeValues[OWNED_CARDS_KEY] ?? '';
   const fixedCardIds = fixedCardIdsOf(storeValues[CARD_FIXED_KEY]);
 
@@ -159,8 +160,9 @@ export function startBatch({
           values: optimizerValuesFor(storeValues, target),
           tables,
           inputs: optimizerInputsFor(storeValues, target),
+          withUnique,
         };
-        const result = await runWorker<RecommendRequest, Recommendation>(masteryWorker, request, (message) =>
+        const result = await runWorker<RecommendRequest, RecommendResult>(masteryWorker, request, (message) =>
           (message as RecommendMessage).type === 'done'
             ? (message as Extract<RecommendMessage, { type: 'done' }>).result
             : undefined,
@@ -170,8 +172,9 @@ export function startBatch({
           allocation: result.allocation,
           baseEfficiency: result.baseEfficiency,
           efficiency: result.efficiency,
+          ...(result.unique ? { unique: result.unique } : {}),
         };
-        save(masteryResultKey(target, swap), JSON.stringify(stored));
+        save(masteryResultKey(target, swap, withUnique), JSON.stringify(stored));
         progress.masteryDone += 1;
       }),
     );

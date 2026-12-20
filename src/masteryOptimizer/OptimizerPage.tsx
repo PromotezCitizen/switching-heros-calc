@@ -13,6 +13,8 @@ import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
 import { FlagField, GroupedSelectField } from '@/components/StoreFields';
 import CardRecommendSection from '@/cardOptimizer/CardRecommendSection';
+import UniqueResultView from '@/uniqueOptimizer/UniqueResultView';
+import { NO_ARTIFACT_ITEMS } from '@/uniqueOptimizer/runUniqueRecommendation';
 import { useStatTables, type StatTables } from '@/data/statTables';
 import { expandedTabLines } from '@/calc/tabLines';
 import { CALC_TABS } from '@/calc/tabs';
@@ -32,6 +34,7 @@ import { BATCH_CARD_TARGETS, BATCH_MASTERY_TARGETS, type BatchParts } from '@/ma
 import { OPTIMIZER_KEYS } from '@/masteryOptimizer/optimizerKeys';
 import { readNumber } from '@/store/storedValues';
 import { useCalcStore } from '@/store/useCalcStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useUiValue } from '@/store/useUiStore';
 
 const { TARGETS, NORMAL_TARGETS, MAX_TARGETS } = CONSTS.dpm;
@@ -45,6 +48,7 @@ const TARGET_KEY = OPTIMIZER_KEYS.target;
 /** 묶인 대상 버튼 이름을 잇는 글 */
 const TARGET_LABEL_JOINER = ', ';
 const AUTO_SWAP_KEY = OPTIMIZER_KEYS.autoSwap;
+const WITH_UNIQUE_KEY = OPTIMIZER_KEYS.withUnique;
 /** 맨 밑 효율 내역 표에 보이는 줄 종류: 전용 스킬, 교체 스킬 */
 const SHOWN_PART_KINDS: readonly string[] = ['char', 'swap'];
 /** 추정한 값을 알리는 코드의 앞부분 (src/dpm: `estimate:<이름>:<스킬 번호>`) */
@@ -112,23 +116,20 @@ export default function OptimizerPage() {
     });
   }, [translate]);
   // 최적화 대상의 콘텐츠 프리셋 칸으로 바꿔 계산한다 (저장 가져오기가 남긴 프리셋별 칸, contentPresets.ts. 정보가 없으면 지금 칸 그대로)
-  const calcValues = useMemo(
-    (): CalcValues =>
-      valuesForTarget(
-        { ...calcValuesOf(storeValues), [ACCOUNT_KEYS.vipLevel]: storeValues[ACCOUNT_KEYS.vipLevel] ?? '' },
-        target,
-      ),
-    [storeValues, target],
+  // 계산 칸과 VIP 레벨만 고른다: 값이 모두 그대로면 같은 객체라, 설정 체크 (유니크까지 등) 를 바꿔도 아래 계산을 다시 하지 않는다
+  const accountCalcValues = useCalcStore(
+    useShallow((state): CalcValues => ({
+      ...calcValuesOf(state.values),
+      [ACCOUNT_KEYS.vipLevel]: state.values[ACCOUNT_KEYS.vipLevel] ?? '',
+    })),
   );
+  const calcValues = useMemo((): CalcValues => valuesForTarget(accountCalcValues, target), [accountCalcValues, target]);
   const masteryCalcValues = useMemo(
-    (): CalcValues =>
-      valuesForTarget(
-        { ...calcValuesOf(storeValues), [ACCOUNT_KEYS.vipLevel]: storeValues[ACCOUNT_KEYS.vipLevel] ?? '' },
-        masteryTarget,
-      ),
-    [storeValues, masteryTarget],
+    (): CalcValues => valuesForTarget(accountCalcValues, masteryTarget),
+    [accountCalcValues, masteryTarget],
   );
   const autoSwap = storeValues[AUTO_SWAP_KEY] !== 'false';
+  const withUnique = storeValues[WITH_UNIQUE_KEY] === 'true';
   const userLevel = readNumber(storeValues, USER_LEVEL_KEY);
   const vipLevel = readNumber(storeValues, ACCOUNT_KEYS.vipLevel);
 
@@ -144,7 +145,7 @@ export default function OptimizerPage() {
         swap: autoSwap,
       },
     };
-  }, [storeValues, userLevel, vipLevel, target, autoSwap]);
+  }, [userLevel, vipLevel, target, autoSwap]);
   const masteryInputs = useMemo(
     (): OptimizerInputs | null => (inputs ? { ...inputs, target: masteryTarget } : null),
     [inputs, masteryTarget],
@@ -199,7 +200,7 @@ export default function OptimizerPage() {
   }, [locked, target, chosenTarget, setStoreValue]);
   const done = recommendState.status === 'done' ? recommendState : null;
   /** 지금 최적화 대상과 자동 교체 상태에 맞는 결과 저장 칸 */
-  const resultKey = masteryResultKey(masteryTarget, autoSwap);
+  const resultKey = masteryResultKey(masteryTarget, autoSwap, withUnique);
   /** 계산을 시작한 때의 저장 칸: 계산 중에 대상이나 자동 교체를 바꿔도 끝난 결과는 시작한 때의 칸에 저장한다 */
   const runKeyRef = useRef(resultKey);
   /** 계산을 시작한 때의 대상 (다른 대상을 보는 동안 무엇이 계산 중인지 알리는 데 쓴다) */
@@ -212,6 +213,7 @@ export default function OptimizerPage() {
       allocation: done.allocation,
       baseEfficiency: done.baseEfficiency,
       efficiency: done.efficiency,
+      ...(done.unique ? { unique: done.unique } : {}),
     };
     useCalcStore.getState().setValue(runKeyRef.current, JSON.stringify(stored));
   }, [done]);
@@ -234,7 +236,7 @@ export default function OptimizerPage() {
     if (tables.status !== 'ready' || !masteryInputs) return;
     runKeyRef.current = resultKey;
     runTargetRef.current = masteryTarget;
-    recommendation.start({ values: masteryCalcValues, tables: tables.data, inputs: masteryInputs });
+    recommendation.start({ values: masteryCalcValues, tables: tables.data, inputs: masteryInputs, withUnique });
   };
 
   const shownParts = snapshot?.result.parts.filter((part) => SHOWN_PART_KINDS.includes(part.kind)) ?? [];
@@ -311,6 +313,9 @@ export default function OptimizerPage() {
             defaultChecked
             disabled={locked}
           />
+          {/* 유니크까지: 특성 추천 (버튼, 일괄 계산) 이 아티팩트 유니크 칸, 전승된 능력 칸도 함께 고른다 */}
+          <FlagField storeKey={WITH_UNIQUE_KEY} label={translate('optimizer.withUnique')} disabled={locked} />
+          <Text size="sm">{translate('optimizer.withUniqueHelp')}</Text>
           {locked && <Text size="sm">{translate('optimizer.lockedWhileRunning')}</Text>}
           {/* 유저 레벨은 계정 › 기본 정보에서 넣고 여기는 요약만. 맞는 적 수는 고정값 */}
           <Text size="sm">
@@ -489,7 +494,9 @@ export default function OptimizerPage() {
             )}
             {recommendState.status === 'failed' && (
               <Alert color="red" mt="sm">
-                {translate('optimizer.recommendFailed', { message: recommendState.message })}
+                {recommendState.message === NO_ARTIFACT_ITEMS
+                  ? translate('optimizer.unique.noItems')
+                  : translate('optimizer.recommendFailed', { message: recommendState.message })}
               </Alert>
             )}
             {/* 계산 중에도 이전 결과를 그대로 보인다 (진행은 위 문구로 알린다) */}
@@ -517,6 +524,16 @@ export default function OptimizerPage() {
                       })}
                     </Text>
                   </Stack>
+                  {shown.unique && tables.status === 'ready' && masteryInputs && (
+                    <UniqueResultView
+                      calcValues={masteryCalcValues}
+                      tables={tables.data}
+                      descriptions={descriptions.status === 'ready' ? descriptions.data : NO_DESCRIPTIONS}
+                      inputs={masteryInputs}
+                      pick={shown.unique}
+                      allocation={shown.allocation}
+                    />
+                  )}
                   <Title order={4} mt="md">
                     {translate('optimizer.treeTitle')}
                   </Title>

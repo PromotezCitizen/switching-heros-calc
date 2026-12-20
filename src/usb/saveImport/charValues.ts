@@ -11,6 +11,7 @@ import {
   type SaveDictionary,
   type SaveImportResult,
 } from '@/usb/saveImport/saveDictionary';
+import { inheritGradeField } from '@/calc/sources/heroWeaponCardPet/library';
 import { INHERIT_BUNDLES_FIELD, INHERIT_PRESET_BUNDLES_FIELD } from '@/usb/saveImport/contentPresets';
 import { multiplierLogFromPercent, percentTextFromMultiplierLog } from '@/usb/saveImport/saveText';
 
@@ -117,7 +118,7 @@ export function charValues(char: CharSave, presetKey: number, tables: StatTables
     const bundleOptions = new Map(
       [...bundles].map(([key, bundle]) => [
         key,
-        bundle.list.map((option) => ({ stat: option.statType, value: optionValue(option) })),
+        bundle.list.map((option) => ({ stat: option.statType, value: optionValue(option), grade: option.grade })),
       ]),
     );
     // 묶음 전부와 프리셋 → 묶음 표 (히어로의 기록 탭이 묶음마다 보여 주고 고친다, inheritBundles.ts)
@@ -129,6 +130,8 @@ export function charValues(char: CharSave, presetKey: number, tables: StatTables
     for (let slot = 1; slot <= slotCount; slot += 1) {
       values[`inheritStat${slot}`] = options[slot - 1]?.stat ?? '';
       values[`inheritValue${slot}`] = options[slot - 1]?.value ?? '';
+      // 칸 등급 (유니크 옵션 추천이 칸마다 등급 최댓값을 쓴다. 등급 범위가 겹쳐 값만으로는 못 정함)
+      values[inheritGradeField(slot)] = options[slot - 1]?.grade ?? '';
     }
     const missingGrades = new Set(
       [...bundles.values()].flatMap((bundle) =>

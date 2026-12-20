@@ -1,6 +1,7 @@
 import ancientRelicTable from '@public/data/tables/AncientRelic.json';
 import adsBuffTable from '@public/data/tables/AdsBuff.json';
 import alchemySlotTable from '@public/data/tables/AlchemySlot.json';
+import alchemyUniqueRangeTable from '@public/data/tables/AlchemyUniqueRange.json';
 import attributeRuneTable from '@public/data/tables/AttributeRune.json';
 import attributeRuneLabTable from '@public/data/tables/AttributeRuneLab.json';
 import awakenTable from '@public/data/tables/Awaken.json';
@@ -50,6 +51,7 @@ export function loadTestTables(): StatTables {
     AdsBuff: adsBuffTable,
     AncientRelic: ancientRelicTable,
     AlchemySlot: alchemySlotTable,
+    AlchemyUniqueRange: alchemyUniqueRangeTable,
     AttributeRune: attributeRuneTable,
     AttributeRuneLab: attributeRuneLabTable,
     Awaken: awakenTable,

@@ -73,8 +73,7 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
 
   const optionName = (stat: string): string =>
     translate(`calc.summary.rows.${stat}`, { defaultValue: statLabel(descriptions, stat) });
-  const slotText = (count: number): string =>
-    count > 0 ? translate('optimizer.unique.slots', { count, defaultValue: `${count}칸` }) : EMPTY;
+  const slotText = (count: number): string => (count > 0 ? translate('optimizer.unique.slots', { count }) : EMPTY);
   const inheritText = (stat: string): string => {
     const grades = inheritCells.get(stat);
     if (!grades) return EMPTY;
@@ -128,13 +127,13 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
             {showUnique && pick && (
               <>
                 <Table.Tr>
-                  <Table.Th>{translate('optimizer.unique.artifactRow', { defaultValue: '장비 유니크' })}</Table.Th>
+                  <Table.Th>{translate('optimizer.unique.artifactRow')}</Table.Th>
                   {UNIQUE_CANDIDATES.map((chance) => (
                     <Table.Td key={chance}>{slotText(pick.loadout.artifact[chance] ?? 0)}</Table.Td>
                   ))}
                 </Table.Tr>
                 <Table.Tr>
-                  <Table.Th>{translate('optimizer.unique.inheritRow', { defaultValue: '전승 능력' })}</Table.Th>
+                  <Table.Th>{translate('optimizer.unique.inheritRow')}</Table.Th>
                   {UNIQUE_CANDIDATES.map((chance) => (
                     <Table.Td key={chance}>{inheritText(chance)}</Table.Td>
                   ))}

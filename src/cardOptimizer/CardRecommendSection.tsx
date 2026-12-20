@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Badge, Box, Button, Group, LoadingOverlay, Paper, Stack, Text, Title } from '@mantine/core';
 import ChoiceChips from '@/components/ChoiceChips';
@@ -73,7 +73,7 @@ function cardKey(loadout: Loadout): string {
  * 카드 추천: 카드 6장을 먼저 고르고 (마크는 안 봄), 그 카드의 세트 마크를 이어서 고른다. 두 단계는 따로 계산하고 버튼은 하나다.
  * 둘 다 빈 상태에서 시작하고 지금 편성은 비교에만 쓴다. 결과는 몬스터 카드 탭의 부품 (편성 칸 · 세트 칸) 으로 읽기 전용으로 보여 준다
  */
-export default function CardRecommendSection({
+function CardRecommendSection({
   calcValues,
   tables,
   descriptions,
@@ -488,3 +488,6 @@ function LockedGroupPicker({
     </Stack>
   );
 }
+
+/** 넘기는 값이 그대로면 다시 그리지 않는다 (특성 추천 계산 중 진행 메시지로 부모가 다시 그려질 때) */
+export default memo(CardRecommendSection);

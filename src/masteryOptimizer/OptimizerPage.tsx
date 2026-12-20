@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Box, Button, Chip, Group, List, LoadingOverlay, Paper, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Box, Button, Chip, Group, List, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import { ACCOUNT_KEYS } from '@/account/accountKeys';
 import { CONSTS } from '@/CONSTS';
 import MasteryPanel from '@/calc/panels/MasteryPanel';
@@ -47,8 +47,6 @@ const TARGET_LABEL_JOINER = ', ';
 const AUTO_SWAP_KEY = OPTIMIZER_KEYS.autoSwap;
 /** 맨 밑 효율 내역 표에 보이는 줄 종류: 전용 스킬, 교체 스킬 */
 const SHOWN_PART_KINDS: readonly string[] = ['char', 'swap'];
-/** 계산 중 덮개: 보여 줄 결과가 없을 때도 스피너가 보이는 최소 높이 (px) */
-const LOADING_MIN_HEIGHT = 120;
 /** 추정한 값을 알리는 코드의 앞부분 (src/dpm: `estimate:<이름>:<스킬 번호>`) */
 const ESTIMATE_PREFIX = 'estimate';
 /** 일괄 계산 버튼 순서: 둘 다 · 특성만 · 몬스터 카드만 */
@@ -494,10 +492,8 @@ export default function OptimizerPage() {
                 {translate('optimizer.recommendFailed', { message: recommendState.message })}
               </Alert>
             )}
-            {/* 계산 중에는 결과 위를 회색으로 덮고 스피너 (멈추기 버튼 · 진행 문구는 덮개 밖) */}
-            <Box pos="relative" mt="sm" mih={runningHere ? LOADING_MIN_HEIGHT : undefined}>
-              {/* 특성 화면의 고정 열 제목 (스탯 · 스킬 · 히어로) 보다 위, 앱 상단 고정 줄보다 아래 */}
-              <LoadingOverlay visible={runningHere} zIndex={CONSTS.masteryRuneBuff.PANEL.COLUMN_HEADER_Z_INDEX + 1} />
+            {/* 계산 중에도 이전 결과를 그대로 보인다 (진행은 위 문구로 알린다) */}
+            <Box mt="sm">
               {shown && (
                 <Stack gap="xs">
                   {/* 이어지는 글 줄은 붙여 둔다 */}

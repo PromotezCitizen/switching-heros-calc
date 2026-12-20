@@ -1,29 +1,27 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Stack, Table, Text, Title } from '@mantine/core';
+import { Stack, Table, Text } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { statLabel, type StatDescriptions } from '@/calc/statText';
 import type { CalcValues } from '@/calc/types';
 import { valuesWithLoadout } from '@/cardOptimizer/loadout';
 import type { StatTables } from '@/data/statTables';
-import { allocationFromValues, chancesOfAllocation } from '@/masteryOptimizer/evaluate';
+import { chancesOfAllocation } from '@/masteryOptimizer/evaluate';
 import type { Allocation } from '@/masteryOptimizer/rules';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { averageItemLevel, artifactUniqueItems } from '@/uniqueOptimizer/artifactUniqueSlots';
 import type { UniquePick } from '@/uniqueOptimizer/runUniqueRecommendation';
-import {
-  UNIQUE_CANDIDATES,
-  applyLoadout,
-  artifactAssignment,
-  baseValues,
-  uniqueResources,
-} from '@/uniqueOptimizer/uniqueLoadout';
+import { UNIQUE_CANDIDATES, applyLoadout, baseValues, uniqueResources } from '@/uniqueOptimizer/uniqueLoadout';
 
 const { UNIQUE_CHANCE_DECIMALS } = CONSTS.display;
 const SLOT_VALUE_DECIMALS = 2;
-const ITEM_JOINER = ', ';
-const TABLE_MIN_WIDTH = 280;
+const GRADE_JOINER = ', ';
+const EMPTY = '-';
+/** 표 한 열의 폭 (px): 이름 열과 확률 열 모두 같다 */
+const COLUMN_WIDTH = 120;
+/** 열 수 = 이름 열 + 확률 5종 */
+const COLUMN_COUNT = UNIQUE_CANDIDATES.length + 1;
 
 interface Props {
   /** 특성 대상 묶음의 프리셋 칸 (특성 추천과 같은 입력) */
@@ -31,8 +29,8 @@ interface Props {
   tables: StatTables;
   descriptions: StatDescriptions;
   inputs: OptimizerInputs;
-  /** 추천한 유니크 옵션 배치와 그때의 지금 배치 */
-  pick: UniquePick;
+  /** 유니크까지 돌린 결과면 추천한 유니크 옵션 배치. 없으면 지금 유니크 칸 그대로 */
+  pick?: UniquePick;
   /** 추천한 특성 배분 (추천 뒤 확률을 셀 때) */
   allocation: Allocation;
 }
@@ -42,8 +40,8 @@ function formatChance(value: number | undefined): string {
 }
 
 /**
- * 특성 추천을 "유니크까지" 돌린 결과의 유니크 옵션 부분 (보기 전용): 확률별 지금, 추천 뒤 확률,
- * 아티팩트 장비마다 달 옵션, 전승된 능력 칸마다 달 옵션
+ * 특성 추천 결과의 확률 표 (보기 전용): 열 = 확률 5종, 줄 = 추천 뒤 확률.
+ * "유니크까지" 결과면 장비 유니크 칸 수, 전승 능력 칸 수 줄과 자원 요약을 더한다
  */
 function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allocation }: Props) {
   const { t: translate } = useTranslation();
@@ -52,123 +50,110 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
   // 특성 추천과 같이 카드는 비운다
   const noCardValues = useMemo(() => valuesWithLoadout(calcValues, tables, []), [calcValues, tables]);
   const items = useMemo(() => artifactUniqueItems(calcValues) ?? [], [calcValues]);
+  // 추천 특성 배분 (유니크까지면 추천 배치도) 을 넣은 확률
   const chances = useMemo(() => {
-    if (!resources) return null;
-    const recommended = applyLoadout(baseValues(noCardValues, resources), resources, pick.loadout);
-    const current = allocationFromValues(noCardValues, traits);
-    return {
-      now: chancesOfAllocation(noCardValues, traits, tables, current, inputs.target, inputs.damage),
-      after: chancesOfAllocation(recommended, traits, tables, allocation, inputs.target, inputs.damage),
-    };
+    const values =
+      pick && resources ? applyLoadout(baseValues(noCardValues, resources), resources, pick.loadout) : noCardValues;
+    return chancesOfAllocation(values, traits, tables, allocation, inputs.target, inputs.damage);
   }, [resources, noCardValues, traits, tables, pick, allocation, inputs]);
-  const assignment = useMemo(
-    () => (resources ? artifactAssignment(pick.loadout.artifact, resources.itemSlotCounts) : null),
-    [resources, pick],
-  );
-  if (!resources) return null;
+  // 전승 능력: 옵션마다 칸 수, 등급이 섞이면 등급별 칸 수
+  const inheritCells = useMemo(() => {
+    const byStat = new Map<string, Map<string, number>>();
+    if (pick && resources) {
+      resources.inheritSlots.forEach((slot, position) => {
+        const stat = pick.loadout.inherit[position] ?? '';
+        if (!stat) return;
+        const grades = byStat.get(stat) ?? new Map<string, number>();
+        grades.set(slot.grade, (grades.get(slot.grade) ?? 0) + 1);
+        byStat.set(stat, grades);
+      });
+    }
+    return byStat;
+  }, [resources, pick]);
 
   const optionName = (stat: string): string =>
-    stat ? translate(`calc.summary.rows.${stat}`, { defaultValue: statLabel(descriptions, stat) }) : '-';
+    translate(`calc.summary.rows.${stat}`, { defaultValue: statLabel(descriptions, stat) });
+  const slotText = (count: number): string =>
+    count > 0 ? translate('optimizer.unique.slots', { count, defaultValue: `${count}칸` }) : EMPTY;
+  const inheritText = (stat: string): string => {
+    const grades = inheritCells.get(stat);
+    if (!grades) return EMPTY;
+    const total = [...grades.values()].reduce((sum, count) => sum + count, 0);
+    if (grades.size === 1) return slotText(total);
+    return `${slotText(total)} (${[...grades].map(([grade, count]) => `${grade} ${count}`).join(GRADE_JOINER)})`;
+  };
+  const showUnique = Boolean(pick && resources);
 
   return (
-    <Stack gap="sm">
-      <Title order={4}>{translate('optimizer.unique.title')}</Title>
-      <Text size="sm">
-        {translate('optimizer.unique.resources', {
-          slots: resources.itemSlotCounts.reduce((sum, count) => sum + count, 0),
-          items: resources.itemSlotCounts.filter((count) => count > 0).length,
-          level: averageItemLevel(items).toLocaleString('ko-KR'),
-          value: resources.slotValue.toFixed(SLOT_VALUE_DECIMALS),
-          inherit: resources.inheritSlots.length,
-        })}
-      </Text>
-      {chances && (
-        <Table.ScrollContainer minWidth={TABLE_MIN_WIDTH}>
-          <Table striped withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{translate('optimizer.unique.chance')}</Table.Th>
-                <Table.Th>{translate('optimizer.unique.now')}</Table.Th>
-                <Table.Th>{translate('optimizer.unique.after')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
+    <Stack gap={4}>
+      {showUnique && (
+        <Text fw={600} size="sm">
+          {translate('optimizer.unique.title')}
+        </Text>
+      )}
+      {/* 내용만큼만 차지하는 작은 표 */}
+      <Table.ScrollContainer minWidth={0}>
+        <Table
+          withTableBorder
+          withColumnBorders
+          fz="sm"
+          w={COLUMN_WIDTH * COLUMN_COUNT}
+          verticalSpacing="xs"
+          horizontalSpacing="md"
+          style={{ tableLayout: 'fixed' }}
+        >
+          {/* 열마다 같은 폭 */}
+          <colgroup>
+            {Array.from({ length: COLUMN_COUNT }, (_, index) => (
+              <col key={index} style={{ width: COLUMN_WIDTH }} />
+            ))}
+          </colgroup>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th />
               {UNIQUE_CANDIDATES.map((chance) => (
-                <Table.Tr key={chance}>
-                  <Table.Td>{optionName(chance)}</Table.Td>
-                  <Table.Td>{formatChance(chances.now[chance])}%</Table.Td>
-                  <Table.Td fw={600}>{formatChance(chances.after[chance])}%</Table.Td>
-                </Table.Tr>
+                <Table.Th key={chance}>{optionName(chance)}</Table.Th>
               ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      )}
-      <Text fw={600}>{translate('optimizer.unique.artifactTitle')}</Text>
-      <Text size="sm">
-        {UNIQUE_CANDIDATES.filter((chance) => (pick.loadout.artifact[chance] ?? 0) > 0)
-          .map((chance) =>
-            translate('optimizer.unique.slotCount', { name: optionName(chance), count: pick.loadout.artifact[chance] }),
-          )
-          .join(ITEM_JOINER) || '-'}
-      </Text>
-      {assignment && (
-        <Table.ScrollContainer minWidth={TABLE_MIN_WIDTH}>
-          <Table striped withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{translate('optimizer.unique.item')}</Table.Th>
-                <Table.Th>{translate('optimizer.unique.now')}</Table.Th>
-                <Table.Th>{translate('optimizer.unique.after')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {assignment.map((stats, index) => (
-                <Table.Tr key={index}>
-                  <Table.Td>{translate('optimizer.unique.itemNumber', { number: index + 1 })}</Table.Td>
-                  <Table.Td>
-                    {(items[index]?.slots ?? []).map((slot) => optionName(slot.stat)).join(ITEM_JOINER) || '-'}
-                  </Table.Td>
-                  <Table.Td>{stats.map(optionName).join(ITEM_JOINER) || '-'}</Table.Td>
-                </Table.Tr>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            <Table.Tr>
+              <Table.Th>{translate('optimizer.unique.chance')}</Table.Th>
+              {UNIQUE_CANDIDATES.map((chance) => (
+                <Table.Td key={chance} fw={700}>
+                  {formatChance(chances[chance])}%
+                </Table.Td>
               ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      )}
-      <Text fw={600}>{translate('optimizer.unique.inheritTitle')}</Text>
-      {resources.inheritSlots.length > 0 ? (
-        <Table.ScrollContainer minWidth={TABLE_MIN_WIDTH}>
-          <Table striped withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{translate('optimizer.unique.inheritSlot')}</Table.Th>
-                <Table.Th>{translate('optimizer.unique.now')}</Table.Th>
-                <Table.Th>{translate('optimizer.unique.after')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {resources.inheritSlots.map((slot, position) => {
-                const stat = pick.loadout.inherit[position] ?? '';
-                const value = resources.inheritValues[slot.grade]?.[stat];
-                return (
-                  <Table.Tr key={slot.index}>
-                    <Table.Td>
-                      {translate('optimizer.unique.inheritSlotName', { number: slot.index, grade: slot.grade })}
-                    </Table.Td>
-                    <Table.Td>{optionName(pick.current.inherit[position] ?? '')}</Table.Td>
-                    <Table.Td>
-                      {optionName(stat)}
-                      {value !== undefined ? ` ${value.toLocaleString('ko-KR')}%` : ''}
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      ) : (
-        <Text size="sm">{translate('optimizer.unique.inheritNone')}</Text>
+            </Table.Tr>
+            {showUnique && pick && (
+              <>
+                <Table.Tr>
+                  <Table.Th>{translate('optimizer.unique.artifactRow', { defaultValue: '장비 유니크' })}</Table.Th>
+                  {UNIQUE_CANDIDATES.map((chance) => (
+                    <Table.Td key={chance}>{slotText(pick.loadout.artifact[chance] ?? 0)}</Table.Td>
+                  ))}
+                </Table.Tr>
+                <Table.Tr>
+                  <Table.Th>{translate('optimizer.unique.inheritRow', { defaultValue: '전승 능력' })}</Table.Th>
+                  {UNIQUE_CANDIDATES.map((chance) => (
+                    <Table.Td key={chance}>{inheritText(chance)}</Table.Td>
+                  ))}
+                </Table.Tr>
+              </>
+            )}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+      {showUnique && resources && (
+        <Text size="xs">
+          {translate('optimizer.unique.resources', {
+            slots: resources.itemSlotCounts.reduce((sum, count) => sum + count, 0),
+            items: resources.itemSlotCounts.filter((count) => count > 0).length,
+            level: averageItemLevel(items).toLocaleString('ko-KR'),
+            value: resources.slotValue.toFixed(SLOT_VALUE_DECIMALS),
+            inherit: resources.inheritSlots.length,
+          })}
+        </Text>
       )}
     </Stack>
   );

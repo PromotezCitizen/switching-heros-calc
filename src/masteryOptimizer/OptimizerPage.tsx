@@ -524,7 +524,7 @@ export default function OptimizerPage() {
                       })}
                     </Text>
                   </Stack>
-                  {shown.unique && tables.status === 'ready' && masteryInputs && (
+                  {tables.status === 'ready' && masteryInputs && (
                     <UniqueResultView
                       calcValues={masteryCalcValues}
                       tables={tables.data}

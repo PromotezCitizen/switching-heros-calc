@@ -13,6 +13,7 @@ export const CALC_TAB_GROUPS: { id: string; tabIds: string[] }[] = [
   { id: 'equipment', tabIds: ['artifact', 'weapon', 'skill', 'soulForge'] },
   { id: 'card', tabIds: ['card'] },
   { id: 'pet', tabIds: ['pet'] },
+  { id: 'fairyGear', tabIds: ['fairyGear'] },
   // 피규어는 따로 한 탭 (전용 · 공용 108개 전부)
   { id: 'figure', tabIds: ['figure'] },
   {

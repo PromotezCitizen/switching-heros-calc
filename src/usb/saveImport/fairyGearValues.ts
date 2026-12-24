@@ -1,7 +1,7 @@
 /**
  * 저장 데이터 Equip 의 가호 → 보유 가호 (공통 입력 한 칸) 와 장착한 가호 (프리셋마다 다를 수 있는 계산기 칸).
  * 보유 형식: `가호번호:성장 단계;다음 가호` (성장 단계 = 그 가호의 시작 등급 0성부터 센 순서, 0 부터)
- * 장착 형식: `가호번호,가호번호,…` (장착 순서)
+ * 장착 형식: `가호번호,가호번호,…` (장착 순서, 화면에서 비운 칸은 빈 글)
  */
 import { readDictionary, type SaveDictionary } from '@/usb/saveImport/saveDictionary';
 
@@ -29,9 +29,19 @@ export interface OwnedFairyGear {
 
 export function ownedFairyGearText(equip: FairyGearSave): string {
   if (!equip.fairyBlessingDataDic) return '';
-  return [...readDictionary(equip.fairyBlessingDataDic).values()]
-    .sort((left, right) => left.fairyBlessingId - right.fairyBlessingId)
-    .map((gear) => `${gear.fairyBlessingId}${LEVEL_SEPARATOR}${gear.lv}`)
+  return formatOwnedFairyGear(
+    [...readDictionary(equip.fairyBlessingDataDic).values()].map((gear) => ({
+      gearId: String(gear.fairyBlessingId),
+      level: gear.lv,
+    })),
+  );
+}
+
+/** 보유 가호 목록 → 저장 글 (가호 번호 순) */
+export function formatOwnedFairyGear(owned: OwnedFairyGear[]): string {
+  return [...owned]
+    .sort((left, right) => Number(left.gearId) - Number(right.gearId))
+    .map((gear) => gear.gearId + LEVEL_SEPARATOR + gear.level)
     .join(GEAR_SEPARATOR);
 }
 
@@ -54,5 +64,16 @@ export function equippedFairyGearText(equip: FairyGearSave, presetKey: number): 
 }
 
 export function parseEquippedFairyGear(text: string | undefined): string[] {
-  return text ? text.split(SLOT_SEPARATOR) : [];
+  return text ? text.split(SLOT_SEPARATOR).filter((gearId) => gearId !== '') : [];
+}
+
+/** 장착 글 → 칸마다 가호 번호 (빈 칸은 빈 글) */
+export function equippedFairyGearSlots(text: string | undefined, slotCount: number): string[] {
+  const slots = text ? text.split(SLOT_SEPARATOR) : [];
+  return Array.from({ length: slotCount }, (_, index) => slots[index] ?? '');
+}
+
+/** 칸마다 가호 번호 → 장착 글 (모두 비었으면 빈 글) */
+export function equippedFairyGearSlotsText(slots: string[]): string {
+  return slots.some((gearId) => gearId !== '') ? slots.join(SLOT_SEPARATOR) : '';
 }

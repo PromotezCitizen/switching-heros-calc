@@ -1,11 +1,11 @@
 /**
- * 저장 데이터 Equip 의 가호 → 보유 가호 (공통 입력 한 칸) 와 장착한 가호 (프리셋마다 다를 수 있는 계산기 칸).
+ * 저장 데이터 Equip 의 가호 → 보유 가호와 장착한 가호 (둘 다 계산기 칸: 샌드박스는 따로 갖고, 보유는 게임 프리셋끼리 같다).
  * 보유 형식: `가호번호:성장 단계;다음 가호` (성장 단계 = 그 가호의 시작 등급 0성부터 센 순서, 0 부터)
  * 장착 형식: `가호번호,가호번호,…` (장착 순서, 화면에서 비운 칸은 빈 글)
  */
 import { readDictionary, type SaveDictionary } from '@/usb/saveImport/saveDictionary';
 
-export const OWNED_FAIRY_GEAR_KEY = 'account.fairyGearOwned';
+export const OWNED_FAIRY_GEAR_FIELD = 'fairyGearOwned';
 export const EQUIPPED_FAIRY_GEAR_FIELD = 'fairyGearEquipped';
 const GEAR_SEPARATOR = ';';
 const LEVEL_SEPARATOR = ':';

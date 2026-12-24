@@ -8,11 +8,12 @@ import { CONSTS } from '@/CONSTS';
 import { tableRows, type TableRow } from '@/data/statTables';
 import IconPicker, { PickerImage } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import { unique } from '@/calc/sources/heroWeaponCardPet/shared';
+import { CALC_KEY_PREFIX } from '@/calc/storeKeys';
 import type { TabPanelProps } from '@/calc/types';
 import { useCalcStore } from '@/store/useCalcStore';
 import {
   EQUIPPED_FAIRY_GEAR_FIELD,
-  OWNED_FAIRY_GEAR_KEY,
+  OWNED_FAIRY_GEAR_FIELD,
   equippedFairyGearSlots,
   equippedFairyGearSlotsText,
   formatOwnedFairyGear,
@@ -123,22 +124,22 @@ export default function FairyGearPanel({ values, setValue, tables }: TabPanelPro
     return [...byId.values()];
   }, [tables]);
 
-  // 보유 가호는 프리셋과 상관없는 계정 공통 값
-  const ownedText = useCalcStore((state) => state.values[OWNED_FAIRY_GEAR_KEY] ?? '');
+  const ownedText = values[OWNED_FAIRY_GEAR_FIELD] ?? '';
   const levels = useMemo(
     () => new Map(parseOwnedFairyGear(ownedText).map((owned) => [owned.gearId, owned.level])),
     [ownedText],
   );
-  const changeOwned = useCallback((gearId: string, level: number | undefined) => {
-    const store = useCalcStore.getState();
-    const others = parseOwnedFairyGear(store.values[OWNED_FAIRY_GEAR_KEY] ?? '').filter(
-      (owned) => owned.gearId !== gearId,
-    );
-    store.setValue(
-      OWNED_FAIRY_GEAR_KEY,
-      formatOwnedFairyGear(level === undefined ? others : [...others, { gearId, level }]),
-    );
-  }, []);
+  const changeOwned = useCallback(
+    (gearId: string, level: number | undefined) => {
+      const current = useCalcStore.getState().values[CALC_KEY_PREFIX + OWNED_FAIRY_GEAR_FIELD] ?? '';
+      const others = parseOwnedFairyGear(current).filter((owned) => owned.gearId !== gearId);
+      setValue(
+        OWNED_FAIRY_GEAR_FIELD,
+        formatOwnedFairyGear(level === undefined ? others : [...others, { gearId, level }]),
+      );
+    },
+    [setValue],
+  );
 
   const slots = equippedFairyGearSlots(values[EQUIPPED_FAIRY_GEAR_FIELD], SLOT_COUNT);
   const pickSlot = (index: number, gearId: string) =>

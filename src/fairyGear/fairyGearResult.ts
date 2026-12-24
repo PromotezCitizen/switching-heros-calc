@@ -7,6 +7,7 @@ import { criticalStatsOf } from '@/fairyGear/criticalStats';
 import { fairyGears, fairyLoadout, recommendFairyGear } from '@/fairyGear/recommendFairyGear';
 import {
   EQUIPPED_FAIRY_GEAR_FIELD,
+  OWNED_FAIRY_GEAR_FIELD,
   parseEquippedFairyGear,
   parseOwnedFairyGear,
 } from '@/usb/saveImport/fairyGearValues';
@@ -42,9 +43,8 @@ export function runFairyGearRecommendation(
   calcValues: CalcValues,
   tables: StatTables,
   target: DamageTarget,
-  ownedText: string,
 ): StoredFairyGearResult | null {
-  const gears = fairyGears(tables, parseOwnedFairyGear(ownedText));
+  const gears = fairyGears(tables, parseOwnedFairyGear(calcValues[OWNED_FAIRY_GEAR_FIELD] ?? ''));
   if (gears.length === 0) return null;
   const unit = CONSTS.dpm.TARGETS[target].UNIT;
   const critical = criticalStatsOf(calcValues, tables, unit);

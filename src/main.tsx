@@ -7,6 +7,9 @@ import { BrowserRouter } from 'react-router-dom';
 import App from '@/App';
 import '@/i18n';
 import { theme } from '@/theme';
+import { moveOwnedFairyGear } from '@/usb/saveImport/moveOwnedFairyGear';
+
+moveOwnedFairyGear();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -36,7 +36,7 @@ import {
 import {
   EQUIPPED_FAIRY_GEAR_FIELD,
   equippedFairyGearText,
-  OWNED_FAIRY_GEAR_KEY,
+  OWNED_FAIRY_GEAR_FIELD,
   ownedFairyGearText,
   type FairyGearSave,
 } from '@/usb/saveImport/fairyGearValues';
@@ -298,7 +298,8 @@ export function importSave(files: SaveFiles, tables: StatTables, withPresets = t
     else values[key] = value;
   }
   if (unreadable.length > 0) notes.push(`읽지 못한 칸이 ${unreadable.length}개 있어서 비워 뒀어요`);
-  // 장착한 가호 (가호 추천의 비교 기준). 저장에 없으면 빈칸
+  // 보유 가호 (가호 추천의 후보) 와 장착한 가호 (비교 기준). 저장에 없으면 빈칸
+  values[OWNED_FAIRY_GEAR_FIELD] = attempt(() => ownedFairyGearText(files.Equip as FairyGearSave)) ?? '';
   values[EQUIPPED_FAIRY_GEAR_FIELD] =
     attempt(() => equippedFairyGearText(files.Equip as FairyGearSave, presetKey)) ?? '';
   // 프리셋: 이름이 있는 프리셋 전부와 콘텐츠가 쓰는 프리셋마다, 현재 프리셋과 다른 칸만
@@ -347,7 +348,5 @@ export function importSave(files: SaveFiles, tables: StatTables, withPresets = t
   });
   // 보유 카드 (최적 카드 추천의 후보)
   accountValues[OWNED_CARDS_KEY] = attempt(() => ownedCardsText(files.Card)) ?? '';
-  // 보유 가호 (가호 추천의 후보)
-  accountValues[OWNED_FAIRY_GEAR_KEY] = attempt(() => ownedFairyGearText(files.Equip as FairyGearSave)) ?? '';
   return { values, accountValues, notes };
 }

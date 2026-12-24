@@ -15,6 +15,7 @@ import { formatEfficiency } from '@/masteryOptimizer/formatEfficiency';
 import { useCalcStore } from '@/store/useCalcStore';
 import {
   EQUIPPED_FAIRY_GEAR_FIELD,
+  OWNED_FAIRY_GEAR_FIELD,
   parseEquippedFairyGear,
   parseOwnedFairyGear,
 } from '@/usb/saveImport/fairyGearValues';
@@ -32,8 +33,6 @@ interface Props {
   calcValues: CalcValues;
   tables: StatTables;
   target: DamageTarget;
-  /** 보유 가호 (usb/saveImport/fairyGearValues.ts 형식) */
-  ownedText: string;
   /** 일괄 계산이 도는 중이면 버튼을 잠근다 */
   externalLocked?: boolean;
 }
@@ -41,13 +40,14 @@ interface Props {
 const pointsOf = (gears: FairyGear[]): number => gears.reduce((sum, gear) => sum + gear.setPoint, 0);
 
 /** 가호 추천: 가진 가호 중 장착할 것. 버튼을 누르면 계산하고, 결과는 최적화 대상마다 저장한다 */
-export default function FairyGearSection({ calcValues, tables, target, ownedText, externalLocked = false }: Props) {
+export default function FairyGearSection({ calcValues, tables, target, externalLocked = false }: Props) {
   const { t: translate } = useTranslation();
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  const ownedText = calcValues[OWNED_FAIRY_GEAR_FIELD] ?? '';
   const gears = useMemo(() => fairyGears(tables, parseOwnedFairyGear(ownedText)), [tables, ownedText]);
   const storedText = useCalcStore((state) => state.values[fairyGearResultKey(target)]);
   const result = useMemo(() => parseFairyGearResult(storedText), [storedText]);
@@ -57,7 +57,7 @@ export default function FairyGearSection({ calcValues, tables, target, ownedText
     setFailure(null);
     timer.current = window.setTimeout(() => {
       try {
-        const next = runFairyGearRecommendation(calcValues, tables, target, ownedText);
+        const next = runFairyGearRecommendation(calcValues, tables, target);
         if (next) useCalcStore.getState().setValue(fairyGearResultKey(target), JSON.stringify(next));
       } catch (error) {
         setFailure(String(error));

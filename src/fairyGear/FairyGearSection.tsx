@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Badge, Box, Button, Card, LoadingOverlay, Paper, Stack, Text, Title } from '@mantine/core';
+import { Alert, Box, Button, Card, Group, LoadingOverlay, Paper, Stack, Text, Title } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
 import { PickerImage } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import type { CalcValues } from '@/calc/types';
-import HorizontalScrollRow from '@/components/HorizontalScrollRow';
+import AutoGrid from '@/components/AutoGrid';
 import type { StatTables } from '@/data/statTables';
 import type { DamageTarget } from '@/dpm/targetDamage';
 import FairySetCards from '@/fairyGear/FairySetCards';
@@ -20,12 +20,8 @@ import {
 } from '@/usb/saveImport/fairyGearValues';
 
 const { ATTRIBUTES, GEARS_PER_ATTRIBUTE, ICON_PREFIX } = CONSTS.fairyGear;
+const { CARD_MIN_WIDTH } = CONSTS.display;
 const { PICKER_BUTTON_IMAGE_SIZE } = CONSTS.heroWeaponCardPet.ui;
-const LIST_JOINER = ', ';
-/** 가호 칸 하나의 폭 (px): 가운데 그림과 모서리 표시가 겹치지 않는 폭. 10칸이 화면을 넘치면 가로 스크롤 */
-const GEAR_SLOT_WIDTH = 180;
-/** "새로 장착" 표시 위치 (모서리에서 px, 몬스터 카드의 "고정" 표시와 같다) */
-const BADGE_OFFSET = 6;
 /** 계산 중 덮개: 보여 줄 결과가 없을 때도 스피너가 보이는 최소 높이 (px) */
 const LOADING_MIN_HEIGHT = 120;
 /** 계산을 시작하기 전에 계산 중 표시가 먼저 그려지게 두는 시간 (ms) */
@@ -93,8 +89,6 @@ export default function FairyGearSection({ calcValues, tables, target, ownedText
       .sort((left, right) => right.points - left.points);
     return {
       recommended,
-      equippedIds,
-      removed: equipped.filter((gear) => !result.gearIds.includes(gear.gearId)),
       setStates,
     };
   }, [result, gears, equippedText, tables]);
@@ -140,32 +134,36 @@ export default function FairyGearSection({ calcValues, tables, target, ownedText
             {shown && (
               <Stack gap="xs">
                 <Title order={4}>{translate('optimizer.fairyGear.shownTitle')}</Title>
-                <HorizontalScrollRow itemWidth={GEAR_SLOT_WIDTH}>
-                  {shown.recommended.map((gear) => (
-                    <Card key={gear.gearId} withBorder padding="sm" h="100%">
-                      <Stack gap={4} align="center">
-                        <PickerImage path={ICON_PREFIX + gear.gearId} size={PICKER_BUTTON_IMAGE_SIZE} />
-                        <Text fw={600} size="sm" ta="center">
-                          {gearName(gear)}
+                {/* 속성마다 한 칸, 칸 안에 가호를 세로로. 칸 순서와 폭은 아래 세트 효과와 같다 */}
+                <AutoGrid minItemWidth={CARD_MIN_WIDTH.large} gap="var(--mantine-spacing-sm)">
+                  {shown.setStates.map((set) => (
+                    <Card key={set.attribute} withBorder padding="sm">
+                      <Stack gap="xs">
+                        <Text fw={700} ta="center">
+                          {translate(`optimizer.fairyGear.attributes.${set.attribute}`)}
                         </Text>
-                        <Text size="sm">
-                          {translate('optimizer.fairyGear.grade', { grade: gear.grade, star: gear.star })}
-                        </Text>
-                        <Text size="sm">{translate('optimizer.fairyGear.points', { points: gear.setPoint })}</Text>
-                        {!shown.equippedIds.includes(gear.gearId) && (
-                          <Badge size="sm" variant="light" pos="absolute" top={BADGE_OFFSET} right={BADGE_OFFSET}>
-                            {translate('optimizer.fairyGear.newBadge')}
-                          </Badge>
-                        )}
+                        {shown.recommended
+                          .filter((gear) => gear.attribute === set.attribute)
+                          .map((gear) => (
+                            <Group key={gear.gearId} gap="sm" wrap="nowrap">
+                              <PickerImage path={ICON_PREFIX + gear.gearId} size={PICKER_BUTTON_IMAGE_SIZE} />
+                              <Stack gap={0}>
+                                <Text fw={600} size="sm">
+                                  {gearName(gear)}
+                                </Text>
+                                <Text size="sm">
+                                  {translate('optimizer.fairyGear.grade', { grade: gear.grade, star: gear.star })}
+                                </Text>
+                                <Text size="sm">
+                                  {translate('optimizer.fairyGear.points', { points: gear.setPoint })}
+                                </Text>
+                              </Stack>
+                            </Group>
+                          ))}
                       </Stack>
                     </Card>
                   ))}
-                </HorizontalScrollRow>
-                {shown.removed.length > 0 && (
-                  <Text size="sm">
-                    {translate('optimizer.fairyGear.removed', { list: shown.removed.map(gearName).join(LIST_JOINER) })}
-                  </Text>
-                )}
+                </AutoGrid>
                 <Title order={4}>{translate('optimizer.fairyGear.setTitle')}</Title>
                 <FairySetCards setStates={shown.setStates} />
               </Stack>

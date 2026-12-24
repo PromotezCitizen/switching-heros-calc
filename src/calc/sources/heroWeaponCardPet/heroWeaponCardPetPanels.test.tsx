@@ -6,6 +6,8 @@ import cardText from '@public/data/tables/Card.json?raw';
 import characterText from '@public/data/tables/Character.json?raw';
 import contentMissionText from '@public/data/tables/ContentMission.json?raw';
 import diceOptionText from '@public/data/tables/DiceOption.json?raw';
+import fairyBlessingText from '@public/data/tables/FairyBlessing.json?raw';
+import fairySetText from '@public/data/tables/FairySet.json?raw';
 import libraryText from '@public/data/tables/Library.json?raw';
 import petText from '@public/data/tables/Pet.json?raw';
 import soulForgeText from '@public/data/tables/SoulForge.json?raw';
@@ -29,6 +31,8 @@ const tables: StatTables = Object.fromEntries(
     Character: characterText,
     ContentMission: contentMissionText,
     DiceOption: diceOptionText,
+    FairyBlessing: fairyBlessingText,
+    FairySet: fairySetText,
     Library: libraryText,
     Pet: petText,
     SoulForge: soulForgeText,

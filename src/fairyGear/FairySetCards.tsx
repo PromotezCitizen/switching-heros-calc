@@ -3,24 +3,11 @@ import { Card, Group, Stack, Text } from '@mantine/core';
 import { PickerImage } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import AutoGrid from '@/components/AutoGrid';
 import { CONSTS } from '@/CONSTS';
-import wiki from '@/i18n/wiki.ko.json';
+import { fairySetText } from '@/fairyGear/fairySetTexts';
 
 const { CARD_MIN_WIDTH } = CONSTS.display;
 const { ICON_PREFIX } = CONSTS.fairyGear;
 const { CARD_ICON_SIZE, UNUSED_OPACITY } = CONSTS.heroWeaponCardPet.ui;
-/** 위키 "가호 세트 효과" 의 속성별 표 (제목 = `속성: 직업`, 줄 = 단계, 세트 포인트, 효과) */
-const EFFECT_SECTION_TITLE = '가호 세트 효과';
-const TITLE_SEPARATOR = ':';
-
-interface EffectTable {
-  title: string;
-  rows: string[][];
-}
-
-const EFFECT_TABLES: EffectTable[] =
-  (wiki.terms as { sections?: { title: string; tables?: EffectTable[] }[] }[])
-    .flatMap((term) => term.sections ?? [])
-    .find((section) => section.title === EFFECT_SECTION_TITLE)?.tables ?? [];
 
 export interface FairySetState {
   attribute: string;
@@ -40,7 +27,7 @@ export default function FairySetCards({ setStates }: { setStates: FairySetState[
     <AutoGrid minItemWidth={CARD_MIN_WIDTH.large} gap="var(--mantine-spacing-sm)">
       {setStates.map((set) => {
         const name = translate(`optimizer.fairyGear.attributes.${set.attribute}`);
-        const effects = EFFECT_TABLES.find((table) => table.title.startsWith(name + TITLE_SEPARATOR));
+        const effects = fairySetText(name);
         return (
           <Card key={set.attribute} withBorder padding="sm">
             <Stack gap={4}>

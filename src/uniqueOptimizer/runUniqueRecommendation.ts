@@ -1,18 +1,25 @@
 /**
  * 유니크 옵션 추천 (대상 하나): 아티팩트 유니크 옵션 칸, 전승된 능력 칸, 특성 포인트를 함께 고른다.
- * 1. 빠른 선별: 지금 특성 배분으로 배치를 재며 칸을 옮긴다 (searchUniqueLoadouts)
- * 2. 최종: 선별 상위 배치마다 특성 추천 (runMasteryRecommendation) 을 돌려 효율이 가장 높은 배치와 특성 배분을 고른다
+ * 1. 빠른 선별: 배치를 재며 칸을 옮긴다 (searchUniqueLoadouts). 배치마다 지금 특성 배분과, 확률에 맞춰 얼티밋을 바꾼 배분
+ *    (makeScreenAllocation) 중 효율이 높은 쪽으로 잰다
+ * 2. 최종: 선별 상위 배치마다 그 배분에서 출발해 특성 추천 (runMasteryRecommendation) 을 돌려 효율이 가장 높은 배치와 특성 배분을 고른다
  * 비교 기준은 지금 계정 그대로 (지금 칸 값, 지금 특성 배분, 카드는 비움) 의 효율
  */
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import type { CalcValues } from '@/calc/types';
 import { valuesWithLoadout } from '@/cardOptimizer/loadout';
 import type { StatTables } from '@/data/statTables';
-import { allocationFromValues, evaluateOneCastEach } from '@/masteryOptimizer/evaluate';
+import {
+  allocationFromValues,
+  chancesOfAllocation,
+  evaluateOneCastEach,
+  valuesWithAllocation,
+} from '@/masteryOptimizer/evaluate';
 import type { RecommendProgress } from '@/masteryOptimizer/recommend';
 import type { Allocation } from '@/masteryOptimizer/rules';
-import { runMasteryRecommendation } from '@/masteryOptimizer/runRecommendation';
+import { formationPolicyFor, runMasteryRecommendation } from '@/masteryOptimizer/runRecommendation';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
+import { makeScreenAllocation } from '@/uniqueOptimizer/screenAllocation';
 import {
   applyLoadout,
   baseValues,
@@ -20,7 +27,7 @@ import {
   uniqueResources,
   type UniqueLoadout,
 } from '@/uniqueOptimizer/uniqueLoadout';
-import { searchUniqueLoadouts, type ScoredLoadout } from '@/uniqueOptimizer/uniqueSearch';
+import { loadoutKey, searchUniqueLoadouts, type ScoredLoadout } from '@/uniqueOptimizer/uniqueSearch';
 
 /** 특성 추천까지 돌려 보는 선별 상위 배치 수 */
 export const FINAL_CANDIDATES = 3;
@@ -78,19 +85,40 @@ export function runUniqueRecommendation(
   const baseEfficiency = evaluateValues(noCardValues, allocation);
   const screenBase = baseValues(noCardValues, resources);
   const current = currentLoadout(values, resources);
+  const screenAllocation = makeScreenAllocation({
+    traits,
+    allocation,
+    evaluate: (at) => evaluateValues(noCardValues, at),
+    userLevel: inputs.userLevel,
+    ignored: formationPolicyFor(noCardValues, traits, tables, inputs.target).ignored,
+  });
+  // 배치 → 그 배치를 잰 배분 (특성 추천의 출발점)
+  const screened = new Map<string, Allocation>();
+  const evaluateLoadout = (loadout: UniqueLoadout): number => {
+    const loadoutValues = applyLoadout(screenBase, resources, loadout);
+    const efficiency = evaluateValues(loadoutValues, allocation);
+    const swapped = screenAllocation(
+      chancesOfAllocation(loadoutValues, traits, tables, allocation, inputs.target, inputs.damage),
+    );
+    const swappedEfficiency = swapped === allocation ? -Infinity : evaluateValues(loadoutValues, swapped);
+    screened.set(loadoutKey(loadout), swappedEfficiency > efficiency ? swapped : allocation);
+    return Math.max(efficiency, swappedEfficiency);
+  };
   const screen = searchUniqueLoadouts({
     resources,
     current,
     keep: finalCandidates,
     maxEvaluations: maxScreenEvaluations,
-    evaluate: (loadout) => evaluateValues(applyLoadout(screenBase, resources, loadout), allocation),
+    evaluate: evaluateLoadout,
     onProgress: ({ evaluations, best }) => onProgress?.({ phase: 'screen', evaluations, efficiency: best.efficiency }),
   });
   if (screen.top.length === 0) throw new Error('noLoadout');
   const fullBase = baseValues(values, resources);
   const finalists = screen.top.map((scored, index) => {
-    if (skipTraits) return { ...scored, recommended: scored.efficiency, allocation };
-    const result = runMasteryRecommendation(applyLoadout(fullBase, resources, scored.loadout), tables, inputs, {
+    const from = screened.get(loadoutKey(scored.loadout)) ?? allocation;
+    if (skipTraits) return { ...scored, recommended: scored.efficiency, allocation: from };
+    const loadoutValues = valuesWithAllocation(applyLoadout(fullBase, resources, scored.loadout), traits, from);
+    const result = runMasteryRecommendation(loadoutValues, tables, inputs, {
       onProgress: (progress) =>
         onProgress?.({ phase: 'traits', candidate: index + 1, candidates: screen.top.length, progress }),
     });

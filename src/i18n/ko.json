@@ -521,22 +521,25 @@
     "batch": {
       "masteryChip": "{{unit}}",
       "start": {
-        "all": "일괄 계산 (특성 → 카드)",
+        "all": "일괄 계산 (특성 → 카드 → 가호)",
         "mastery": "특성만 일괄 계산",
-        "cards": "몬스터 카드만 일괄 계산"
+        "cards": "몬스터 카드만 일괄 계산",
+        "fairyGear": "가호만 계산"
       },
       "title": "전부 한 번에",
       "stop": "일괄 계산 멈추기",
-      "help": "특성 추천 {{mastery}}번을 먼저, 끝나면 몬스터 카드 추천 {{cards}}번을 하나씩 차례로 계산해 콘텐츠마다 저장해요. '특성만', '몬스터 카드만' 은 그쪽만 계산하고, 다른 쪽 저장 결과는 그대로 둬요.",
+      "help": "특성 추천 {{mastery}}번을 먼저, 끝나면 몬스터 카드 추천 {{cards}}번, 가호 추천 {{fairyGear}}번을 하나씩 차례로 계산해 콘텐츠마다 저장해요. '특성만', '몬스터 카드만', '가호만' 은 그쪽만 계산하고, 다른 쪽 저장 결과는 그대로 둬요.",
       "running": {
-        "all": "일괄 계산 중… 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}, 계산 중: {{targets}}",
+        "all": "일괄 계산 중… 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}, 가호 {{fairyGearDone}}/{{fairyGear}}, 계산 중: {{targets}}",
         "mastery": "특성만 일괄 계산 중… {{masteryDone}}/{{mastery}}, 계산 중: {{targets}}",
-        "cards": "몬스터 카드만 일괄 계산 중… {{cardsDone}}/{{cards}}, 계산 중: {{targets}}"
+        "cards": "몬스터 카드만 일괄 계산 중… {{cardsDone}}/{{cards}}, 계산 중: {{targets}}",
+        "fairyGear": "가호만 계산 중… {{fairyGearDone}}/{{fairyGear}}, 계산 중: {{targets}}"
       },
       "done": {
-        "all": "일괄 계산 끝: 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}",
+        "all": "일괄 계산 끝: 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}, 가호 {{fairyGearDone}}/{{fairyGear}}",
         "mastery": "특성만 일괄 계산 끝: {{masteryDone}}/{{mastery}}",
-        "cards": "몬스터 카드만 일괄 계산 끝: {{cardsDone}}/{{cards}}"
+        "cards": "몬스터 카드만 일괄 계산 끝: {{cardsDone}}/{{cards}}",
+        "fairyGear": "가호만 계산 끝: {{fairyGearDone}}/{{fairyGear}}"
       },
       "failed": "계산하지 못한 대상: {{list}}",
       "pick": {
@@ -588,6 +591,30 @@
       "lockedGain": "{{count}}장 열리면 대미지 {{gain}}배 (지금보다)",
       "shownTitle": "추천 편성 (몬스터 카드 화면)",
       "shownHelp": "몬스터 카드 화면과 같아요. 여기는 추천 결과를 보기만 하는 화면이라 값을 바꿔도 반영되지 않아요."
+    },
+    "fairyGear": {
+      "title": "추천 가호",
+      "help": "가진 가호 중 어떤 것을 끼울지 세트 효과로 골라요. 가호 효과는 모두 발동하고 끝까지 중첩된 것으로 계산해요. 슈프림 치명타는 확률을 주는 피규어가 있을 때만 확률만큼 평균으로 넣어요. 장착 옵션과 지진, 유성우, 역병, 파멸 피해는 넣지 않아요.",
+      "noOwned": "보유 가호 정보가 없어요. 세이브를 다시 불러와주세요.",
+      "shownTitle": "추천 장착",
+      "setTitle": "세트 효과",
+      "newBadge": "새로 장착",
+      "removed": "뺄 가호: {{list}}",
+      "attributes": {
+        "Fire": "불",
+        "Water": "물",
+        "Earth": "땅",
+        "Grass": "풀",
+        "Wind": "바람",
+        "Dark": "어둠"
+      },
+      "grade": "{{grade}} {{star}}성",
+      "points": "{{points}}포인트",
+      "tier": "{{stage}}단계 ({{points}}포인트)",
+      "currentSet": "지금 장착: {{points}}포인트, {{stage}}단계",
+      "currentSetNone": "지금 장착: 없음",
+      "fullName": "{{attribute}}의 가호 {{number}}번",
+      "set": "{{points}}포인트, {{stage}}단계"
     },
     "changeTrait": "특성",
     "changeEffect": "효과",

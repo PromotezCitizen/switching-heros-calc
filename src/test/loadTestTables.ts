@@ -19,6 +19,8 @@ import coreMasteryTable from '@public/data/tables/CoreMastery.json';
 import costumeTable from '@public/data/tables/Costume.json';
 import diaryStatTable from '@public/data/tables/DiaryStat.json';
 import diceOptionTable from '@public/data/tables/DiceOption.json';
+import fairyBlessingTable from '@public/data/tables/FairyBlessing.json';
+import fairySetTable from '@public/data/tables/FairySet.json';
 import figureStatTable from '@public/data/tables/FigureStat.json';
 import frameTable from '@public/data/tables/Frame.json';
 import coinPowerTable from '@public/data/tables/CoinPower.json';
@@ -69,6 +71,8 @@ export function loadTestTables(): StatTables {
     Costume: costumeTable,
     DiaryStat: diaryStatTable,
     DiceOption: diceOptionTable,
+    FairyBlessing: fairyBlessingTable,
+    FairySet: fairySetTable,
     FigureStat: figureStatTable,
     Frame: frameTable,
     CoinPower: coinPowerTable,

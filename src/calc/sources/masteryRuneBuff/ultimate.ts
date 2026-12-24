@@ -2,7 +2,8 @@
  * 얼티밋 특성 줄: "_pow_스탯_장착 펫 속성 수 / 편성 히어로 성별·속성 수 / 장착 스킬 종류 수" = × 값^개수,
  * "_per_스탯_HaveCostumeCnt" = 값 × 보유 코스튬 수, "_per_스탯_던전 기록" = 값 × 클리어 단계,
  * "_per_스탯_TargetUnit*" = 1슬롯 히어로 전투 특화가 같을 때 그 스탯, 개수 조건이 없는 "_per_스탯" = 그 스탯 줄.
- * 같은 스탯의 얼티밋 (이름 뒤에 2 가 붙은 짝) 은 값을 먼저 더해 줄 하나로 만든다: (값1 + 값2)^개수, (값1 + 값2)%.
+ * 같은 스탯의 얼티밋 (이름 뒤에 2 가 붙은 짝) 은 "_pow_" 면 값을 먼저 더해 줄 하나로 만들고 ((값1 + 값2)^개수),
+ * "_per_" 면 특성마다 줄을 따로 만들어 서로 곱한다 ((1 + 값1%) × (1 + 값2%)).
  * 확률 150%·200% 초과 얼티밋은 버프 탭 (chances.ts chanceUltimateLines) 이 만든다.
  * 아티팩트 유니크 옵션 수·스킬 문양 수 등 개수나 조건을 모르는 얼티밋은 줄 대신 이름만 돌려준다.
  * 기존 stat-calc.html equippedPetCounts·ultimateLines (755~785), renderEquipCounts 개수 부분 (404~429).
@@ -217,14 +218,15 @@ export function skippedUltimateNames(values: CalcValues, masteryTable: RawTable,
     .map((trait) => traitName(trait, sourceLabel));
 }
 
-/** 찍은 얼티밋을 스탯 이름별로 묶는다 (처음 나온 순서) */
-function learnedUltimatesByStat(values: CalcValues, masteryTable: RawTable): MasteryTrait[][] {
+/** 찍은 얼티밋을 줄 하나로 만들 묶음으로 나눈다 (처음 나온 순서): 같은 스탯의 "_pow_" 는 한 묶음, 나머지는 하나씩 */
+function learnedUltimateGroups(values: CalcValues, masteryTable: RawTable): MasteryTrait[][] {
   const groups = new Map<string, MasteryTrait[]>();
   for (const trait of masteryTraits(masteryTable)) {
     if (!trait.ultimate || !(masteryLevel(values, trait) > 0)) continue;
-    const group = groups.get(trait.statName);
+    const key = trait.statName.startsWith('_pow_') ? trait.statName : trait.rNo;
+    const group = groups.get(key);
     if (group) group.push(trait);
-    else groups.set(trait.statName, [trait]);
+    else groups.set(key, [trait]);
   }
   return [...groups.values()];
 }
@@ -247,7 +249,7 @@ export function ultimateLines(
   const skillTypeCounts = context.skillTypeCounts ?? {};
   /** 줄을 만든 특성 번호 → 그 줄에 값을 더한 다른 특성 번호 */
   const mergedTraitNos = new Map<string, string[]>();
-  for (const group of learnedUltimatesByStat(values, masteryTable)) {
+  for (const group of learnedUltimateGroups(values, masteryTable)) {
     const [trait, ...merged] = group;
     const name = group.map((item) => traitName(item, sourceLabel)).join(', ');
     if (merged.length)

@@ -533,7 +533,7 @@ describe('얼티밋: 단순 스탯·편성 히어로 속성', () => {
     ).toEqual([]);
   });
 
-  it('같은 스탯의 얼티밋 1 · 2 를 둘 다 찍으면 값을 먼저 더한다', () => {
+  it('같은 스탯의 배수형 (_pow_) 얼티밋 1 · 2 를 둘 다 찍으면 값을 먼저 더한다', () => {
     const waterPets = tableRows(tables.Pet)
       .filter((row) => row.attribute === 'Water')
       .map((row) => row.petId);
@@ -546,15 +546,21 @@ describe('얼티밋: 단순 스탯·편성 히어로 속성', () => {
     // 물 펫 6마리: 심해의 지배자 1 (2.4) 에 2 (3) 를 더 찍으면 × (5.4 / 2.4)^6 = 129.75
     expect(10 ** (attackLog({ 1006: 1, 1031: 1 }) - attackLog({ 1006: 1 }))).toBeCloseTo(129.746, 2);
     expect(attackLog({ 1031: 1 })).toBeCloseTo(6 * Math.log10(3), 8);
+  });
 
-    const [boss] = ultimateLines(masteryValues({ 1015: 1, 1033: 1 }), tables.Mastery, tables.Pet, [], label, [], [], {
+  it('같은 스탯의 % 형 (_per_) 얼티밋 1 · 2 를 둘 다 찍으면 서로 곱한다', () => {
+    // 제왕 학살 1 (6000%) 과 2 (7500%): × 61 × 76 = 4636
+    const { lines } = ultimateLines(masteryValues({ 3004: 1, 3035: 1 }), tables.Mastery, tables.Pet, [], label);
+    expect(lines.map((line) => [line.traitNo, line.value, line.mergedTraitNos])).toEqual([
+      ['3004', 6000, undefined],
+      ['3035', 7500, undefined],
+    ]);
+    expect(10 ** Object.values(combineLines(lines))[0].log).toBeCloseTo(61 * 76, 6);
+
+    const boss = ultimateLines(masteryValues({ 1015: 1, 1033: 1 }), tables.Mastery, tables.Pet, [], label, [], [], {
       targetUnit: 'Boss',
     }).lines;
-    expect(boss).toMatchObject({ value: 45000, traitNo: '1015', mergedTraitNos: ['1033'] });
-    const [swap] = ultimateLines(masteryValues({ 3009: 1, 3037: 1 }), tables.Mastery, tables.Pet, [], label, [], [], {
-      swapUptimePercent: 50,
-    }).lines;
-    expect(swap.value).toBe((9000 + 11250) / 2);
+    expect(boss.map((line) => line.value)).toEqual([20000, 25000]);
   });
 
   it('같은 속성 히어로 장착 (2006): 두 명이 같은 속성일 때만', () => {

@@ -2,6 +2,7 @@
  * 얼티밋 특성 줄: "_pow_스탯_장착 펫 속성 수 / 편성 히어로 성별·속성 수 / 장착 스킬 종류 수" = × 값^개수,
  * "_per_스탯_HaveCostumeCnt" = 값 × 보유 코스튬 수, "_per_스탯_던전 기록" = 값 × 클리어 단계,
  * "_per_스탯_TargetUnit*" = 1슬롯 히어로 전투 특화가 같을 때 그 스탯, 개수 조건이 없는 "_per_스탯" = 그 스탯 줄.
+ * 같은 스탯의 얼티밋 (이름 뒤에 2 가 붙은 짝) 은 값을 먼저 더해 줄 하나로 만든다: (값1 + 값2)^개수, (값1 + 값2)%.
  * 확률 150%·200% 초과 얼티밋은 버프 탭 (chances.ts chanceUltimateLines) 이 만든다.
  * 아티팩트 유니크 옵션 수·스킬 문양 수 등 개수나 조건을 모르는 얼티밋은 줄 대신 이름만 돌려준다.
  * 기존 stat-calc.html equippedPetCounts·ultimateLines (755~785), renderEquipCounts 개수 부분 (404~429).
@@ -14,7 +15,13 @@ import { relicLinkFieldId } from '@/calc/sources/trainingRelic/relic';
 import type { Line } from '@/calc/combine';
 import type { CalcValues } from '@/calc/types';
 import { multiplierPercentLog } from '@/calc/sources/masteryRuneBuff/buff';
-import { masteryLevel, masteryTraits, traitName, traitValue } from '@/calc/sources/masteryRuneBuff/mastery';
+import {
+  masteryLevel,
+  masteryTraits,
+  traitName,
+  traitValue,
+  type MasteryTrait,
+} from '@/calc/sources/masteryRuneBuff/mastery';
 import type { SourceLabel } from '@/calc/sources/masteryRuneBuff/sourceLabel';
 
 const {
@@ -210,6 +217,18 @@ export function skippedUltimateNames(values: CalcValues, masteryTable: RawTable,
     .map((trait) => traitName(trait, sourceLabel));
 }
 
+/** 찍은 얼티밋을 스탯 이름별로 묶는다 (처음 나온 순서) */
+function learnedUltimatesByStat(values: CalcValues, masteryTable: RawTable): MasteryTrait[][] {
+  const groups = new Map<string, MasteryTrait[]>();
+  for (const trait of masteryTraits(masteryTable)) {
+    if (!trait.ultimate || !(masteryLevel(values, trait) > 0)) continue;
+    const group = groups.get(trait.statName);
+    if (group) group.push(trait);
+    else groups.set(trait.statName, [trait]);
+  }
+  return [...groups.values()];
+}
+
 export function ultimateLines(
   values: CalcValues,
   masteryTable: RawTable,
@@ -226,11 +245,16 @@ export function ultimateLines(
   const genderPair = formationPair(heroGenders);
   const attributePair = formationPair(heroAttributes);
   const skillTypeCounts = context.skillTypeCounts ?? {};
-  for (const trait of masteryTraits(masteryTable)) {
-    if (!trait.ultimate) continue;
-    const level = masteryLevel(values, trait);
-    if (!(level > 0)) continue;
-    const name = traitName(trait, sourceLabel);
+  /** 줄을 만든 특성 번호 → 그 줄에 값을 더한 다른 특성 번호 */
+  const mergedTraitNos = new Map<string, string[]>();
+  for (const group of learnedUltimatesByStat(values, masteryTable)) {
+    const [trait, ...merged] = group;
+    const name = group.map((item) => traitName(item, sourceLabel)).join(', ');
+    if (merged.length)
+      mergedTraitNos.set(
+        trait.rNo,
+        merged.map((item) => item.rNo),
+      );
     // 조건 모양이 아니거나 개수를 모르는 얼티밋은 계산하지 못한다
     if (!ultimateComputable(trait.statName)) {
       result.skipped.push(name);
@@ -238,7 +262,7 @@ export function ultimateLines(
     }
     // 확률 문턱 얼티밋은 버프 탭 줄 (chanceUltimateLines)
     if (CHANCE_ULTIMATES[trait.statName] || CHANCE_COUNT_ULTIMATES[trait.statName] !== undefined) continue;
-    const value = traitValue(trait, level);
+    const value = group.reduce((sum, item) => sum + traitValue(item, masteryLevel(values, item)), 0);
     // 같은 / 다른 성별·속성 히어로 장착 시 스킬 데미지: 1·2슬롯 두 히어로를 비교 (두 명 다 있을 때만)
     const pairMatch = GENDER_PAIR_PATTERN.exec(trait.statName) ?? ATTRIBUTE_PAIR_PATTERN.exec(trait.statName);
     if (pairMatch) {
@@ -416,6 +440,10 @@ export function ultimateLines(
         value,
       });
     }
+  }
+  for (const line of result.lines) {
+    const merged = line.traitNo && mergedTraitNos.get(line.traitNo);
+    if (merged) line.mergedTraitNos = merged;
   }
   return result;
 }

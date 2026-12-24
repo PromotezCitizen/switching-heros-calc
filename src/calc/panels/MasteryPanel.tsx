@@ -93,9 +93,12 @@ function slotStateOf(values: CalcValues, lines: Line[], tables: StatTables): Slo
   const linesByTrait = new Map<string, Line[]>();
   for (const line of lines) {
     if (!line.traitNo) continue;
-    const list = linesByTrait.get(line.traitNo) ?? [];
-    list.push(line);
-    linesByTrait.set(line.traitNo, list);
+    // 값을 더해 합친 줄은 합친 특성 모두의 줄로 센다
+    for (const traitNo of [line.traitNo, ...(line.mergedTraitNos ?? [])]) {
+      const list = linesByTrait.get(traitNo) ?? [];
+      list.push(line);
+      linesByTrait.set(traitNo, list);
+    }
   }
   const hero = heroFirstRow(tables, slotHeroName(values, tables));
   return {

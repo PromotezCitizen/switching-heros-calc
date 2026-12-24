@@ -13,6 +13,8 @@ export interface Line {
   log?: number;
   /** 이 줄을 만든 특성 번호 (특성 툴팁의 "현재" 값용, 특성에서 나온 줄만) */
   traitNo?: string;
+  /** 값을 더해 이 줄 하나로 합친 다른 특성 번호 (같은 스탯의 얼티밋 1 · 2) */
+  mergedTraitNos?: readonly string[];
 }
 
 export type CombineKind = 'multiply' | 'down' | 'pow' | 'sum';

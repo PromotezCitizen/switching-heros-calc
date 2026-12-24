@@ -13,6 +13,7 @@ import { DPM_CONSTS } from '@/consts/dpm';
 import { STAT_VIEWER_CONSTS } from '@/consts/statViewer';
 import { DIMENSION_STONE_CONSTS } from '@/consts/dimensionStone';
 import { BADGE_SIM_CONSTS } from '@/consts/badgeSim';
+import { FAIRY_GEAR_CONSTS } from '@/consts/fairyGear';
 
 export const CONSTS = {
   /** 탭 묶음별 상수 (파일은 src/consts/) */
@@ -30,6 +31,7 @@ export const CONSTS = {
   statViewer: STAT_VIEWER_CONSTS,
   dimensionStone: DIMENSION_STONE_CONSTS,
   badgeSim: BADGE_SIM_CONSTS,
+  fairyGear: FAIRY_GEAR_CONSTS,
 
   common: {
     PERCENT_DIVISOR: 100,

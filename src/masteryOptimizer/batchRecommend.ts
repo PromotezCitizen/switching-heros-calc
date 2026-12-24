@@ -1,7 +1,7 @@
 /**
- * 일괄 계산 (순서 "특성 뒤 카드"):
+ * 일괄 계산 (순서 "특성, 카드, 가호"):
  * 특성 추천 묶음 (MASTERY_BUNDLES 앞 대상) 을 BATCH.MASTERY_LANES 개씩 (지금 1개씩 차례로) 돌리고, 다 끝나면 카드 추천 묶음 (TARGET_BUNDLES 앞 대상) 을
- * BATCH.CARD_LANES 개씩 돌린다. 대상 하나가 끝날 때마다 그 대상의 저장 칸에 결과를 넣는다 (화면의 개별 추천과 같은 칸 · 같은 모양).
+ * BATCH.CARD_LANES 개씩 돌린다. 가호 추천은 가벼워 작업자 없이 마지막에 하나씩 돌린다. 대상 하나가 끝날 때마다 그 대상의 저장 칸에 결과를 넣는다 (화면의 개별 추천과 같은 칸 · 같은 모양).
  * 멈추면 돌던 작업자를 끝내고, 끝나지 않은 대상의 결과는 버린다 (멈추면 중간 결과 버림)
  */
 import { CONSTS } from '@/CONSTS';
@@ -10,10 +10,12 @@ import type { DamageTarget } from '@/dpm/targetDamage';
 import type { CardRecommendMessage, CardRecommendRequest } from '@/cardOptimizer/cardWorkerTypes';
 import type { CardRecommendation } from '@/cardOptimizer/recommendCards';
 import { CARD_FIXED_KEY, cardResultKey, fixedCardIdsOf, storedCardResult } from '@/cardOptimizer/cardResult';
+import { fairyGearResultKey, runFairyGearRecommendation } from '@/fairyGear/fairyGearResult';
 import { optimizerInputsFor, optimizerValuesFor, withUniqueOn } from '@/masteryOptimizer/optimizerInputs';
 import type { RecommendMessage, RecommendRequest, RecommendResult } from '@/masteryOptimizer/recommendWorkerTypes';
 import { masteryResultKey, resultSlot, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
 import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
+import { OWNED_FAIRY_GEAR_KEY } from '@/usb/saveImport/fairyGearValues';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
 
 const { BATCH } = CONSTS.dpm;
@@ -24,28 +26,31 @@ function representatives(pick: (target: DamageTarget) => DamageTarget): DamageTa
 }
 export const BATCH_MASTERY_TARGETS = representatives(masteryBundleTarget);
 export const BATCH_CARD_TARGETS = representatives(bundleTarget);
+export const BATCH_FAIRY_GEAR_TARGETS = BATCH_CARD_TARGETS;
 
-/** 일괄 계산 범위: 둘 다 (특성 → 카드) / 특성만 / 몬스터 카드만 */
-export type BatchParts = 'all' | 'mastery' | 'cards';
+/** 일괄 계산 범위: 전부 (특성 → 카드 → 가호) / 특성만 / 몬스터 카드만 / 가호만 */
+export type BatchParts = 'all' | 'mastery' | 'cards' | 'fairyGear';
 
 export interface BatchProgress {
   parts: BatchParts;
-  phase: 'mastery' | 'cards' | 'done';
+  phase: 'mastery' | 'cards' | 'fairyGear' | 'done';
   masteryDone: number;
   cardsDone: number;
+  fairyGearDone: number;
   /** 이번에 계산하는 대상 수 (고른 대상만) */
   masteryTotal: number;
   cardsTotal: number;
+  fairyGearTotal: number;
   /** 지금 계산 중인 대상 */
   running: DamageTarget[];
   failed: string[];
 }
 
 export interface BatchOptions {
-  /** 시작 때의 저장소 값 (입력 · 고정 카드 · 보유 카드) */
+  /** 시작 때의 저장소 값 (입력 · 고정 카드 · 보유 카드 · 보유 가호) */
   storeValues: Record<string, string>;
   tables: StatTables;
-  /** 계산 범위 (기본 둘 다) */
+  /** 계산 범위 (기본 전부) */
   parts?: BatchParts;
   /** 계산할 특성, 카드 대상 (기본 묶음 앞 대상 전부) */
   masteryTargets?: readonly DamageTarget[];
@@ -83,15 +88,20 @@ export function startBatch({
 }: BatchOptions): BatchHandle {
   const workers = new Set<Worker>();
   let stopped = false;
-  const runsMastery = parts !== 'cards';
-  const runsCards = parts !== 'mastery';
+  const ownedFairyGearText = storeValues[OWNED_FAIRY_GEAR_KEY] ?? '';
+  const runsMastery = parts === 'all' || parts === 'mastery';
+  const runsCards = parts === 'all' || parts === 'cards';
+  // 보유 가호 정보가 없으면 가호 단계는 건너뛴다
+  const runsFairyGear = (parts === 'all' || parts === 'fairyGear') && ownedFairyGearText !== '';
   const progress: BatchProgress = {
     parts,
-    phase: runsMastery ? 'mastery' : 'cards',
+    phase: parts === 'all' ? 'mastery' : parts,
     masteryDone: 0,
     cardsDone: 0,
+    fairyGearDone: 0,
     masteryTotal: runsMastery ? masteryTargets.length : 0,
     cardsTotal: runsCards ? cardTargets.length : 0,
+    fairyGearTotal: runsFairyGear ? BATCH_FAIRY_GEAR_TARGETS.length : 0,
     running: [],
     failed: [],
   };
@@ -215,6 +225,25 @@ export function startBatch({
         );
         save(cardResultKey(resultSlot(target, swap)), JSON.stringify(stored));
         progress.cardsDone += 1;
+      }),
+    );
+    if (stopped) return progress;
+    progress.phase = 'fairyGear';
+    report();
+    await runPool(runsFairyGear ? [...BATCH_FAIRY_GEAR_TARGETS] : [], 1, (target) =>
+      withRunning(target, async () => {
+        // 대상 사이에 화면이 진행을 그리고 멈추기를 받을 틈을 준다
+        await new Promise((resolve) => setTimeout(resolve));
+        if (stopped) return;
+        const result = runFairyGearRecommendation(
+          optimizerValuesFor(storeValues, target),
+          tables,
+          target,
+          ownedFairyGearText,
+        );
+        if (!result) return;
+        save(fairyGearResultKey(target), JSON.stringify(result));
+        progress.fairyGearDone += 1;
       }),
     );
     if (!stopped) progress.phase = 'done';

@@ -14,7 +14,10 @@ export function useBatchRecommendation() {
     (
       tables: StatTables,
       parts: BatchParts = 'all',
-      targets: { mastery?: readonly DamageTarget[]; cards?: readonly DamageTarget[] } = {},
+      targets: {
+        mastery?: readonly DamageTarget[];
+        cards?: readonly DamageTarget[];
+      } = {},
     ) => {
       handleRef.current?.stop();
       const handle = startBatch({

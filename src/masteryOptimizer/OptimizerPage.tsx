@@ -19,6 +19,8 @@ import { useStatTables, type StatTables } from '@/data/statTables';
 import { expandedTabLines } from '@/calc/tabLines';
 import { CALC_TABS } from '@/calc/tabs';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
+import FairyGearSection from '@/fairyGear/FairyGearSection';
+import { OWNED_FAIRY_GEAR_KEY } from '@/usb/saveImport/fairyGearValues';
 import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
 import { useJsonData } from '@/data/useJsonData';
 import type { DamageTarget } from '@/dpm/targetDamage';
@@ -30,7 +32,12 @@ import { masteryResultKey, parseMasteryResult, type StoredMasteryResult } from '
 import { monsterKindTraitIds } from '@/masteryOptimizer/monsterKindTraits';
 import { useRecommendation } from '@/masteryOptimizer/useRecommendation';
 import { useBatchRecommendation } from '@/masteryOptimizer/useBatchRecommendation';
-import { BATCH_CARD_TARGETS, BATCH_MASTERY_TARGETS, type BatchParts } from '@/masteryOptimizer/batchRecommend';
+import {
+  BATCH_CARD_TARGETS,
+  BATCH_FAIRY_GEAR_TARGETS,
+  BATCH_MASTERY_TARGETS,
+  type BatchParts,
+} from '@/masteryOptimizer/batchRecommend';
 import { OPTIMIZER_KEYS } from '@/masteryOptimizer/optimizerKeys';
 import { readNumber } from '@/store/storedValues';
 import { useCalcStore } from '@/store/useCalcStore';
@@ -53,8 +60,8 @@ const WITH_UNIQUE_KEY = OPTIMIZER_KEYS.withUnique;
 const SHOWN_PART_KINDS: readonly string[] = ['char', 'swap'];
 /** 추정한 값을 알리는 코드의 앞부분 (src/dpm: `estimate:<이름>:<스킬 번호>`) */
 const ESTIMATE_PREFIX = 'estimate';
-/** 일괄 계산 버튼 순서: 둘 다 · 특성만 · 몬스터 카드만 */
-const BATCH_PARTS: readonly BatchParts[] = ['all', 'mastery', 'cards'];
+/** 일괄 계산 버튼 순서: 전부, 특성만, 몬스터 카드만, 가호만 */
+const BATCH_PARTS: readonly BatchParts[] = ['all', 'mastery', 'cards', 'fairyGear'];
 /** 일괄 계산에서 고른 대상 (이 기기에 기억, JSON 배열). 없으면 전부 */
 const BATCH_MASTERY_PICK_KEY = 'optimizer.batch.masteryTargets';
 const BATCH_CARD_PICK_KEY = 'optimizer.batch.cardTargets';
@@ -95,6 +102,15 @@ export default function OptimizerPage() {
   const [cardPickText, setCardPickText] = useUiValue(BATCH_CARD_PICK_KEY);
   const batchMasteryTargets = pickedTargets(masteryPickText, BATCH_MASTERY_TARGETS);
   const batchCardTargets = pickedTargets(cardPickText, BATCH_CARD_TARGETS);
+  // 가호는 계산이 가벼워 대상을 고르지 않고 늘 전부 계산한다. 보유 가호 정보가 없으면 계산할 대상도 없다
+  const ownedFairyGearText = storeValues[OWNED_FAIRY_GEAR_KEY] ?? '';
+  const batchFairyGearTargets = ownedFairyGearText ? BATCH_FAIRY_GEAR_TARGETS : [];
+  const batchTargets: Record<BatchParts, readonly DamageTarget[]> = {
+    mastery: batchMasteryTargets,
+    cards: batchCardTargets,
+    fairyGear: batchFairyGearTargets,
+    all: [...batchMasteryTargets, ...batchCardTargets, ...batchFairyGearTargets],
+  };
 
   // 계산에는 계산식 확인기 칸 (접두사 뗀 것) 과 VIP 레벨을 넘긴다 (src/dpm 이 읽는 형태)
   const chosenTarget: DamageTarget =
@@ -245,10 +261,12 @@ export default function OptimizerPage() {
   const targetBarRef = useRef<HTMLDivElement>(null);
   const masterySectionRef = useRef<HTMLDivElement>(null);
   const cardSectionRef = useRef<HTMLDivElement>(null);
+  const fairyGearSectionRef = useRef<HTMLDivElement>(null);
   const efficiencySectionRef = useRef<HTMLDivElement>(null);
   const sectionLinks = [
     { key: 'mastery', label: translate('optimizer.recommendTitle'), ref: masterySectionRef },
     { key: 'cards', label: translate('optimizer.cards.title'), ref: cardSectionRef },
+    { key: 'fairyGear', label: translate('optimizer.fairyGear.title'), ref: fairyGearSectionRef },
     { key: 'efficiency', label: translate('optimizer.efficiencyTitle'), ref: efficiencySectionRef },
   ];
   /** 칸 위쪽이 메인 탭 줄과 위에 붙은 최적화 대상 칸 바로 아래에 오게 스크롤한다 */
@@ -334,7 +352,7 @@ export default function OptimizerPage() {
           {translate('optimizer.batch.title')}
         </Title>
         <Stack gap="sm">
-          {/* 일괄 계산: 특성 묶음 → 카드 묶음, 대상 하나씩 차례로, 끝나는 대상마다 저장 (batchRecommend.ts). 특성만 · 카드만 버튼은 그 단계만 */}
+          {/* 일괄 계산: 특성 묶음 → 카드 묶음 → 가호 묶음, 대상 하나씩 차례로, 끝나는 대상마다 저장 (batchRecommend.ts). 특성만, 카드만, 가호만 버튼은 그 단계만 */}
           <Group>
             {BATCH_PARTS.map((parts) => {
               const runningThis = batch.running && batch.progress?.parts === parts;
@@ -347,7 +365,10 @@ export default function OptimizerPage() {
                       ? batch.stop
                       : () =>
                           tables.status === 'ready' &&
-                          batch.start(tables.data, parts, { mastery: batchMasteryTargets, cards: batchCardTargets })
+                          batch.start(tables.data, parts, {
+                            mastery: batchMasteryTargets,
+                            cards: batchCardTargets,
+                          })
                   }
                   disabled={
                     !runningThis &&
@@ -357,9 +378,7 @@ export default function OptimizerPage() {
                       running ||
                       cardRunning ||
                       // 고른 대상이 없는 쪽만 계산하는 버튼은 끈다
-                      (parts !== 'cards' && parts !== 'all' && batchMasteryTargets.length === 0) ||
-                      (parts !== 'mastery' && parts !== 'all' && batchCardTargets.length === 0) ||
-                      (parts === 'all' && batchMasteryTargets.length + batchCardTargets.length === 0))
+                      batchTargets[parts].length === 0)
                   }
                 >
                   {translate(runningThis ? 'optimizer.batch.stop' : `optimizer.batch.start.${parts}`)}
@@ -402,6 +421,7 @@ export default function OptimizerPage() {
             {translate('optimizer.batch.help', {
               mastery: batchMasteryTargets.length,
               cards: batchCardTargets.length,
+              fairyGear: batchFairyGearTargets.length,
             })}
           </Text>
           {batch.progress && (
@@ -413,6 +433,8 @@ export default function OptimizerPage() {
                   mastery: batch.progress.masteryTotal,
                   cardsDone: batch.progress.cardsDone,
                   cards: batch.progress.cardsTotal,
+                  fairyGearDone: batch.progress.fairyGearDone,
+                  fairyGear: batch.progress.fairyGearTotal,
                   targets:
                     batch.progress.running
                       .map(
@@ -565,6 +587,18 @@ export default function OptimizerPage() {
                 inputs={inputs}
                 ownedText={storeValues[OWNED_CARDS_KEY] ?? ''}
                 onRunningChange={setCardRunning}
+                externalLocked={batch.running}
+              />
+            </Box>
+          )}
+
+          {tables.status === 'ready' && (
+            <Box ref={fairyGearSectionRef}>
+              <FairyGearSection
+                calcValues={calcValues}
+                tables={tables.data}
+                target={target}
+                ownedText={ownedFairyGearText}
                 externalLocked={batch.running}
               />
             </Box>

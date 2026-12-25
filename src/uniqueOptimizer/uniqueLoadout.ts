@@ -141,7 +141,7 @@ export function artifactFeasible(artifact: Record<string, number>, itemSlotCount
 }
 
 /**
- * 장비마다 다는 확률 (장비 순서대로, 장비 안에서는 서로 다름). 칸 수가 많은 확률부터 칸이 남은 장비에 차례로 나눈다.
+ * 장비마다 다는 확률 (장비 순서대로, 장비 안에서는 서로 다름). 장비마다 남은 칸 수가 가장 많은 확률부터 단다 (같으면 후보 순서).
  * 가능하지 않은 배치면 null
  */
 export function artifactAssignment(
@@ -149,21 +149,40 @@ export function artifactAssignment(
   itemSlotCounts: readonly number[],
 ): string[][] | null {
   if (!artifactFeasible(artifact, itemSlotCounts)) return null;
-  const assigned: string[][] = itemSlotCounts.map(() => []);
-  const order = Object.entries(artifact)
-    .filter(([, count]) => count > 0)
-    .sort((left, right) => right[1] - left[1]);
-  for (const [chance, count] of order) {
-    // 남은 칸이 많은 장비부터 (같으면 앞 장비) 하나씩
-    const targets = itemSlotCounts
-      .map((slots, item) => ({ item, free: slots - assigned[item].length }))
-      .filter((target) => target.free > 0)
-      .sort((left, right) => right.free - left.free || left.item - right.item)
-      .slice(0, count);
-    if (targets.length < count) return null;
-    for (const target of targets) assigned[target.item].push(chance);
+  const left = new Map(UNIQUE_CANDIDATES.map((stat) => [stat, artifact[stat] ?? 0]));
+  return itemSlotCounts.map((slots) => {
+    const chosen = [...left]
+      .filter(([, count]) => count > 0)
+      .sort((first, second) => second[1] - first[1])
+      .slice(0, slots)
+      .map(([stat]) => stat);
+    for (const stat of chosen) left.set(stat, (left.get(stat) ?? 0) - 1);
+    return chosen;
+  });
+}
+
+/** 장비 하나에 같이 다는 옵션 묶음과 그런 장비 수 */
+export interface ArtifactCombo {
+  /** 후보 순서 */
+  stats: string[];
+  items: number;
+}
+
+/** 같은 옵션을 다는 장비끼리 묶은 목록 (장비 수가 많은 것부터, 칸 없는 장비는 뺀다). 가능하지 않은 배치면 null */
+export function artifactCombos(
+  artifact: Record<string, number>,
+  itemSlotCounts: readonly number[],
+): ArtifactCombo[] | null {
+  const assigned = artifactAssignment(artifact, itemSlotCounts);
+  if (!assigned) return null;
+  const combos = new Map<string, ArtifactCombo>();
+  for (const chosen of assigned) {
+    if (chosen.length === 0) continue;
+    const stats = UNIQUE_CANDIDATES.filter((stat) => chosen.includes(stat));
+    const key = stats.join();
+    combos.set(key, { stats, items: (combos.get(key)?.items ?? 0) + 1 });
   }
-  return assigned;
+  return [...combos.values()].sort((left, right) => right.items - left.items);
 }
 
 /** 기본 입력값: 아티팩트 확률 합계와 고를 수 있는 전승된 능력 칸을 비운다 */

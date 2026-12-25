@@ -567,6 +567,9 @@
       "resources": "아티팩트 유니크 칸 {{slots}}칸 (장비 {{items}}개, 평균 장비 레벨 {{level}}, 칸 하나 {{value}}%), 전승된 능력 칸 {{inherit}}칸",
       "chance": "확률",
       "artifactRow": "장비 유니크",
+      "combo": "장비 유니크 옵션",
+      "comboItems": "장비 수",
+      "items": "{{count}}개",
       "inheritRow": "전승 능력",
       "slots": "{{count}}칸"
     },

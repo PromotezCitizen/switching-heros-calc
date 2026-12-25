@@ -1,0 +1,21 @@
+{
+  "title": "가호",
+  "ownedTitle": "보유 가호",
+  "help": {
+    "owned": "가호마다 등급을 누르고 성을 고르세요. \"없음\"은 없는 가호예요.",
+    "import": "세이브를 불러오면 보유 가호와 장착 가호가 채워져요. 추천 페이지의 추천 가호가 이 값으로 계산해요.",
+    "notCounted": "보유 효과 (공격력) 와 장착 옵션은 계산에 들어가지 않아요."
+  },
+  "none": "없음",
+  "starText": "{{star}}성",
+  "notOwned": "미보유",
+  "equipTitle": "장착 가호",
+  "equipHelp": "그림을 눌러 보유 가호 중에서 고르세요. 같은 가호는 한 칸에만 낄 수 있어요.",
+  "slotName": "{{slot}}번 칸",
+  "slotPickLabel": "{{slot}}번 장착 가호",
+  "pickEmpty": "가호 고르기",
+  "pickTitle": "{{label}} 고르기",
+  "close": "닫기",
+  "usedInSlot": "{{slot}}번 칸에 장착 중",
+  "pickNotOwned": "보유 가호에서 등급을 먼저 고르세요"
+}

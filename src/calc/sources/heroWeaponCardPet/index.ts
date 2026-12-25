@@ -1,6 +1,8 @@
-/** 히어로의 기록·무기·몬스터 카드·펫·광산 탭 목록 */
+/** 히어로의 기록·무기·몬스터 카드·펫·가호·광산 탭 목록 */
 import i18n from 'i18next';
+import { CONSTS } from '@/CONSTS';
 import CardPanel from '@/calc/panels/CardPanel';
+import FairyGearPanel from '@/calc/panels/FairyGearPanel';
 import LibraryPanel from '@/calc/panels/LibraryPanel';
 import MinePanel from '@/calc/panels/MinePanel';
 import PetPanel from '@/calc/panels/PetPanel';
@@ -57,6 +59,13 @@ export const heroWeaponCardPetTabs: CalcTab[] = [
     tableNames: ['Pet', 'DiceOption', 'PetRegion', 'Option'],
     Panel: PetPanel,
     lines: (values, tables) => petLines(values, tables, sourceLabel),
+  },
+  {
+    // 가호 추천만 읽는다. 보유 효과와 장착 옵션은 계산하지 않아 줄이 없다
+    id: 'fairyGear',
+    tableNames: [CONSTS.fairyGear.TABLES.GEAR],
+    Panel: FairyGearPanel,
+    lines: () => [],
   },
   {
     id: 'mine',

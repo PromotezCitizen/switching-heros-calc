@@ -20,7 +20,7 @@ import { expandedTabLines } from '@/calc/tabLines';
 import { CALC_TABS } from '@/calc/tabs';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
 import FairyGearSection from '@/fairyGear/FairyGearSection';
-import { OWNED_FAIRY_GEAR_KEY } from '@/usb/saveImport/fairyGearValues';
+import { OWNED_FAIRY_GEAR_FIELD } from '@/usb/saveImport/fairyGearValues';
 import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
 import { useJsonData } from '@/data/useJsonData';
 import type { DamageTarget } from '@/dpm/targetDamage';
@@ -102,16 +102,6 @@ export default function OptimizerPage() {
   const [cardPickText, setCardPickText] = useUiValue(BATCH_CARD_PICK_KEY);
   const batchMasteryTargets = pickedTargets(masteryPickText, BATCH_MASTERY_TARGETS);
   const batchCardTargets = pickedTargets(cardPickText, BATCH_CARD_TARGETS);
-  // 가호는 계산이 가벼워 대상을 고르지 않고 늘 전부 계산한다. 보유 가호 정보가 없으면 계산할 대상도 없다
-  const ownedFairyGearText = storeValues[OWNED_FAIRY_GEAR_KEY] ?? '';
-  const batchFairyGearTargets = ownedFairyGearText ? BATCH_FAIRY_GEAR_TARGETS : [];
-  const batchTargets: Record<BatchParts, readonly DamageTarget[]> = {
-    mastery: batchMasteryTargets,
-    cards: batchCardTargets,
-    fairyGear: batchFairyGearTargets,
-    all: [...batchMasteryTargets, ...batchCardTargets, ...batchFairyGearTargets],
-  };
-
   // 계산에는 계산식 확인기 칸 (접두사 뗀 것) 과 VIP 레벨을 넘긴다 (src/dpm 이 읽는 형태)
   const chosenTarget: DamageTarget =
     OPTIMIZER_TARGETS.find((candidate) => candidate === storeValues[TARGET_KEY]) ?? OPTIMIZER_TARGETS[0];
@@ -140,6 +130,14 @@ export default function OptimizerPage() {
     })),
   );
   const calcValues = useMemo((): CalcValues => valuesForTarget(accountCalcValues, target), [accountCalcValues, target]);
+  // 가호는 계산이 가벼워 대상을 고르지 않고 늘 전부 계산한다. 보유 가호 정보가 없으면 계산할 대상도 없다
+  const batchFairyGearTargets = calcValues[OWNED_FAIRY_GEAR_FIELD] ? BATCH_FAIRY_GEAR_TARGETS : [];
+  const batchTargets: Record<BatchParts, readonly DamageTarget[]> = {
+    mastery: batchMasteryTargets,
+    cards: batchCardTargets,
+    fairyGear: batchFairyGearTargets,
+    all: [...batchMasteryTargets, ...batchCardTargets, ...batchFairyGearTargets],
+  };
   const masteryCalcValues = useMemo(
     (): CalcValues => valuesForTarget(accountCalcValues, masteryTarget),
     [accountCalcValues, masteryTarget],
@@ -598,7 +596,6 @@ export default function OptimizerPage() {
                 calcValues={calcValues}
                 tables={tables.data}
                 target={target}
-                ownedText={ownedFairyGearText}
                 externalLocked={batch.running}
               />
             </Box>

@@ -15,7 +15,7 @@ import { optimizerInputsFor, optimizerValuesFor, withUniqueOn } from '@/masteryO
 import type { RecommendMessage, RecommendRequest, RecommendResult } from '@/masteryOptimizer/recommendWorkerTypes';
 import { masteryResultKey, resultSlot, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
 import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
-import { OWNED_FAIRY_GEAR_KEY } from '@/usb/saveImport/fairyGearValues';
+import { OWNED_FAIRY_GEAR_FIELD } from '@/usb/saveImport/fairyGearValues';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
 
 const { BATCH } = CONSTS.dpm;
@@ -88,11 +88,12 @@ export function startBatch({
 }: BatchOptions): BatchHandle {
   const workers = new Set<Worker>();
   let stopped = false;
-  const ownedFairyGearText = storeValues[OWNED_FAIRY_GEAR_KEY] ?? '';
   const runsMastery = parts === 'all' || parts === 'mastery';
   const runsCards = parts === 'all' || parts === 'cards';
   // 보유 가호 정보가 없으면 가호 단계는 건너뛴다
-  const runsFairyGear = (parts === 'all' || parts === 'fairyGear') && ownedFairyGearText !== '';
+  const runsFairyGear =
+    (parts === 'all' || parts === 'fairyGear') &&
+    !!optimizerValuesFor(storeValues, BATCH_FAIRY_GEAR_TARGETS[0])[OWNED_FAIRY_GEAR_FIELD];
   const progress: BatchProgress = {
     parts,
     phase: parts === 'all' ? 'mastery' : parts,
@@ -235,12 +236,7 @@ export function startBatch({
         // 대상 사이에 화면이 진행을 그리고 멈추기를 받을 틈을 준다
         await new Promise((resolve) => setTimeout(resolve));
         if (stopped) return;
-        const result = runFairyGearRecommendation(
-          optimizerValuesFor(storeValues, target),
-          tables,
-          target,
-          ownedFairyGearText,
-        );
+        const result = runFairyGearRecommendation(optimizerValuesFor(storeValues, target), tables, target);
         if (!result) return;
         save(fairyGearResultKey(target), JSON.stringify(result));
         progress.fairyGearDone += 1;

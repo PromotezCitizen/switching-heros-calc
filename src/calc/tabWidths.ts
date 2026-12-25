@@ -17,6 +17,7 @@ const TAB_WIDTHS: Record<string, TabWidth> = {
   skill: 'wide',
   card: 'wide',
   pet: 'wide',
+  fairyGear: 'wide',
   summary: 'wide',
 };
 

@@ -12,7 +12,13 @@ import type { Allocation } from '@/masteryOptimizer/rules';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { averageItemLevel, artifactUniqueItems } from '@/uniqueOptimizer/artifactUniqueSlots';
 import type { UniquePick } from '@/uniqueOptimizer/runUniqueRecommendation';
-import { UNIQUE_CANDIDATES, applyLoadout, baseValues, uniqueResources } from '@/uniqueOptimizer/uniqueLoadout';
+import {
+  UNIQUE_CANDIDATES,
+  applyLoadout,
+  artifactCombos,
+  baseValues,
+  uniqueResources,
+} from '@/uniqueOptimizer/uniqueLoadout';
 
 const { UNIQUE_CHANCE_DECIMALS } = CONSTS.display;
 const SLOT_VALUE_DECIMALS = 2;
@@ -22,6 +28,9 @@ const EMPTY = '-';
 const COLUMN_WIDTH = 120;
 /** 열 수 = 이름 열 + 확률 5종 */
 const COLUMN_COUNT = UNIQUE_CANDIDATES.length + 1;
+/** 장비 유니크 옵션 조합 표: 조합 열은 두 열 폭 */
+const COMBO_COLUMN_WIDTH = COLUMN_WIDTH * 2;
+const COMBO_JOINER = ' + ';
 
 interface Props {
   /** 특성 대상 묶음의 프리셋 칸 (특성 추천과 같은 입력) */
@@ -41,7 +50,8 @@ function formatChance(value: number | undefined): string {
 
 /**
  * 특성 추천 결과의 확률 표 (보기 전용): 열 = 확률 5종, 줄 = 추천 뒤 확률.
- * "유니크까지" 결과면 장비 유니크 칸 수, 전승 능력 칸 수 줄과 자원 요약을 더한다
+ * "유니크까지" 결과면 전승 능력 칸 수 줄, 장비 하나에 같이 넣을 옵션과 장비 수 표, 자원 요약을 더한다.
+ * 지금 장비 칸 수로 나눌 수 없는 결과는 조합 표 대신 장비 유니크 칸 수 줄을 보인다
  */
 function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allocation }: Props) {
   const { t: translate } = useTranslation();
@@ -70,6 +80,11 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
     }
     return byStat;
   }, [resources, pick]);
+
+  const combos = useMemo(
+    () => (pick && resources ? artifactCombos(pick.loadout.artifact, resources.itemSlotCounts) : null),
+    [pick, resources],
+  );
 
   const optionName = (stat: string): string =>
     translate(`calc.summary.rows.${stat}`, { defaultValue: statLabel(descriptions, stat) });
@@ -126,12 +141,14 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
             </Table.Tr>
             {showUnique && pick && (
               <>
-                <Table.Tr>
-                  <Table.Th>{translate('optimizer.unique.artifactRow')}</Table.Th>
-                  {UNIQUE_CANDIDATES.map((chance) => (
-                    <Table.Td key={chance}>{slotText(pick.loadout.artifact[chance] ?? 0)}</Table.Td>
-                  ))}
-                </Table.Tr>
+                {!combos && (
+                  <Table.Tr>
+                    <Table.Th>{translate('optimizer.unique.artifactRow')}</Table.Th>
+                    {UNIQUE_CANDIDATES.map((chance) => (
+                      <Table.Td key={chance}>{slotText(pick.loadout.artifact[chance] ?? 0)}</Table.Td>
+                    ))}
+                  </Table.Tr>
+                )}
                 <Table.Tr>
                   <Table.Th>{translate('optimizer.unique.inheritRow')}</Table.Th>
                   {UNIQUE_CANDIDATES.map((chance) => (
@@ -143,6 +160,38 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
+      {combos && (
+        <Table.ScrollContainer minWidth={0}>
+          <Table
+            withTableBorder
+            withColumnBorders
+            fz="sm"
+            w={COMBO_COLUMN_WIDTH + COLUMN_WIDTH}
+            verticalSpacing="xs"
+            horizontalSpacing="md"
+            style={{ tableLayout: 'fixed' }}
+          >
+            <colgroup>
+              <col style={{ width: COMBO_COLUMN_WIDTH }} />
+              <col style={{ width: COLUMN_WIDTH }} />
+            </colgroup>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{translate('optimizer.unique.combo')}</Table.Th>
+                <Table.Th>{translate('optimizer.unique.comboItems')}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {combos.map(({ stats, items: count }) => (
+                <Table.Tr key={stats.join()}>
+                  <Table.Td>{stats.map(optionName).join(COMBO_JOINER)}</Table.Td>
+                  <Table.Td>{translate('optimizer.unique.items', { count })}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
       {showUnique && resources && (
         <Text size="xs">
           {translate('optimizer.unique.resources', {

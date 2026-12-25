@@ -5,10 +5,12 @@ import { loadTestTables } from '@/test/loadTestTables';
 import {
   applyLoadout,
   artifactAssignment,
+  artifactCombos,
   artifactFeasible,
   baseValues,
   currentLoadout,
   inheritChoices,
+  UNIQUE_CANDIDATES,
   uniqueResources,
 } from '@/uniqueOptimizer/uniqueLoadout';
 
@@ -99,6 +101,42 @@ describe('아티팩트 배치 가능 여부와 장비별 배정', () => {
     for (const stats of assigned) expect(new Set(stats).size).toBe(stats.length);
     expect(assigned.flat().filter((stat) => stat === 'spearAttack')).toHaveLength(4);
     expect(artifactAssignment({ spearAttack: 5, switchingBoost: 2 }, counts)).toBeNull();
+  });
+
+  it('같은 옵션을 다는 장비끼리 묶어 장비 수를 센다', () => {
+    const artifact = { spearAttack: 9, switchingBoost: 5, smite: 3, skillCombo: 3 };
+    expect(artifactCombos(artifact, TEN_TWO_SLOT_ITEMS)).toEqual([
+      { stats: ['spearAttack', 'switchingBoost'], items: 5 },
+      { stats: ['spearAttack', 'smite'], items: 2 },
+      { stats: ['spearAttack', 'skillCombo'], items: 2 },
+      { stats: ['smite', 'skillCombo'], items: 1 },
+    ]);
+    expect(artifactCombos({ ...artifact, spearAttack: 8 }, TEN_TWO_SLOT_ITEMS)).toBeNull();
+  });
+
+  it('장비 10개 2칸에서 가능한 모든 칸 수 배치를 빠짐없이 나눈다', () => {
+    const MAX = TEN_TWO_SLOT_ITEMS.length;
+    let checked = 0;
+    const visit = (counts: number[]): void => {
+      const left = MAX * 2 - counts.reduce((sum, count) => sum + count, 0);
+      if (counts.length < UNIQUE_CANDIDATES.length - 1) {
+        for (let count = 0; count <= Math.min(MAX, left); count += 1) visit([...counts, count]);
+        return;
+      }
+      if (left > MAX) return;
+      const all = [...counts, left];
+      const combos = artifactCombos(
+        Object.fromEntries(UNIQUE_CANDIDATES.map((stat, i) => [stat, all[i]])),
+        TEN_TWO_SLOT_ITEMS,
+      )!;
+      const used = UNIQUE_CANDIDATES.map((stat) =>
+        combos.filter(({ stats }) => stats.includes(stat)).reduce((sum, { items }) => sum + items, 0),
+      );
+      if (used.join() !== all.join() || combos.some(({ stats }) => stats.length !== 2)) throw new Error(all.join());
+      checked += 1;
+    };
+    visit([]);
+    expect(checked).toBeGreaterThan(0);
   });
 });
 

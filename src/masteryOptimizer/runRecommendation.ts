@@ -1,5 +1,5 @@
 /** 특성 추천 계산 (대상 하나): 추천 작업자 (recommend.worker.ts) 와 유니크 옵션 추천 작업자가 같이 쓴다 */
-import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
+import { masteryTraits, type MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
 import { valuesWithLoadout } from '@/cardOptimizer/loadout';
 import { totalMasteryPoints } from '@/masteryOptimizer/budget';
 import { comboFamilyOf } from '@/masteryOptimizer/comboFamily';
@@ -19,7 +19,8 @@ import type { StatTables } from '@/data/statTables';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { buildStartAllocation } from '@/masteryOptimizer/startAllocation';
 import { isUnlocked, validateAllocation } from '@/masteryOptimizer/rules';
-import { traitPolicyFor } from '@/masteryOptimizer/traitPolicy';
+import { traitPolicyFor, type TraitPolicy } from '@/masteryOptimizer/traitPolicy';
+import type { DamageTarget } from '@/dpm/targetDamage';
 import {
   equippedPetCounts,
   equippedPetIds,
@@ -37,6 +38,21 @@ export interface RunCallbacks {
   onProgress?: (progress: RecommendProgress) => void;
 }
 
+/** 입력값의 편성 (히어로 속성, 성별, 특화, 펫) 을 반영한 고정 · 무시 규칙 */
+export function formationPolicyFor(
+  values: CalcValues,
+  traits: MasteryTrait[],
+  tables: StatTables,
+  target: DamageTarget,
+): TraitPolicy {
+  return traitPolicyFor(target, traits, {
+    attributes: formationHeroAttributes(values, tables),
+    genders: formationHeroGenders(values, tables),
+    targetUnits: formationHeroTargetUnits(values, tables),
+    petCounts: equippedPetCounts(equippedPetIds(values), tables.Pet),
+  });
+}
+
 /** 대상 하나의 특성 추천: 빈 배분 출발 + 지금 배분 출발 중 효율이 높은 쪽 */
 export function runMasteryRecommendation(
   values: CalcValues,
@@ -50,12 +66,7 @@ export function runMasteryRecommendation(
   // 비교 값은 공격마다 한 번씩 대미지 합 (쿨타임 · 시간은 보지 않음), 고정 · 무시 규칙은 대상 종류를 따른다
   const evaluate = (allocation: Record<string, number>) =>
     evaluateOneCastEach(noCardValues, traits, tables, allocation, inputs.target, inputs.damage);
-  const basePolicy = traitPolicyFor(inputs.target, traits, {
-    attributes: formationHeroAttributes(noCardValues, tables),
-    genders: formationHeroGenders(noCardValues, tables),
-    targetUnits: formationHeroTargetUnits(noCardValues, tables),
-    petCounts: equippedPetCounts(equippedPetIds(noCardValues), tables.Pet),
-  });
+  const basePolicy = formationPolicyFor(noCardValues, traits, tables, inputs.target);
   // 지금 프리셋은 비교 기준이자 두 번째 출발점이다
   const current = allocationFromValues(noCardValues, traits);
   // 최대로 찍어도 100% 에 닿지 않는 확률의 특성은 먼저 찍지 않는다 (예: 매직 가드 50%). 계정 배분 위에 확률 특성만 최대로 올려 잰다

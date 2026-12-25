@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import alchemySlotTable from '@public/data/tables/AlchemySlot.json';
 import awakenTable from '@public/data/tables/Awaken.json';
-import { EQUIPPED_FAIRY_GEAR_FIELD, OWNED_FAIRY_GEAR_KEY } from '@/usb/saveImport/fairyGearValues';
+import { EQUIPPED_FAIRY_GEAR_FIELD, OWNED_FAIRY_GEAR_FIELD } from '@/usb/saveImport/fairyGearValues';
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
 import { HUNTING_KEYS } from '@/hunting/huntingKeys';
 import cardTable from '@public/data/tables/Card.json';
@@ -141,7 +141,8 @@ describe('저장 데이터 → 입력 칸 (저장 파일 10종)', () => {
         !NEW_ULTIMATE_COUNT_KEY.test(key) &&
         !INHERIT_BUNDLE_KEY.test(key) &&
         key !== ARTIFACT_UNIQUE_SLOTS_KEY &&
-        // 장착한 가호 (Python 변환에 없는 칸, fairyGear.test.ts 에서 따로 대조)
+        // 보유 가호와 장착한 가호 (Python 변환에 없는 칸, fairyGear.test.ts 에서 따로 대조)
+        key !== OWNED_FAIRY_GEAR_FIELD &&
         key !== EQUIPPED_FAIRY_GEAR_FIELD &&
         !(key.startsWith('mastery_') && result.values[key] === '') &&
         !((ZERO_AWAKEN_KEY.test(key) || ZERO_AFFINITY_KEY.test(key)) && result.values[key] === '0'),
@@ -252,10 +253,10 @@ describe('저장 데이터 → 입력 칸 (저장 파일 10종)', () => {
       [ACCOUNT_KEYS.adRemoved]: 'true',
       'meta.gameVersion': '5.50',
       [OWNED_CARDS_KEY]: expect.stringMatching(/^\d+:\d+:/),
-      // 가호가 나오기 전 저장이라 빈칸
-      [OWNED_FAIRY_GEAR_KEY]: '',
       ...DIMENSION_STONE_EXPECTED,
     });
+    // 가호가 나오기 전 저장이라 빈칸
+    expect(result.values[OWNED_FAIRY_GEAR_FIELD]).toBe('');
   });
 
   it('자료 › 차원의 돌: 칸 레벨 = Alchemy slotLvDic (칸 번호 1~10), 보유 파편 = Default 인벤토리 Fragment<부위> (없으면 비움)', () => {

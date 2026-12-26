@@ -1,13 +1,16 @@
 /**
  * 가호 세트 하나가 스킬 대미지에 곱하는 배수 (log10).
- * 가호 효과는 모두 발동하고 최대 중첩이라고 본다. 슈퍼, 슈프림, 템페스트 치명타는 확률만큼 평균을 낸다.
+ * 행동 간격 (timing) 이 있으면 발동 확률, 지속 시간, 중첩을 따라간 평균 (fairyBattle.ts), 없으면 모두 발동하고 최대 중첩인 값.
+ * 슈퍼, 슈프림, 템페스트 치명타는 확률만큼 평균을 낸다.
  * 슈프림 확률을 주는 피규어가 없으면 슈프림은 0 으로 본다 (바람 세트가 주는 슈프림 확률도 세지 않음).
  * 지진, 유성우, 역병, 파멸처럼 따로 들어가는 피해와 장착 옵션은 넣지 않는다
  */
 import { CONSTS } from '@/CONSTS';
 import { tableRows, type StatTables } from '@/data/statTables';
+import { averageBattleMultiplier, buffUptime, type BattleAttribute, type FairyTiming } from '@/fairyGear/fairyBattle';
+import { effectOf, gain, setTotals, type SetTotals } from '@/fairyGear/fairySetTotals';
 
-const { TABLES, EFFECT_PREFIX, STATS, EARTH_RAIN_PERCENT, TEMPEST, HP_CAP_ATTRIBUTE } = CONSTS.fairyGear;
+const { TABLES, STATS, EARTH_RAIN_PERCENT, TEMPEST, HP_CAP_ATTRIBUTE } = CONSTS.fairyGear;
 const { PERCENT_DIVISOR, PROBABILITY_MAX, SUPER_CRITICAL } = CONSTS.dpm;
 
 export type FairyAttribute = (typeof CONSTS.fairyGear.ATTRIBUTES)[number];
@@ -27,22 +30,8 @@ export interface CriticalStats {
   supremeOverToDamage: number;
   /** 불 세트가 체력을 깎아 꺼지는 효과의 손해 (log10, 비어 있으면 0) */
   hpEffectLossLog?: number;
-}
-
-type EffectValues = [number, number, number];
-const NO_EFFECT: EffectValues = [0, 0, 0];
-
-interface SetTotals {
-  /** 세트 효과 이름 (앞부분과 속성을 뺀 것) → 켜진 단계의 val1, val2, val3 을 칸별로 더한 값 */
-  effects: Map<string, EffectValues>;
-  /** 스탯 이름으로 적힌 효과: 단계 값의 합 (확률용) 과 단계마다 곱한 배수 (_per_ 용) */
-  sums: Map<string, number>;
-  multipliers: Map<string, number>;
-}
-
-/** % 증가 → 배수 */
-function gain(percent: number): number {
-  return 1 + percent / PERCENT_DIVISOR;
+  /** 평타, 전용 스킬, 직업 스킬 간격 (비어 있으면 모든 효과가 늘 켜진 것으로 본다) */
+  timing?: FairyTiming;
 }
 
 /** 세트 포인트로 열리는 단계 (0 = 없음) */
@@ -54,41 +43,35 @@ export function fairySetStage(tables: StatTables, attribute: string, points: num
   );
 }
 
-function setTotals(tables: StatTables, attribute: string, stage: number): SetTotals {
-  const totals: SetTotals = { effects: new Map(), sums: new Map(), multipliers: new Map() };
-  const prefix = EFFECT_PREFIX + attribute;
-  for (const row of tableRows(tables[TABLES.SET])) {
-    if (row.attribute !== attribute || Number(row.grade) > stage) continue;
-    const values: EffectValues = [Number(row.val1) || 0, Number(row.val2) || 0, Number(row.val3) || 0];
-    if (row.statType.startsWith(prefix)) {
-      const name = row.statType.slice(prefix.length);
-      const before = totals.effects.get(name) ?? NO_EFFECT;
-      totals.effects.set(name, [before[0] + values[0], before[1] + values[1], before[2] + values[2]]);
-    } else {
-      totals.sums.set(row.statType, (totals.sums.get(row.statType) ?? 0) + values[0]);
-      totals.multipliers.set(row.statType, (totals.multipliers.get(row.statType) ?? 1) * gain(values[0]));
-    }
-  }
-  return totals;
+interface WindUptimes {
+  vital: number;
+  execute: number;
 }
 
 /** 슈프림이 터졌을 때 템페스트 치명타의 평균 배수. 확률 = 급소 포착, 처형 각인이 켜질 때마다 + 폭풍 몫 */
-function averageTempest(wind?: SetTotals): number {
+function averageTempest(uptimes: WindUptimes, wind?: SetTotals): number {
   if (!wind) return 1;
-  const buffs = ['Vital', 'Execute'].filter((name) => wind.effects.has(name)).length;
-  const [stormDamage, stormChance] = wind.effects.get('Storm') ?? NO_EFFECT;
+  const buffs = (wind.effects.has('Vital') ? uptimes.vital : 0) + (wind.effects.has('Execute') ? uptimes.execute : 0);
+  const [stormDamage, stormChance] = effectOf(wind, 'Storm');
   const rate = Math.min((buffs * TEMPEST.CHANCE_PER_BUFF + stormChance) / PROBABILITY_MAX, 1);
   return 1 - rate + rate * TEMPEST.BASE * gain(stormDamage);
 }
 
-/** 치명타가 터졌을 때 슈퍼, 슈프림, 템페스트의 평균 배수 */
-function averageSuperCritical(stats: CriticalStats, wind?: SetTotals): number {
-  const effect = (name: string) => wind?.effects.get(name) ?? NO_EFFECT;
+interface SuperCritical {
+  /** 치명타가 터졌을 때 슈퍼, 슈프림, 템페스트의 평균 배수 */
+  average: number;
+  uptimes: WindUptimes;
+}
+
+function superCritical(stats: CriticalStats, wind?: SetTotals): SuperCritical {
+  const effect = (name: string) => effectOf(wind, name);
   const added = (stat: string) => wind?.sums.get(stat) ?? 0;
   const superChance = stats.superChance + added(STATS.SUPER_CHANCE);
   const steps = Math.floor(Math.trunc(superChance) / SUPER_CRITICAL.STEP);
   const superHit = SUPER_CRITICAL.BASE * Math.pow(gain(stats.superDamage), steps) * gain(effect('SuperDmg')[0]);
   const superRate = Math.min(superChance / PROBABILITY_MAX, 1);
+
+  const uptimes: WindUptimes = { vital: buffUptime(superRate, effect('Vital')[1], stats.timing), execute: 0 };
 
   let supremeAverage = 1;
   if (stats.supremeChance > 0) {
@@ -102,17 +85,18 @@ function averageSuperCritical(stats: CriticalStats, wind?: SetTotals): number {
       ((stats.supremeDamage || 1) * (wind?.multipliers.get(STATS.SUPREME_DAMAGE) ?? 1) + over) *
       (chance > overFrom ? gain(overDamage) : 1);
     const rate = Math.min(chance / PROBABILITY_MAX, 1);
-    supremeAverage = 1 - rate + rate * SUPER_CRITICAL.SUPREME.BASE * multiplier * averageTempest(wind);
+    uptimes.execute = buffUptime(superRate * rate, effect('Execute')[1], stats.timing);
+    supremeAverage = 1 - rate + rate * SUPER_CRITICAL.SUPREME.BASE * multiplier * averageTempest(uptimes, wind);
   }
-  return 1 - superRate + superRate * superHit * supremeAverage;
+  return { average: 1 - superRate + superRate * superHit * supremeAverage, uptimes };
 }
 
-type SetFormula = (set: SetTotals, unit: MonsterUnit, critical: CriticalStats) => number;
+type SetFormula = (set: SetTotals, critical: CriticalStats) => number;
 
-/** 속성마다의 식. 이름이 다른 효과끼리는 곱하고, 한 효과 안의 중첩은 값 × 중첩 수 */
+/** 속성마다 모두 발동하고 최대 중첩일 때의 식 (바람은 켜진 비율까지). 이름이 다른 효과끼리는 곱하고, 한 효과 안의 중첩은 값 × 중첩 수 */
 const FORMULAS: Record<FairyAttribute, SetFormula> = {
-  Fire: ({ effects }) => {
-    const effect = (name: string) => effects.get(name) ?? NO_EFFECT;
+  Fire: (set) => {
+    const effect = (name: string) => effectOf(set, name);
     const [limit, limitDown] = effect('BerserkHpLimit');
     const hpLimit = limit - limitDown;
     const [bloodPercent, , bloodDamage] = effect('Blood');
@@ -124,44 +108,61 @@ const FORMULAS: Record<FairyAttribute, SetFormula> = {
     const berserk = effect('Berserk')[2] * (PERCENT_DIVISOR - hp) * (hp <= lowHpBelow ? gain(lowHpDamage) : 1);
     return gain(berserk) * gain(bloodDamage * consumed * gain(bloodDamageUp));
   },
-  Water: ({ effects }) => {
-    const [, blessAttack, blessStacks] = effects.get('Bless') ?? NO_EFFECT;
-    const [godAttack, , godFinalDamage] = effects.get('God') ?? NO_EFFECT;
-    const [godUp] = effects.get('GodUp') ?? NO_EFFECT;
+  Water: (set) => {
+    const [, blessAttack, blessStacks] = effectOf(set, 'Bless');
+    const [godAttack, , godFinalDamage] = effectOf(set, 'God');
+    const [godUp] = effectOf(set, 'GodUp');
     return gain(blessAttack * blessStacks) * gain(godAttack * gain(godUp)) * gain(godFinalDamage);
   },
-  Earth: ({ effects, multipliers }, unit) => {
-    const [rainUp, , rainFinalDamage] = effects.get('Rain') ?? NO_EFFECT;
-    const [resonance, , resonanceStacks] = effects.get('Resonance') ?? NO_EFFECT;
-    const [, catastrophe] = effects.get('Catastrophe') ?? NO_EFFECT;
-    const normalMonster = unit === 'normal' ? (multipliers.get(STATS.NORMAL_MONSTER) ?? 1) : 1;
+  Earth: (set) => {
+    const [rainUp, , rainFinalDamage] = effectOf(set, 'Rain');
+    const [resonance, , resonanceStacks] = effectOf(set, 'Resonance');
+    const [, catastrophe] = effectOf(set, 'Catastrophe');
     return (
       gain(EARTH_RAIN_PERCENT * gain(rainUp)) *
       gain(rainFinalDamage) *
       gain(resonance * resonanceStacks) *
-      gain(catastrophe) *
-      normalMonster
+      gain(catastrophe)
     );
   },
-  Grass: ({ effects, multipliers }) => {
-    const [resonance, , stacks] = effects.get('Resonance') ?? NO_EFFECT;
-    const [manaFull] = effects.get('ManaFull') ?? NO_EFFECT;
-    return gain(resonance * stacks) * gain(manaFull) * (multipliers.get(STATS.ALL_SKILL) ?? 1);
+  Grass: (set) => {
+    const [resonance, , stacks] = effectOf(set, 'Resonance');
+    const [manaFull] = effectOf(set, 'ManaFull');
+    return gain(resonance * stacks) * gain(manaFull);
   },
-  Wind: (set, _unit, critical) => {
-    const criticalRatio = averageSuperCritical(critical, set) / averageSuperCritical(critical);
+  Wind: (set, critical) => {
+    const { average, uptimes } = superCritical(critical, set);
     // 급소 포착은 슈퍼, 처형 각인은 슈프림이 터져야 켜진다. 둘 다 공격력과 스킬 데미지에 각각 붙는다
-    const superOn = critical.superChance + (set.sums.get(STATS.SUPER_CHANCE) ?? 0) > 0;
-    const vital = superOn ? gain((set.effects.get('Vital') ?? NO_EFFECT)[0]) : 1;
-    const execute = superOn && critical.supremeChance > 0 ? gain((set.effects.get('Execute') ?? NO_EFFECT)[0]) : 1;
-    return criticalRatio * Math.pow(vital * execute, 2);
+    const buff = (name: string, uptime: number) => 1 - uptime + uptime * Math.pow(gain(effectOf(set, name)[0]), 2);
+    return (
+      (average / superCritical(critical).average) * buff('Vital', uptimes.vital) * buff('Execute', uptimes.execute)
+    );
   },
-  Dark: ({ effects }) => {
-    const [curse, , stacks] = effects.get('Curse') ?? NO_EFFECT;
-    const [, , curseUp] = effects.get('CurseUp') ?? NO_EFFECT;
+  Dark: (set) => {
+    const [curse, , stacks] = effectOf(set, 'Curse');
+    const [, , curseUp] = effectOf(set, 'CurseUp');
     return gain(stacks * curse * gain(curseUp));
   },
 };
+
+/** 발동과 관계없이 늘 붙는 배수: 모든 스킬 데미지, 일반 몬스터 데미지 (일반 몬스터에게만) */
+function alwaysOn({ multipliers }: SetTotals, unit: MonsterUnit): number {
+  return (
+    (multipliers.get(STATS.ALL_SKILL) ?? 1) * (unit === 'normal' ? (multipliers.get(STATS.NORMAL_MONSTER) ?? 1) : 1)
+  );
+}
+
+/** 행동 간격 → 속성과 단계마다 구해 둔 평균 배수 */
+const averages = new WeakMap<FairyTiming, Map<string, number>>();
+
+function averageOf(attribute: BattleAttribute, stage: number, set: SetTotals, timing: FairyTiming): number {
+  const known = averages.get(timing) ?? new Map<string, number>();
+  averages.set(timing, known);
+  const key = attribute + stage;
+  const average = known.get(key) ?? averageBattleMultiplier(attribute, set, timing);
+  known.set(key, average);
+  return average;
+}
 
 /** 세트 단계 하나의 배수 (log10). 0단계면 0 */
 export function fairySetLog(
@@ -173,5 +174,10 @@ export function fairySetLog(
 ): number {
   if (stage <= 0) return 0;
   const lossLog = attribute === HP_CAP_ATTRIBUTE ? (critical.hpEffectLossLog ?? 0) : 0;
-  return Math.log10(FORMULAS[attribute](setTotals(tables, attribute, stage), unit, critical)) + lossLog;
+  const set = setTotals(tables, attribute, stage);
+  const multiplier =
+    critical.timing && attribute !== 'Wind'
+      ? averageOf(attribute, stage, set, critical.timing)
+      : FORMULAS[attribute](set, critical);
+  return Math.log10(multiplier * alwaysOn(set, unit)) + lossLog;
 }

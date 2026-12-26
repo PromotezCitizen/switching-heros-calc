@@ -38,6 +38,18 @@ export function charSkillIntervalSeconds(row: TableRow | undefined, normalSecond
   return count > 0 ? count * normalSeconds : null;
 }
 
+/** 장착한 직업 스킬 (액티브, 버프) 마다의 쿨타임 (게임초): 표의 쿨타임 × (1 − skillCoolReduction / 100) */
+export function jobSkillCooldowns(values: CalcValues, tables: StatTables, coolReductionPercent: number): number[] {
+  const rows = skillRows(tables);
+  const equipped = new Set(SKILL_EQUIP_SLOT_NUMBERS.map((slot) => values[skillEquipField(slot)]).filter(Boolean));
+  const reduction = Math.min(Math.max(coolReductionPercent, 0), PERCENT_DIVISOR) / PERCENT_DIVISOR;
+  return [...equipped].flatMap((skillId) => {
+    const row = rows.find((candidate) => candidate.skillId === skillId);
+    const seconds = (Number(row?.coolTime) || 0) * (1 - reduction);
+    return row && skillLevel(values, skillId!) > 0 && seconds > 0 ? [seconds] : [];
+  });
+}
+
 /**
  * 장착한 액티브 직업 스킬을 모두 쓸 때의 평균 시전 간격 (게임초, 어림): 스킬마다 쿨타임 × (1 − skillCoolReduction / 100),
  * 시전 빈도는 스킬마다 더한다. 쿨타임의 옵션, 문양 초와 게이지 속도 (0x42, 0x43) 는 넣지 않는다. 장착한 액티브가 없으면 null

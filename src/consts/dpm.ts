@@ -32,7 +32,17 @@ export const DPM_CONSTS = {
     DAISY_BIG_SPIDERS: [3, 5] as readonly number[],
   },
   /** 일괄 계산 (batchRecommend.ts): 대상 하나씩 차례로 (카드 추천은 작업자 하나가 하위 작업자를 더 띄워서, 여러 개를 동시에 돌리면 작업자가 너무 많아진다) */
-  BATCH: { MASTERY_LANES: 1, CARD_LANES: 1 },
+  BATCH: {
+    MASTERY_LANES: 1,
+    CARD_LANES: 1,
+    /** 대상 하나의 예상 시간 (분): 특성, 유니크까지 켠 특성, 몬스터 카드 */
+    MASTERY_MINUTES: 12.2,
+    MASTERY_WITH_UNIQUE_MINUTES: 42.4,
+    CARD_MINUTES: 1,
+    /** 예상 시간을 반올림하는 단위 (분). MINUTES_STEP_FROM 분보다 짧으면 1분 단위 */
+    MINUTES_STEP: 5,
+    MINUTES_STEP_FROM: 10,
+  },
   /**
    * 특성 추천 규칙 (쿨타임 · 시간은 빼고 공격마다 한 번씩 대미지 합으로 비교, evaluate.ts oneCastEachLog):
    * - FIXED: 늘 최대 레벨로 찍는 특성 (광폭화 7, 이성 유지 8, 마나 체인 23)
@@ -821,6 +831,8 @@ export const DPM_CONSTS = {
   /** 대미지 계산이 카드 전투 조건 판정용으로 값 칸에 넣는 것: 대미지 대상 (DamageTarget) 과 스킬 한 번에 맞는 적 수 */
   DAMAGE_TARGET_FIELD: 'dpmTarget',
   TARGETS_PER_SKILL_FIELD: 'dpmTargetsPerSkill',
+  /** 대미지 계산이 값 칸에 넣는 것: 내 체력이 70% 아래로 깎여 있음 ('true' / 'false'). 비어 있으면 끼운 불 가호 세트로 정한다 */
+  MY_HP_LOW_FIELD: 'dpmMyHpLow',
   /** 지속 피해 옵션 (레이저 샷 2401, 피닉스 샷 2801): 계산에 안 넣고 빠진 몫으로 */
   /**
    * 화상 옵션: 2801 은 조사하지 않아 "못 넣음" 표시. 2401 (레이저 샷) 은 틱 = 레이저 기본값 (스탯 6 기본 공격력 × 계수) × v / 100 으로

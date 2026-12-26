@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { loadoutFromValues, markCountOf, parseOwnedCards, valuesWithLoadout } from '@/cardOptimizer/loadout';
+import {
+  loadoutFromValues,
+  markCountOf,
+  parseOwnedCards,
+  valuesWithLoadout,
+  valuesWithoutCards,
+} from '@/cardOptimizer/loadout';
+import { tableRows } from '@/data/statTables';
+import { gradeStarValue } from '@/calc/sources/heroWeaponCardPet/shared';
 import {
   cardSlotField,
   cardGradeField,
   cardSetPickField,
   CARD_SET_BONUS_FIELD,
+  cardLines,
+  stickerCountField,
+  stickerShapeCounts,
 } from '@/calc/sources/heroWeaponCardPet/card';
 import { loadTestTables } from '@/test/loadTestTables';
 import { ownedCardsText } from '@/usb/saveImport/ownedCards';
@@ -44,5 +55,18 @@ describe('카드 편성', () => {
     expect(values[cardSetPickField(2, 1)]).toBeUndefined();
     expect(values[CARD_SET_BONUS_FIELD]).toBe('150');
     expect(loadoutFromValues(values, tables, owned)).toEqual(loadout);
+  });
+
+  it('카드를 빼도 배지 칸이 있는 카드를 끼고 있었으면 배지 수는 남고 카드 효과는 없다', () => {
+    const card = tableRows(tables.Card).find((row) => Number(row.stickerSlotCnt) > 0)!;
+    const worn = {
+      [cardSlotField(1)]: card.cardId,
+      [cardGradeField(1)]: gradeStarValue(card),
+      [stickerCountField('2')]: '8',
+    };
+    const without = valuesWithoutCards(worn, tables);
+    expect(stickerShapeCounts(without, tables)['2']).toBe(8);
+    expect(cardLines(without, tables, (key) => key)).toEqual([]);
+    expect(stickerShapeCounts(valuesWithoutCards({ [stickerCountField('2')]: '8' }, tables), tables)).toEqual({});
   });
 });

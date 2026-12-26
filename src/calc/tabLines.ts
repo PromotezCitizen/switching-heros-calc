@@ -17,10 +17,14 @@ import type { CalcTab, CalcValues } from '@/calc/types';
 
 const { ENEMY_COUNT_FIELD } = CONSTS.summary;
 const { SWAP_UPTIME_FIELD } = CONSTS.masteryRuneBuff;
-const { DAMAGE_TARGET_FIELD, TARGETS_PER_SKILL_FIELD } = CONSTS.dpm;
+const { DAMAGE_TARGET_FIELD, TARGETS_PER_SKILL_FIELD, MY_HP_LOW_FIELD } = CONSTS.dpm;
+const { MY_HP_70_SUFFIX } = CONSTS.heroWeaponCardPet.card;
 
 export function expandedTabLines(tabs: readonly CalcTab[], values: CalcValues, tables: StatTables): Line[] {
-  const lines = tabs.flatMap((tab) => tab.lines(values, tables));
+  const allLines = tabs.flatMap((tab) => tab.lines(values, tables));
+  // 내 체력이 70% 아래로 깎여 있으면 체력 70% 이상 효과 (공격력, 스킬 데미지, 치명타 데미지) 는 꺼진다
+  const lines =
+    values[MY_HP_LOW_FIELD] === 'true' ? allLines.filter((line) => !line.stat?.endsWith(MY_HP_70_SUFFIX)) : allLines;
   const slotGradeStars = cardSlotGradeStars(values, tables);
   // 카드 전투 조건 (주위 적 수 · 스테이지 보스전 …) 판정용 전투 상황: 대미지 계산만 값 칸에 넣는다 (없으면 조건 효과는 꺼짐)
   const damageTarget = values[DAMAGE_TARGET_FIELD];

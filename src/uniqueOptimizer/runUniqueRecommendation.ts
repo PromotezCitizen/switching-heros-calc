@@ -7,7 +7,7 @@
  */
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import type { CalcValues } from '@/calc/types';
-import { valuesWithLoadout } from '@/cardOptimizer/loadout';
+import { valuesWithoutCards } from '@/cardOptimizer/loadout';
 import type { StatTables } from '@/data/statTables';
 import {
   allocationFromValues,
@@ -77,8 +77,8 @@ export function runUniqueRecommendation(
   const resources = uniqueResources(values, tables);
   if (!resources) throw new Error(NO_ARTIFACT_ITEMS);
   const traits = masteryTraits(tables.Mastery);
-  // 카드는 비운다 (특성 추천과 같은 조건)
-  const noCardValues = valuesWithLoadout(values, tables, []);
+  // 카드는 끼지 않은 것으로 계산한다 (특성 추천과 같은 조건)
+  const noCardValues = valuesWithoutCards(values, tables);
   const allocation = allocationFromValues(noCardValues, traits);
   const evaluateValues = (next: CalcValues, at: Allocation) =>
     evaluateOneCastEach(next, traits, tables, at, inputs.target, inputs.damage);

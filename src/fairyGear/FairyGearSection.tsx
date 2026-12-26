@@ -6,7 +6,7 @@ import { PickerImage } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import type { CalcValues } from '@/calc/types';
 import AutoGrid from '@/components/AutoGrid';
 import type { StatTables } from '@/data/statTables';
-import type { DamageTarget } from '@/dpm/targetDamage';
+import type { DamageInputs, DamageTarget } from '@/dpm/targetDamage';
 import FairySetCards from '@/fairyGear/FairySetCards';
 import { fairyGearResultKey, parseFairyGearResult, runFairyGearRecommendation } from '@/fairyGear/fairyGearResult';
 import { fairySetStage } from '@/fairyGear/fairySetEffect';
@@ -33,6 +33,7 @@ interface Props {
   calcValues: CalcValues;
   tables: StatTables;
   target: DamageTarget;
+  inputs: DamageInputs;
   /** 일괄 계산이 도는 중이면 버튼을 잠근다 */
   externalLocked?: boolean;
 }
@@ -40,7 +41,7 @@ interface Props {
 const pointsOf = (gears: FairyGear[]): number => gears.reduce((sum, gear) => sum + gear.setPoint, 0);
 
 /** 가호 추천: 가진 가호 중 장착할 것. 버튼을 누르면 계산하고, 결과는 최적화 대상마다 저장한다 */
-export default function FairyGearSection({ calcValues, tables, target, externalLocked = false }: Props) {
+export default function FairyGearSection({ calcValues, tables, target, inputs, externalLocked = false }: Props) {
   const { t: translate } = useTranslation();
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export default function FairyGearSection({ calcValues, tables, target, externalL
     setFailure(null);
     timer.current = window.setTimeout(() => {
       try {
-        const next = runFairyGearRecommendation(calcValues, tables, target);
+        const next = runFairyGearRecommendation(calcValues, tables, target, inputs);
         if (next) useCalcStore.getState().setValue(fairyGearResultKey(target), JSON.stringify(next));
       } catch (error) {
         setFailure(String(error));
@@ -105,7 +106,7 @@ export default function FairyGearSection({ calcValues, tables, target, externalL
       <Title order={3} mb="sm">
         {translate('optimizer.fairyGear.title')}
       </Title>
-      <Text size="sm" mb="sm">
+      <Text size="sm" mb="sm" style={{ whiteSpace: 'pre-line' }}>
         {translate('optimizer.fairyGear.help')}
       </Text>
       {gears.length === 0 ? (

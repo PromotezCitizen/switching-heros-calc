@@ -2,7 +2,7 @@
 import { CONSTS } from '@/CONSTS';
 import type { CalcValues } from '@/calc/types';
 import type { StatTables } from '@/data/statTables';
-import type { DamageTarget } from '@/dpm/targetDamage';
+import type { DamageInputs, DamageTarget } from '@/dpm/targetDamage';
 import { criticalStatsOf } from '@/fairyGear/criticalStats';
 import { fairyGears, fairyLoadout, recommendFairyGear } from '@/fairyGear/recommendFairyGear';
 import {
@@ -43,11 +43,12 @@ export function runFairyGearRecommendation(
   calcValues: CalcValues,
   tables: StatTables,
   target: DamageTarget,
+  inputs: DamageInputs,
 ): StoredFairyGearResult | null {
   const gears = fairyGears(tables, parseOwnedFairyGear(calcValues[OWNED_FAIRY_GEAR_FIELD] ?? ''));
   if (gears.length === 0) return null;
   const unit = CONSTS.dpm.TARGETS[target].UNIT;
-  const critical = criticalStatsOf(calcValues, tables, unit);
+  const critical = criticalStatsOf(calcValues, tables, target, inputs);
   const equippedIds = parseEquippedFairyGear(calcValues[EQUIPPED_FAIRY_GEAR_FIELD]);
   const equipped = gears.filter((gear) => equippedIds.includes(gear.gearId));
   const best = recommendFairyGear(tables, gears, equippedIds, unit, critical);

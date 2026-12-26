@@ -50,7 +50,7 @@ export const heroWeaponCardPetTabs: CalcTab[] = [
   },
   {
     id: 'card',
-    tableNames: ['Card', 'CardSet', 'CardStickerSet'],
+    tableNames: ['Card', 'CardSet', 'CardStickerSet', 'DiceOption'],
     Panel: CardPanel,
     lines: (values, tables) => cardLines(values, tables, sourceLabel),
   },

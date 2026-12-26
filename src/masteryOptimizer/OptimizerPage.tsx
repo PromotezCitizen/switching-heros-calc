@@ -38,6 +38,7 @@ import {
   BATCH_MASTERY_TARGETS,
   type BatchParts,
 } from '@/masteryOptimizer/batchRecommend';
+import { batchMinutes, batchTimeText } from '@/masteryOptimizer/batchTime';
 import { OPTIMIZER_KEYS } from '@/masteryOptimizer/optimizerKeys';
 import { readNumber } from '@/store/storedValues';
 import { useCalcStore } from '@/store/useCalcStore';
@@ -60,8 +61,8 @@ const WITH_UNIQUE_KEY = OPTIMIZER_KEYS.withUnique;
 const SHOWN_PART_KINDS: readonly string[] = ['char', 'swap'];
 /** 추정한 값을 알리는 코드의 앞부분 (src/dpm: `estimate:<이름>:<스킬 번호>`) */
 const ESTIMATE_PREFIX = 'estimate';
-/** 일괄 계산 버튼 순서: 전부, 특성만, 몬스터 카드만, 가호만 */
-const BATCH_PARTS: readonly BatchParts[] = ['all', 'mastery', 'cards', 'fairyGear'];
+/** 추천 계산 버튼 순서: 특성만, 몬스터 카드만, 가호만, 전부 */
+const BATCH_PARTS: readonly BatchParts[] = ['mastery', 'cards', 'fairyGear', 'all'];
 /** 일괄 계산에서 고른 대상 (이 기기에 기억, JSON 배열). 없으면 전부 */
 const BATCH_MASTERY_PICK_KEY = 'optimizer.batch.masteryTargets';
 const BATCH_CARD_PICK_KEY = 'optimizer.batch.cardTargets';
@@ -253,6 +254,9 @@ export default function OptimizerPage() {
     recommendation.start({ values: masteryCalcValues, tables: tables.data, inputs: masteryInputs, withUnique });
   };
 
+  /** 특성 추천 한 번의 예상 시간 */
+  const oneMasteryTime = batchTimeText(batchMinutes('mastery', { mastery: 1, cards: 0 }, withUnique));
+
   const shownParts = snapshot?.result.parts.filter((part) => SHOWN_PART_KINDS.includes(part.kind)) ?? [];
 
   /** 위에 붙은 최적화 대상 칸과 바로 가기 대상 칸 */
@@ -330,8 +334,12 @@ export default function OptimizerPage() {
             disabled={locked}
           />
           {/* 유니크까지: 특성 추천 (버튼, 일괄 계산) 이 아티팩트 유니크 칸, 전승된 능력 칸도 함께 고른다 */}
-          <FlagField storeKey={WITH_UNIQUE_KEY} label={translate('optimizer.withUnique')} disabled={locked} />
-          <Text size="sm">{translate('optimizer.withUniqueHelp')}</Text>
+          <FlagField
+            storeKey={WITH_UNIQUE_KEY}
+            label={translate('optimizer.withUnique')}
+            hint={<span style={{ whiteSpace: 'pre-line' }}>{translate('optimizer.withUniqueHelp')}</span>}
+            disabled={locked}
+          />
           {locked && <Text size="sm">{translate('optimizer.lockedWhileRunning')}</Text>}
           {/* 유저 레벨은 계정 › 기본 정보에서 넣고 여기는 요약만. 맞는 적 수는 고정값 */}
           <Text size="sm">
@@ -350,37 +358,49 @@ export default function OptimizerPage() {
           {translate('optimizer.batch.title')}
         </Title>
         <Stack gap="sm">
-          {/* 일괄 계산: 특성 묶음 → 카드 묶음 → 가호 묶음, 대상 하나씩 차례로, 끝나는 대상마다 저장 (batchRecommend.ts). 특성만, 카드만, 가호만 버튼은 그 단계만 */}
-          <Group>
+          {/* 일괄 계산: 가호 묶음 → 특성 묶음 → 카드 묶음, 대상 하나씩 차례로, 끝나는 대상마다 저장 (batchRecommend.ts). 특성만, 카드만, 가호만 버튼은 그 단계만 */}
+          <Group align="flex-start">
             {BATCH_PARTS.map((parts) => {
               const runningThis = batch.running && batch.progress?.parts === parts;
+              const time = batchTimeText(
+                batchMinutes(
+                  parts,
+                  { mastery: batchMasteryTargets.length, cards: batchCardTargets.length },
+                  withUnique,
+                ),
+              );
               return (
-                <Button
-                  key={parts}
-                  variant={runningThis ? 'default' : 'light'}
-                  onClick={
-                    runningThis
-                      ? batch.stop
-                      : () =>
-                          tables.status === 'ready' &&
-                          batch.start(tables.data, parts, {
-                            mastery: batchMasteryTargets,
-                            cards: batchCardTargets,
-                          })
-                  }
-                  disabled={
-                    !runningThis &&
-                    (batch.running ||
-                      tables.status !== 'ready' ||
-                      userLevel <= 0 ||
-                      running ||
-                      cardRunning ||
-                      // 고른 대상이 없는 쪽만 계산하는 버튼은 끈다
-                      batchTargets[parts].length === 0)
-                  }
-                >
-                  {translate(runningThis ? 'optimizer.batch.stop' : `optimizer.batch.start.${parts}`)}
-                </Button>
+                <Stack key={parts} gap={2} align="center">
+                  <Button
+                    variant={runningThis ? 'default' : 'light'}
+                    onClick={
+                      runningThis
+                        ? batch.stop
+                        : () =>
+                            tables.status === 'ready' &&
+                            batch.start(tables.data, parts, {
+                              mastery: batchMasteryTargets,
+                              cards: batchCardTargets,
+                            })
+                    }
+                    disabled={
+                      !runningThis &&
+                      (batch.running ||
+                        tables.status !== 'ready' ||
+                        userLevel <= 0 ||
+                        running ||
+                        cardRunning ||
+                        // 고른 대상이 없는 쪽만 계산하는 버튼은 끈다
+                        batchTargets[parts].length === 0)
+                    }
+                  >
+                    {translate(runningThis ? 'optimizer.batch.stop' : `optimizer.batch.start.${parts}`)}
+                  </Button>
+                  {/* 예상 시간: 고른 대상이 없으면 비운다 */}
+                  {batchTargets[parts].length > 0 && (
+                    <Text size="sm">{translate(`optimizer.batch.time.${time.key}`, time.values)}</Text>
+                  )}
+                </Stack>
               );
             })}
           </Group>
@@ -415,12 +435,8 @@ export default function OptimizerPage() {
               </Group>
             </Group>
           ))}
-          <Text size="sm">
-            {translate('optimizer.batch.help', {
-              mastery: batchMasteryTargets.length,
-              cards: batchCardTargets.length,
-              fairyGear: batchFairyGearTargets.length,
-            })}
+          <Text size="sm" style={{ whiteSpace: 'pre-line' }}>
+            {translate('optimizer.batch.help')}
           </Text>
           {batch.progress && (
             <Text size="sm">
@@ -462,8 +478,10 @@ export default function OptimizerPage() {
             <Title order={3} mb="sm">
               {translate('optimizer.recommendTitle')}
             </Title>
-            <Text size="sm" mb="sm">
-              {translate('optimizer.recommendHelp')}
+            <Text size="sm" mb="sm" style={{ whiteSpace: 'pre-line' }}>
+              {translate('optimizer.recommendHelp', {
+                time: translate(`optimizer.batch.time.${oneMasteryTime.key}`, oneMasteryTime.values),
+              })}
             </Text>
             {unsupportedSkills && (
               <Alert color="yellow" mb="sm">
@@ -590,12 +608,13 @@ export default function OptimizerPage() {
             </Box>
           )}
 
-          {tables.status === 'ready' && (
+          {tables.status === 'ready' && inputs && (
             <Box ref={fairyGearSectionRef}>
               <FairyGearSection
                 calcValues={calcValues}
                 tables={tables.data}
                 target={target}
+                inputs={inputs.damage}
                 externalLocked={batch.running}
               />
             </Box>
@@ -639,7 +658,9 @@ export default function OptimizerPage() {
                 </Text>
                 <List size="sm" spacing={2}>
                   {snapshot.result.missing.map((code) => (
-                    <List.Item key={code}>{missingMessage(code)}</List.Item>
+                    <List.Item key={code} style={{ whiteSpace: 'pre-line' }}>
+                      {missingMessage(code)}
+                    </List.Item>
                   ))}
                 </List>
               </Stack>

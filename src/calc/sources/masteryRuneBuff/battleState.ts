@@ -25,6 +25,7 @@ import { summaryTarget } from '@/calc/sources/summary/summary';
 
 const { STATS, BATTLE, DOUBLE_ATTACK_THRESHOLD } = CONSTS.masteryRuneBuff;
 const PERCENT_DIVISOR = CONSTS.common.PERCENT_DIVISOR;
+const { MY_HP_LOW_FIELD } = CONSTS.dpm;
 
 /** 복리 중첩 % = ((1 + 값 / 100) ^ 중첩 − 1) × 100. 예: 값 10, 10중첩 → 159.37 */
 export function compoundPercent(value: number, stacks: number = BATTLE.COMPOUND_STACKS): number {
@@ -116,7 +117,7 @@ export function chancesWithBattleState(
 
 /**
  * 버프 탭에 넣는 전투 중 최대 상태 공격력 % 줄 (곱 계열). chances = 다른 탭 줄 + 전투 중 줄로 계산한 확률.
- * - 63 흘러넘치는 체력: 체력 가득이면 값 % (: 항상 켜짐). 매직 가드 기본 항이 0 이면 (magicGuardOn false) 꺼짐 — 게임 m2137 이 그 앞에서 끝난다
+ * - 63 흘러넘치는 체력: 체력 가득이면 값 % (내 체력이 깎여 있다고 표시된 대미지 계산이 아니면 항상 켜짐). 매직 가드 기본 항이 0 이면 (magicGuardOn false) 꺼짐 — 게임 m2137 이 그 앞에서 끝난다
  * - 102 과충전 연타: 연타 100% 초과면 값 %
  * - 108 한계 돌파: floor((슈퍼 치명타 − 100) / 10) 단계 × 값 % (0단계면 없음)
  * - 202 초과된 힘: 관통 100% 초과면 값 %
@@ -148,7 +149,7 @@ export function battleDamageLines(
     if (steps > 0)
       add(stat, learnedTraitValue(traits, values, stat) * steps, sourceKey, { chance: plainNumber(chance), steps });
   };
-  if (magicGuardOn)
+  if (magicGuardOn && values[MY_HP_LOW_FIELD] !== 'true')
     add(
       STATS.BARRIER_FULL_DAMAGE,
       learnedTraitValue(traits, values, STATS.BARRIER_FULL_DAMAGE),

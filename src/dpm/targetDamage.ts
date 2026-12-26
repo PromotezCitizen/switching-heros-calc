@@ -4,7 +4,7 @@
  * 분당 횟수: 전용 스킬 = 60 / (평타 N번 × 풀공속 평타 간격), 교체 스킬 = 60 / 교체 간격, 자동 교체면 필드 시간 반.
  * 한 적중 = 대상 기준 최종 공격력 × 공격 종류 추가 곱 × (스킬이면 한 발 계수 × 적중 수) × 치명 · 관통 · 무자비 기대 배수.
  * 조건 효과는 최대 상태로 둔다: 대상 상태이상 수는 OPTIMIZER_RULES, 체력이 늘 100% 인 대상은 체력 70% 이상 배수,
- * 스테이지 보스는 남은 시간 50% 이하 줄, 데빌윙크는 늘 걸림. 큰 수라 대미지는 모두 log10
+ * 스테이지 보스는 남은 시간 50% 이하 줄, 데빌윙크는 늘 걸림. 불 가호 세트를 끼웠으면 내 체력 70% 이상 효과는 꺼짐. 큰 수라 대미지는 모두 log10
  */
 import { CONSTS } from '@/CONSTS';
 import { skillRuneValue } from '@/calc/sources/skill/skill';
@@ -20,6 +20,7 @@ import { chanceOf, expectedSmite, expectedSpear, expectedSuperCritical } from '@
 import { chancesFromLines } from '@/calc/sources/masteryRuneBuff/chances';
 import { activeCastIntervalSeconds, charSkillIntervalSeconds, normalAttackSeconds } from '@/dpm/castRate';
 import { swapCycle } from '@/dpm/swapCycle';
+import { fireSetEquipped } from '@/fairyGear/fireSetEquipped';
 
 const {
   PERCENT_DIVISOR,
@@ -28,6 +29,7 @@ const {
   UNCOUNTED_CONDITION_STATS,
   DAMAGE_TARGET_FIELD,
   TARGETS_PER_SKILL_FIELD,
+  MY_HP_LOW_FIELD,
   SUPER_CRITICAL,
   SPEAR,
   SMITE,
@@ -181,7 +183,12 @@ export function targetDamage(
   // 대미지는 대상 한 마리 기준이라 적중 수에는 쓰지 않고, 카드 전투 조건 (주위 적 수 · 스테이지 보스전 …) 판정에만 쓴다
   const maxTargets = CONSTS.dpm.MAX_TARGETS[target] ?? Infinity;
   const targets = unit === 'normal' ? Math.min(Math.max(inputs.targetsPerSkill, 1), maxTargets) : 1;
-  const battleValues = { ...values, [DAMAGE_TARGET_FIELD]: target, [TARGETS_PER_SKILL_FIELD]: String(targets) };
+  const battleValues = {
+    ...values,
+    [DAMAGE_TARGET_FIELD]: target,
+    [TARGETS_PER_SKILL_FIELD]: String(targets),
+    [MY_HP_LOW_FIELD]: values[MY_HP_LOW_FIELD] ?? String(fireSetEquipped(values, tables)),
+  };
   const stats = attackStats(battleValues, tables, unit);
   const missing: string[] = [];
   if (stats.targetFinalAttackLog === null) return { target, totalLog: -Infinity, parts: [], missing: ['noHero'] };

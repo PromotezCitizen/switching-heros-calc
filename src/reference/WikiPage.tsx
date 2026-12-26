@@ -36,6 +36,7 @@ import ScrollTopButton from '@/components/ScrollTopButton';
 import { iconUrl } from '@/calc/panels/heroWeaponCardPet/IconPicker';
 import { HeroImage } from '@/calc/sources/hero/HeroPicker';
 import wiki from '@/i18n/wiki.ko.json';
+import { CELL_PADDING, wikiTableLayout } from '@/reference/wikiTableLayout';
 
 const { SIDE_NAV_MIN_SCREEN_WIDTH, STICKY_HEADER_HEIGHT_VAR, STICKY_SUB_TAB_HEIGHT_VAR, STICKY_HEADER_Z_INDEX } =
   CONSTS.display;
@@ -114,6 +115,13 @@ interface WikiTable {
   /** 머리줄 · 칸을 가운데 정렬 */
   center?: boolean;
 }
+/** 이보다 줄이 많은 표는 높이를 고정하고 표 안에서 스크롤한다 (px) */
+const LONG_TABLE_ROWS = 20;
+const LONG_TABLE_HEIGHT = 600;
+/** 긴 표의 스크롤바 폭 (px). 표 오른쪽 바깥 여백에 둔다 */
+const SCROLLBAR_SIZE = 10;
+/** 긴 표의 위 테두리: 스크롤해도 남도록 표 대신 붙어 있는 제목 칸에 그린다 */
+const STICKY_TOP_LINE: CSSProperties = { boxShadow: 'inset 0 1px 0 var(--table-border-color)' };
 const CELL_IMAGE_SIZE = 40;
 const HERO_ICON_SIZE = 28;
 
@@ -286,17 +294,43 @@ function RelatedTerms({ names }: { names: string[] }) {
 
 /** 항목 안 표: 제목 + 표 (좁으면 표 안에서 가로 스크롤) */
 function TermTable({ table }: { table: WikiTable }) {
+  const nav = useContext(WikiNav);
+  const term = TERMS.find((candidate) => candidate.id === nav?.currentId);
+  const siblings = term ? [term, ...(term.sections ?? [])].flatMap((part) => part.tables ?? []) : [table];
+  const { widths, minWidth, center } = wikiTableLayout(table, siblings);
+  const align = center ? 'center' : undefined;
+  const long = table.rows.length > LONG_TABLE_ROWS;
   return (
-    <Stack gap={4}>
+    <Stack gap={4} style={{ containerType: 'inline-size' }}>
       <Text size="xs" fw={700}>
         {table.title}
       </Text>
-      <Table.ScrollContainer minWidth={0}>
-        <Table striped withTableBorder withColumnBorders fz="xs">
+      <Table.ScrollContainer
+        minWidth={0}
+        maxHeight={long ? LONG_TABLE_HEIGHT : undefined}
+        scrollAreaProps={{ scrollbarSize: SCROLLBAR_SIZE, offsetScrollbars: 'x' }}
+        mr={long ? -SCROLLBAR_SIZE : undefined}
+        pr={long ? SCROLLBAR_SIZE : undefined}
+      >
+        <Table
+          striped
+          stickyHeader={long}
+          withTableBorder
+          withColumnBorders
+          fz="xs"
+          layout="fixed"
+          horizontalSpacing={CELL_PADDING}
+          style={{ minWidth, wordBreak: 'keep-all', borderTop: long ? 'none' : undefined }}
+        >
+          <colgroup>
+            {table.columns.map((column, index) => (
+              <col key={column} style={{ width: widths[index] }} />
+            ))}
+          </colgroup>
           <Table.Thead>
             <Table.Tr>
               {table.columns.map((column) => (
-                <Table.Th key={column} ta={table.center ? 'center' : undefined} style={{ whiteSpace: 'nowrap' }}>
+                <Table.Th key={column} ta={align} style={long ? STICKY_TOP_LINE : undefined}>
                   {column}
                 </Table.Th>
               ))}
@@ -306,11 +340,7 @@ function TermTable({ table }: { table: WikiTable }) {
             {table.rows.map((row, rowIndex) => (
               <Table.Tr key={row.join('|')}>
                 {row.map((cell, index) => (
-                  <Table.Td
-                    key={table.columns[index]}
-                    ta={table.center ? 'center' : undefined}
-                    style={{ whiteSpace: 'pre-line' }}
-                  >
+                  <Table.Td key={table.columns[index]} ta={align} style={{ whiteSpace: 'pre-line' }}>
                     {index === table.heroColumn && table.heroIds ? (
                       <HeroCell ids={table.heroIds[rowIndex]} names={cell.split(', ')} />
                     ) : table.cellImages?.[rowIndex]?.[index] ? (

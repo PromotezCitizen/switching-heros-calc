@@ -8,6 +8,8 @@ export const USB_CONSTS = {
   ANDROID_USER_AGENT: /Android/i,
   IOS_USER_AGENT: /iPhone|iPad|iPod/i,
   IPAD_DESKTOP_PLATFORM: 'MacIntel',
+  /** 폰을 고른 뒤 폰이 답할 때까지 기다리는 시간 (밀리초) */
+  PHONE_ANSWER_MS: 30_000,
   /** 불러오기 창 USB 안내 단계 수 (번역 usb.steps.1 ~) */
   STEP_COUNT: 5,
   /** 분석용 원본 데이터 내려받기 (usb/saveImport/rawExport.ts) */
@@ -26,7 +28,7 @@ export const USB_CONSTS = {
   SAVE_TOOL_PATH: 'tools/collectionidle-save.bat',
   SAVE_TOOL_FILE_NAME: '컬렉션아이들-세이브받기.bat',
   /** 저장 데이터에 없어서 불러와도 안 채워지는 항목 (번역 usb.manualItems.<이름>). 저장 가져오기에 새로 넣으면 여기서 뺀다 */
-  MANUAL_INPUT_ITEMS: ['coreMasterySelect', 'cardSticker', 'figureUnverified'] as readonly string[],
+  MANUAL_INPUT_ITEMS: ['coreMasterySelect', 'figureUnverified'] as readonly string[],
 
   /** 저장 데이터로 채우는 입력 글: 소수 자리 (표시용 2자리보다 많이 남겨 계산 오차를 줄임) */
   SAVE_TEXT_DECIMALS: 6,
@@ -56,6 +58,7 @@ export const USB_CONSTS = {
     'Training',
     'Relic',
     'Card',
+    'CardStickerSet',
     'AlchemySlot',
     'Collection',
     'Title',
@@ -64,6 +67,9 @@ export const USB_CONSTS = {
   PET_REGION_ATTRIBUTES: { 1: 'Fire', 2: 'Water', 3: 'Earth' } as Record<number, string>,
   /** 저장 옵션의 등급 번호 (1 부터) → 주사위 표 grade */
   DICE_GRADES: ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'],
+  /** 스티커 (배지) 등급 → 세트 점수 (게임 표 CardSticker point, 모양과 상관없이 같다) */
+  STICKER_POINTS: { C: 10, B: 20, A: 40, S: 60, SS: 80, SSS: 100 } as Record<string, number>,
+  STICKER_TOP_GRADE: 'SSS',
   /** 무기 옵션 주사위 표 번호 */
   WEAPON_DICE_ID: '1',
   /** 얼티밋 1020 · 1021 의 SSS 옵션 판정: 무기 번호 ≥ 1000 (전용 무기) 이고 옵션 등급 번호 > 6 (SS 초과 = SSS 이상), 게임 코드 m2690 */

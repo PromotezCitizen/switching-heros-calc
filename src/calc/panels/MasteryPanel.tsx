@@ -9,6 +9,7 @@ import {
   masteryLevelKey,
   masteryTotals,
   masteryTraits,
+  multiplierText,
   plainNumber,
   traitEffectText,
   traitValue,
@@ -42,7 +43,7 @@ function traitIconPath(trait: MasteryTrait): string {
 /** 이름 칸 높이: 최대 줄 수 × 줄 높이 */
 const NODE_NAME_HEIGHT = `calc(${PANEL.NODE_NAME_MAX_LINES} * ${PANEL.NODE_NAME_LINE_HEIGHT} * ${PANEL.NODE_NAME_TEXT_SIZE})`;
 
-/** 늘어난 % (log10) → % 글 */
+/** 늘어난 확률 (%p, log10) → % 글 */
 function percentText(percentLog: number): string {
   return `${currentNumber(percentLog)}%`;
 }
@@ -54,7 +55,7 @@ function linePercentLog(line: Line): number | null {
 }
 
 /**
- * 지금 들어간 값 글: 특성 줄 % 의 합 (늘어난 양). 줄이 없으면 0%
+ * 지금 들어간 값 글: 특성 줄 % 의 합을 배로. 줄이 없으면 1배
  */
 function currentValueText(trait: MasteryTrait, allLines: readonly Line[]): string {
   // 스탯 이름이 계산 줄 꼴이 아니면 그 특성 이름 그대로의 줄은 계수 (다른 계산이 읽음) 라 빼고, 실제 효과 줄 (중첩, 초과 단계) 만 더한다
@@ -67,7 +68,7 @@ function currentValueText(trait: MasteryTrait, allLines: readonly Line[]): strin
   const percentLog = isFinite(top)
     ? top + Math.log10(logs.reduce((sum, log) => sum + Math.pow(10, log - top), 0))
     : -Infinity;
-  return percentText(percentLog);
+  return multiplierText(percentLog);
 }
 
 /** "~마다" · "~당" 쌓이는 특성의 쌓임 방식: _pow_ 는 값^개수 (곱연산), 그 밖은 값 × 개수 (합연산). 쌓이지 않으면 null */
@@ -113,7 +114,7 @@ function slotStateOf(values: CalcValues, lines: Line[], tables: StatTables): Slo
 
 /** 특성 하나의 현재 값 글 (슬롯 하나 기준) */
 function currentValueOf(trait: MasteryTrait, state: SlotState, tables: StatTables): string {
-  // 확률 계산 안에서 더해지는 특성: 이 특성 줄이 있을 때와 없을 때의 확률 차이
+  // 확률 계산 안에서 더해지는 특성 (배가 아니라 확률 % 로 보인다): 이 특성 줄이 있을 때와 없을 때의 확률 차이
   const gainedChance = PANEL.CHANCE_GAIN_STATS[trait.statName];
   if (gainedChance) {
     const without = chancesFromLines(
@@ -126,10 +127,10 @@ function currentValueOf(trait: MasteryTrait, state: SlotState, tables: StatTable
   }
   const chanceName = PANEL.STEP_POWER_STATS[trait.statName];
   if (chanceName) {
-    // (1 + 값 / 100)^floor(확률 / 10) 의 늘어난 양 (%)
+    // (1 + 값 / 100)^floor(확률 / 10)
     const steps = Math.floor(Math.trunc(state.chances[chanceName] ?? 0) / PANEL.STEP_POWER_CHANCE_STEP);
     const multiplier = Math.pow(1 + traitValue(trait, masteryLevel(state.values, trait)) / 100, steps);
-    return percentText(Math.log10((multiplier - 1) * 100));
+    return multiplierText(Math.log10((multiplier - 1) * 100));
   }
   // 직업, 속성이 걸린 줄은 이 슬롯 히어로의 직업, 속성이 맞을 때만 센다
   const own = (state.linesByTrait.get(trait.rNo) ?? []).filter((line) => {

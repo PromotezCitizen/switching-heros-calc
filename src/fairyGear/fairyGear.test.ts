@@ -136,3 +136,35 @@ describe('저장 읽기', () => {
     expect(parseOwnedFairyGear('')).toEqual([]);
   });
 });
+
+describe('켜져 있는 시간', () => {
+  const timing = { castSeconds: 1.55, normalSeconds: 0.25, charSeconds: 5, jobCooldowns: [8, 10, 12, 14] };
+  const logOf = (attribute: FairyAttribute, stage: number, change: Partial<typeof timing> = {}) =>
+    fairySetLog(tables, attribute, stage, 'boss', { ...NO_FIGURE, timing: { ...timing, ...change } });
+  const fullLog = (attribute: FairyAttribute, stage: number) =>
+    fairySetLog(tables, attribute, stage, 'boss', NO_FIGURE);
+
+  it.each<FairyAttribute>(['Fire', 'Water', 'Earth', 'Grass', 'Dark'])(
+    '%s: 평균은 모두 켜진 값보다 작고, 같은 입력이면 같은 값이다',
+    (attribute) => {
+      const log = logOf(attribute, 7);
+      expect(log).toBeLessThan(fullLog(attribute, 7));
+      expect(log).toBeGreaterThan(0);
+      expect(logOf(attribute, 7)).toBe(log);
+    },
+  );
+
+  it('물 2단계: 성화는 확률과 지속 시간만큼만 쌓인다', () => {
+    expect(logOf('Water', 2)).toBeLessThan(fullLog('Water', 2));
+    expect(logOf('Water', 2, { normalSeconds: 0.02 })).toBeGreaterThan(logOf('Water', 2));
+  });
+
+  it('풀: 직업 스킬이 없으면 모든 스킬 데미지만 남는다', () => {
+    expect(multiplier(logOf('Grass', 7, { jobCooldowns: [] })) / 9121).toBeCloseTo(1, 2);
+    expect(logOf('Grass', 7)).toBeGreaterThan(logOf('Grass', 7, { jobCooldowns: [] }));
+  });
+
+  it('교체 스킬 시전이 길면 강림으로 켜진 신의 축복이 그만큼 지나간다', () => {
+    expect(logOf('Water', 7, { castSeconds: 0 })).toBeGreaterThan(logOf('Water', 7, { castSeconds: 14 }));
+  });
+});

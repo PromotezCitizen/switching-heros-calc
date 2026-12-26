@@ -41,6 +41,14 @@
   "stickerCount": "{{name}} 장착 배지 수",
   "stickerLevel": "{{name}} 배지 점수",
   "stickerLevelHelp": "세트 효과는 모든 배지 점수를 더한 값으로 올라요 (세트마다 따로가 아니에요).",
+  "stickerOptionTitle": "스티커 옵션",
+  "stickerOptionHelp": "편성한 카드의 모든 스티커에서 같은 옵션이 몇 줄인지 넣어요. 옵션은 줄마다 따로 곱해져요.",
+  "stickerOptionCount": "{{name}} {{value}}% 줄 수",
+  "stickerOptionNames": {
+    "_per_NormalMonsterDamage": "일반 몬스터 데미지",
+    "_per_BossMonsterDamage": "보스 몬스터 데미지",
+    "_per_HeroMonsterDamage": "히어로 몬스터 데미지"
+  },
   "setFormula": "{{base}} + {{perLevel}} × 세트 레벨 {{level}} = {{value}}",
   "setLevelFormula": "세트 레벨 {{level}} (편성한 카드의 세트 점수 합: {{parts}})",
   "sssStickerCount": "편성한 카드에 붙인 SSS 등급 배지 개수 (최대 24, 얼티밋 '신위의 표식' · '신위의 보호' 에 쓰여요)",
@@ -117,6 +125,7 @@
   "sources": {
     "slot": "{{slot}}번 {{card}} {{grade}} {{star}}성",
     "set": "{{name}} ({{count}}개)",
+    "stickerOption": "스티커 옵션: {{name}} {{value}}%",
     "sssExpanded": "{{source}} (SSS 등급 이상 {{count}}장만큼)",
     "enemyCountReached": "{{source}} (주위 적이 충분히 많을 때)",
     "myHp70": "{{source}} (내 체력 70% 이상, 늘 켜짐)",

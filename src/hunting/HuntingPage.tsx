@@ -220,7 +220,7 @@ export default function HuntingPage() {
           {numberField('currentExpPercent', translate('hunting.currentExpPercent'), 0, 100)}
           {numberField('targetLevel', translate('hunting.targetLevel'), 0)}
         </SimpleGrid>
-        <Text mt="xs" size="xs">
+        <Text mt="xs" size="xs" style={{ whiteSpace: 'pre-line' }}>
           {translate('hunting.levelNote')}
         </Text>
       </Paper>

@@ -114,6 +114,9 @@ interface WikiTable {
   /** 머리줄 · 칸을 가운데 정렬 */
   center?: boolean;
 }
+/** 표 칸 폭 기준 (textWidth): 이보다 길면 긴 글 칸, 이하면 짧은 칸 */
+const LONG_COLUMN_WIDTH = 40;
+const SHORT_COLUMN_WIDTH = 20;
 const CELL_IMAGE_SIZE = 40;
 const HERO_ICON_SIZE = 28;
 
@@ -284,8 +287,26 @@ function RelatedTerms({ names }: { names: string[] }) {
   );
 }
 
+/** 글 한 줄의 폭: 한글은 2, 영문과 숫자는 1. 여러 줄이면 가장 긴 줄 */
+function textWidth(text: string): number {
+  return Math.max(...text.split('\n').map((line) => [...line].reduce((sum, char) => sum + (char > 'ÿ' ? 2 : 1), 0)));
+}
+
+/** 내용 폭으로 줄일 짧은 칸. 긴 글 칸이 없는 표는 줄이지 않는다 */
+function narrowColumns(table: WikiTable): boolean[] {
+  const widths = table.columns.map((_, index) => Math.max(...table.rows.map((row) => textWidth(row[index]))));
+  if (Math.max(...widths) < LONG_COLUMN_WIDTH) return table.columns.map(() => false);
+  return widths.map((width) => width <= SHORT_COLUMN_WIDTH);
+}
+
 /** 항목 안 표: 제목 + 표 (좁으면 표 안에서 가로 스크롤) */
 function TermTable({ table }: { table: WikiTable }) {
+  const wide = useMediaQuery(`(min-width: ${SIDE_NAV_MIN_SCREEN_WIDTH}px)`, true, { getInitialValueInEffect: false });
+  const narrow = narrowColumns(table);
+  // 짧은 칸: 넓은 화면은 한 줄로, 좁은 화면은 낱말 단위로 줄을 바꿔 가장 좁게
+  const narrowStyle: CSSProperties = wide
+    ? { width: '1%', whiteSpace: 'pre' }
+    : { width: '1%', whiteSpace: 'pre-line', wordBreak: 'keep-all' };
   return (
     <Stack gap={4}>
       <Text size="xs" fw={700}>
@@ -295,8 +316,12 @@ function TermTable({ table }: { table: WikiTable }) {
         <Table striped withTableBorder withColumnBorders fz="xs">
           <Table.Thead>
             <Table.Tr>
-              {table.columns.map((column) => (
-                <Table.Th key={column} ta={table.center ? 'center' : undefined} style={{ whiteSpace: 'nowrap' }}>
+              {table.columns.map((column, index) => (
+                <Table.Th
+                  key={column}
+                  ta={table.center ? 'center' : undefined}
+                  style={narrow[index] ? narrowStyle : { whiteSpace: 'nowrap' }}
+                >
                   {column}
                 </Table.Th>
               ))}
@@ -309,7 +334,7 @@ function TermTable({ table }: { table: WikiTable }) {
                   <Table.Td
                     key={table.columns[index]}
                     ta={table.center ? 'center' : undefined}
-                    style={{ whiteSpace: 'pre-line' }}
+                    style={narrow[index] ? narrowStyle : { whiteSpace: 'pre-line' }}
                   >
                     {index === table.heroColumn && table.heroIds ? (
                       <HeroCell ids={table.heroIds[rowIndex]} names={cell.split(', ')} />

@@ -1,6 +1,6 @@
 /** 특성 추천 계산 (대상 하나): 추천 작업자 (recommend.worker.ts) 와 유니크 옵션 추천 작업자가 같이 쓴다 */
 import { masteryTraits, type MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
-import { valuesWithLoadout } from '@/cardOptimizer/loadout';
+import { valuesWithoutCards } from '@/cardOptimizer/loadout';
 import { totalMasteryPoints } from '@/masteryOptimizer/budget';
 import { comboFamilyOf } from '@/masteryOptimizer/comboFamily';
 import {
@@ -61,8 +61,8 @@ export function runMasteryRecommendation(
   { onBase, onProgress }: RunCallbacks = {},
 ): Recommendation {
   const traits = masteryTraits(tables.Mastery);
-  // 몬스터 카드는 비운 상태로 계산한다 (카드와 특성은 따로 추천한다. 지금 끼고 있는 카드는 반영하지 않는다)
-  const noCardValues = valuesWithLoadout(values, tables, []);
+  // 몬스터 카드는 끼지 않은 것으로 계산하고 (카드와 특성은 따로 추천한다), 카드에 붙인 배지 수만 센다
+  const noCardValues = valuesWithoutCards(values, tables);
   // 비교 값은 공격마다 한 번씩 대미지 합 (쿨타임 · 시간은 보지 않음), 고정 · 무시 규칙은 대상 종류를 따른다
   const evaluate = (allocation: Record<string, number>) =>
     evaluateOneCastEach(noCardValues, traits, tables, allocation, inputs.target, inputs.damage);

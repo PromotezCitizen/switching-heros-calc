@@ -7,10 +7,15 @@ import { CONSTS } from '@/CONSTS';
 import { tableRows, type RawTable } from '@/data/statTables';
 import { readNumber } from '@/store/storedValues';
 import type { Line } from '@/calc/combine';
+import { formatLog } from '@/calc/gameNumber';
 import type { CalcValues } from '@/calc/types';
 import type { SourceLabel } from '@/calc/sources/masteryRuneBuff/sourceLabel';
 
-const { MASTERY_KEY_PREFIX, ULTIMATE_TYPE_SUFFIX, PLAIN_NUMBER_DECIMALS, MIN_LEVEL } = CONSTS.masteryRuneBuff;
+const { MASTERY_KEY_PREFIX, ULTIMATE_TYPE_SUFFIX, PLAIN_NUMBER_DECIMALS, MIN_LEVEL, PANEL } = CONSTS.masteryRuneBuff;
+
+const NO_CHANGE_MULTIPLIER = 1;
+/** log10(100): % → 배 */
+const PERCENT_LOG = 2;
 
 export interface MasteryTrait {
   rNo: string;
@@ -111,6 +116,16 @@ export function traitNoOfStat(traits: MasteryTrait[], statName: string): string 
 /** 기존 HTML plainNumber: 소수 둘째 자리, 천 단위 쉼표 */
 export function plainNumber(value: number): string {
   return Number(value.toFixed(PLAIN_NUMBER_DECIMALS)).toLocaleString('ko-KR');
+}
+
+/** 늘어난 % (log10) → 배 글 (100% → 2배, 0 → 1배). 소수 둘째 자리 아래는 버리고, 아주 큰 값만 게임 단위 글자 */
+export function multiplierText(percentLog: number): string {
+  if (!isFinite(percentLog)) return `${NO_CHANGE_MULTIPLIER}배`;
+  const multiplierLog = percentLog - PERCENT_LOG;
+  if (multiplierLog >= PANEL.PLAIN_NUMBER_MAX_LOG) return `${formatLog(multiplierLog)}배`;
+  const multiplier = Number((NO_CHANGE_MULTIPLIER + Math.pow(10, multiplierLog)).toPrecision(PANEL.CURRENT_PRECISION));
+  const unit = Math.pow(10, PLAIN_NUMBER_DECIMALS);
+  return `${plainNumber(Math.trunc(Number((multiplier * unit).toPrecision(PANEL.CURRENT_PRECISION))) / unit)}배`;
 }
 
 /** 그 레벨의 효과 문구: 설명의 {0} 또는 단독 n 자리에 값 */

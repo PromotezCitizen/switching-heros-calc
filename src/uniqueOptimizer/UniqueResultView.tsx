@@ -5,7 +5,7 @@ import { CONSTS } from '@/CONSTS';
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { statLabel, type StatDescriptions } from '@/calc/statText';
 import type { CalcValues } from '@/calc/types';
-import { valuesWithLoadout } from '@/cardOptimizer/loadout';
+import { valuesWithoutCards } from '@/cardOptimizer/loadout';
 import type { StatTables } from '@/data/statTables';
 import { chancesOfAllocation } from '@/masteryOptimizer/evaluate';
 import type { Allocation } from '@/masteryOptimizer/rules';
@@ -57,8 +57,8 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
   const { t: translate } = useTranslation();
   const resources = useMemo(() => uniqueResources(calcValues, tables), [calcValues, tables]);
   const traits = useMemo(() => masteryTraits(tables.Mastery), [tables]);
-  // 특성 추천과 같이 카드는 비운다
-  const noCardValues = useMemo(() => valuesWithLoadout(calcValues, tables, []), [calcValues, tables]);
+  // 특성 추천과 같이 카드는 끼지 않은 것으로 본다
+  const noCardValues = useMemo(() => valuesWithoutCards(calcValues, tables), [calcValues, tables]);
   const items = useMemo(() => artifactUniqueItems(calcValues) ?? [], [calcValues]);
   // 추천 특성 배분 (유니크까지면 추천 배치도) 을 넣은 확률
   const chances = useMemo(() => {

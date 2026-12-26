@@ -80,6 +80,8 @@ export const HERO_WEAPON_CARD_PET_CONSTS = {
     /** 스티커 (배지) 자체 옵션: 표 DiceOption 의 diceId 와 옵션 줄 수 최대 (카드 6장 × 배지 4칸 × 옵션 6줄) */
     STICKER_OPTION_DICE_ID: '6',
     STICKER_OPTION_MAX: 144,
+    /** 카드를 뺀 입력값에서도 배지 수를 세게 하는 표시 칸 (특성 추천) */
+    STICKER_COUNT_KEPT_FIELD: 'stickerCountKept',
     /** 고유 효과 열 번호 (uniqAbilType, uniqAbilType2 … uniqAbilType6) */
     UNIQUE_ABILITY_SUFFIXES: ['', '2', '3', '4', '5', '6'],
     /** 세트 아이콘 이름: 이 번호까지 Set<n>, 그 뒤는 set<n> (게임 그림 묶음 그대로) */

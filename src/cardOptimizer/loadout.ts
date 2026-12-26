@@ -11,11 +11,15 @@ import {
   cardSetPickField,
   cardSlotField,
   selectedCardRow,
+  stickerUnlocked,
 } from '@/calc/sources/heroWeaponCardPet/card';
 import { gradeStarValue } from '@/calc/sources/heroWeaponCardPet/shared';
+import { CONSTS } from '@/CONSTS';
 import type { CalcValues } from '@/calc/types';
 import type { StatTables, TableRow } from '@/data/statTables';
 
+const { STICKER_COUNT_KEPT_FIELD } = CONSTS.heroWeaponCardPet.card;
+const STICKER_COUNT_KEPT = '1';
 const CARD_SEPARATOR = ';';
 const FIELD_SEPARATOR = ':';
 const MARK_SEPARATOR = ',';
@@ -97,6 +101,13 @@ export function valuesWithLoadout(values: CalcValues, tables: StatTables, loadou
     });
   });
   next[CARD_SET_BONUS_FIELD] = String(setPoint);
+  return next;
+}
+
+/** 카드를 끼지 않은 입력값. 배지 수로 커지는 얼티밋 (컬렉션) 은 지금 카드에 붙인 배지 수를 그대로 센다 */
+export function valuesWithoutCards(values: CalcValues, tables: StatTables): CalcValues {
+  const next = valuesWithLoadout(values, tables, []);
+  if (stickerUnlocked(values, tables)) next[STICKER_COUNT_KEPT_FIELD] = STICKER_COUNT_KEPT;
   return next;
 }
 

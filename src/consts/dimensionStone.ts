@@ -44,12 +44,10 @@ export const DIMENSION_STONE_CONSTS = {
   /** 연성 1번마다 0~100 난수 <= 확률 x 버프 배수 이면 돌 1개. 차원의 돌 버프 (ItemBuffFragment, 확률 +100%) 의 배수 */
   BUFF_MULTIPLIER: 2,
   PERCENT_RANGE: 100,
-  /** 입력 칸 저장 이름 (계산기 저장소, 불러오기가 채움): 칸 레벨, 보유 파편 */
+  /** 칸 레벨 저장 이름 (계산기 저장소, 불러오기가 채움) */
   LEVEL_KEY_PREFIX: 'dimensionStone.level.',
-  HELD_KEY_PREFIX: 'dimensionStone.held.',
-  /** 세이브: Alchemy slotData.slotLvDic 의 칸 번호 1~10 = PARTS 순서 (11 = 세트, 게임 코드 m5755), 보유 파편 = Default _newNotInvenDic 의 Fragment<부위> */
+  /** 세이브: Alchemy slotData.slotLvDic 의 칸 번호 1~10 = PARTS 순서 (11 = 세트, 게임 코드 m5755) */
   SAVE_FIRST_PART_INDEX: 1,
-  FRAGMENT_ITEM_PREFIX: 'Fragment',
   /** 표 숫자 칸 (긴 정수 글자) 을 log 로 바꿀 때 앞에서 읽는 자리 수 */
   TABLE_MANTISSA_DIGITS: 15,
 } as const;

@@ -64,11 +64,11 @@ export function slotCosts(tables: StatTables): SlotCosts {
   };
 }
 
-/** 레벨 from 에서 to 로 가는 데 더 필요한 파편 (보유 heldLog 를 뺀 값, log). 이미 되면 -Infinity, 갈 수 없는 레벨이면 null */
-export function fragmentsNeededLog(costs: SlotCosts, from: number, to: number, heldLog: number): number | null {
+/** 레벨 from 에서 to 로 가는 데 필요한 파편 (log). 이미 되면 -Infinity, 갈 수 없는 레벨이면 null */
+export function fragmentsNeededLog(costs: SlotCosts, from: number, to: number): number | null {
   if (to > costs.maxLevel || from < 0) return null;
   if (to <= from) return -Infinity;
-  return logDiff(logDiff(costs.prefix[to], costs.prefix[from]), heldLog);
+  return logDiff(costs.prefix[to], costs.prefix[from]);
 }
 
 /** 돌 N 등급 1개가 한 부위에 주는 평균 파편 (log) */
@@ -93,24 +93,17 @@ export function stoneGradeFor(neededLog: number | null): number | null {
 }
 
 export interface StepResult {
-  /** 목표 레벨 (슬롯) 또는 목표 세트 단계 */
+  /** 목표 세트 단계 */
   target: number;
-  /** 세트일 때 목표 세트가 요구하는 슬롯 레벨 */
+  /** 목표 세트가 요구하는 슬롯 레벨 */
   slotLevel: number;
-  /** 한 부위에 더 필요한 파편 (log, 세트면 가장 많이 필요한 부위). -Infinity = 이미 됨, null = 갈 수 없음 */
+  /** 한 부위에 필요한 파편 (log). null = 갈 수 없음 */
   neededLog: number | null;
-  /** 세트일 때 10부위 합계로 더 필요한 파편 (log) */
-  totalNeededLog?: number | null;
-  /** 세트일 때 그 단계에서 붙는 값 */
+  /** 그 단계에서 붙는 값 */
   stat?: string;
   percent?: number;
-  /** 필요한 돌 등급 (0 = 이미 됨, null = 안 됨) */
+  /** 필요한 돌 등급 (null = 안 됨) */
   grade: number | null;
-}
-
-export interface PartInput {
-  level: number;
-  heldLog: number;
 }
 
 /** 지금 세트 단계 = 조건 (가장 낮은 슬롯 레벨 >= 행 값) 을 만족하는 행 수 */
@@ -119,15 +112,11 @@ export function currentSetLevel(costs: SlotCosts, minLevel: number): number {
 }
 
 /**
- * 10부위 모두: 다음 공격력 세트 (SHOWN_SET_STAT) STEPS_AHEAD 개. 돌 1개는 10부위에 평균 1/10 씩 들어가므로
- * 가장 많이 필요한 부위가 돌 등급을 정한다
+ * 10부위가 모두 level 일 때 다음 공격력 세트 (SHOWN_SET_STAT) STEPS_AHEAD 개.
+ * 돌 1개는 10부위에 평균 1/10 씩 들어가므로 한 부위에 필요한 파편이 돌 등급을 정한다
  */
-export function setSteps(
-  costs: SlotCosts,
-  parts: readonly PartInput[],
-): { setLevel: number; minLevel: number; steps: StepResult[] } {
-  const minLevel = Math.min(...parts.map((part) => part.level));
-  const setLevel = currentSetLevel(costs, minLevel);
+export function setSteps(costs: SlotCosts, level: number): { setLevel: number; steps: StepResult[] } {
+  const setLevel = currentSetLevel(costs, level);
   // 지금 세트 다음부터 공격력 세트만 골라 STEPS_AHEAD 개 (표 끝이면 끝 다음 단계 하나로 끝냄)
   const targets: number[] = [];
   for (let target = setLevel + 1; targets.length < DS.STEPS_AHEAD; target += 1) {
@@ -141,25 +130,11 @@ export function setSteps(
   const steps = targets.map((target) => {
     const slotLevel = costs.setLevels[target - 1];
     const { stat, percent } = costs.setStats[target - 1] ?? {};
-    if (slotLevel === undefined) return { target, slotLevel: NaN, neededLog: null, totalNeededLog: null, grade: null };
-    const needs = parts.map((part) =>
-      fragmentsNeededLog(costs, part.level, Math.max(part.level, slotLevel), part.heldLog),
-    );
-    if (needs.some((need) => need === null))
-      return { target, slotLevel, neededLog: null, totalNeededLog: null, grade: null, stat, percent };
-    const logs = needs as number[];
-    const neededLog = Math.max(...logs);
-    return {
-      target,
-      slotLevel,
-      neededLog,
-      totalNeededLog: logSum(logs),
-      grade: stoneGradeFor(neededLog),
-      stat,
-      percent,
-    };
+    if (slotLevel === undefined) return { target, slotLevel: NaN, neededLog: null, grade: null };
+    const neededLog = fragmentsNeededLog(costs, level, slotLevel);
+    return { target, slotLevel, neededLog, grade: stoneGradeFor(neededLog), stat, percent };
   });
-  return { setLevel, minLevel, steps };
+  return { setLevel, steps };
 }
 
 export interface PartEffect {
@@ -211,15 +186,18 @@ export function alchemyStone(level: number, buffed: boolean): AlchemyStone | nul
   return { grade, chancePercent, alchemiesPerStone: DS.PERCENT_RANGE / chancePercent };
 }
 
-/**
- * 10칸 입력 중 비운 칸은 넣은 칸 중 가장 낮은 레벨, 보유 파편 0 으로 본다 (칸 하나만 넣어도 세트를 계산).
- * 하나도 안 넣었으면 null
- */
-export function fillParts(parts: readonly (PartInput | null)[]): PartInput[] | null {
-  const filled = parts.filter((part): part is PartInput => part !== null);
-  if (filled.length === 0) return null;
-  const lowest = Math.min(...filled.map((part) => part.level));
-  return parts.map((part) => part ?? { level: lowest, heldLog: -Infinity });
+/** 칸 레벨 글자 → 0 ~ 최대 레벨 정수, 비었거나 잘못이면 null */
+export function readSlotLevel(text: string | undefined): number | null {
+  if (text === undefined || text.trim() === '') return null;
+  const value = Number(text.replace(/,/g, '').replace(/^[tT]/, ''));
+  return Number.isInteger(value) && value >= 0 && value <= DS.MAX_SLOT_LEVEL ? value : null;
+}
+
+/** 10칸 레벨 글자 → 공통 레벨 칸에 보일 글자. 모두 같으면 그대로, 다르면 가장 낮은 레벨 (세트는 가장 낮은 칸이 정한다) */
+export function commonLevelText(texts: readonly (string | undefined)[]): string {
+  if (texts.every((text) => text === texts[0])) return texts[0] ?? '';
+  const levels = texts.map(readSlotLevel).filter((level): level is number => level !== null);
+  return levels.length > 0 ? String(Math.min(...levels)) : '';
 }
 
 /** 돌 N 등급이 처음 나오는 연성 레벨 (그 레벨부터 3레벨 동안 N 등급, 표 AlchemyLevel) */

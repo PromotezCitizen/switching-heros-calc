@@ -28,6 +28,7 @@ import { useStatTables } from '@/data/statTables';
 import { criticalStatsOf } from '@/fairyGear/criticalStats';
 import { fairyLayoutSets, type FairyCounts } from '@/fairyGear/fairySetCompare';
 import { fairySetText } from '@/fairyGear/fairySetTexts';
+import { autoSwapOn, damageInputsOf } from '@/masteryOptimizer/optimizerInputs';
 import { OPTIMIZER_TABLES } from '@/masteryOptimizer/optimizerTables';
 import { useCalcStore } from '@/store/useCalcStore';
 import { useUiValue } from '@/store/useUiStore';
@@ -42,6 +43,8 @@ const INPUT_GAP = 6;
 const INPUT_GRID_WIDTH = SIM.COUNT_INPUT_WIDTH * INPUTS_PER_ROW + INPUT_GAP * (INPUTS_PER_ROW - 1);
 /** 값이 갈리는 대상: 땅 세트의 일반 몬스터 데미지는 일반 몬스터에게만 붙는다 */
 const UNITS = ['boss', 'normal'] as const;
+/** 계정 값 (치명타, 체력 조건 효과) 을 읽을 때 쓰는 대상 */
+const UNIT_TARGETS = { boss: 'stageBoss', normal: 'stage' } as const;
 /** 배치 카드 안의 접는 칸: 배지 시뮬레이션과 같다 */
 const COMPACT_ACCORDION_STYLES = {
   control: { paddingInline: SIM.EFFECTS_PADDING, minHeight: 0 },
@@ -96,9 +99,13 @@ export default function FairySetComparePage() {
       [ACCOUNT_KEYS.vipLevel]: store.values[ACCOUNT_KEYS.vipLevel] ?? '',
     })),
   );
+  const autoSwap = useCalcStore((store) => autoSwapOn(store.values));
   const critical = useMemo(
-    () => (tables.status === 'ready' ? criticalStatsOf(calcValues, tables.data, state.unit) : null),
-    [tables, calcValues, state.unit],
+    () =>
+      tables.status === 'ready'
+        ? criticalStatsOf(calcValues, tables.data, UNIT_TARGETS[state.unit], damageInputsOf(autoSwap))
+        : null,
+    [tables, calcValues, state.unit, autoSwap],
   );
 
   if (tables.status === 'failed') return <Alert color="red">{translate('optimizer.loadFailed')}</Alert>;

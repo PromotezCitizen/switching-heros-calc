@@ -590,12 +590,13 @@ export default function OptimizerPage() {
             </Box>
           )}
 
-          {tables.status === 'ready' && (
+          {tables.status === 'ready' && inputs && (
             <Box ref={fairyGearSectionRef}>
               <FairyGearSection
                 calcValues={calcValues}
                 tables={tables.data}
                 target={target}
+                inputs={inputs.damage}
                 externalLocked={batch.running}
               />
             </Box>

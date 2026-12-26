@@ -821,6 +821,8 @@ export const DPM_CONSTS = {
   /** 대미지 계산이 카드 전투 조건 판정용으로 값 칸에 넣는 것: 대미지 대상 (DamageTarget) 과 스킬 한 번에 맞는 적 수 */
   DAMAGE_TARGET_FIELD: 'dpmTarget',
   TARGETS_PER_SKILL_FIELD: 'dpmTargetsPerSkill',
+  /** 대미지 계산이 값 칸에 넣는 것: 내 체력이 70% 아래로 깎여 있음 ('true' / 'false'). 비어 있으면 끼운 불 가호 세트로 정한다 */
+  MY_HP_LOW_FIELD: 'dpmMyHpLow',
   /** 지속 피해 옵션 (레이저 샷 2401, 피닉스 샷 2801): 계산에 안 넣고 빠진 몫으로 */
   /**
    * 화상 옵션: 2801 은 조사하지 않아 "못 넣음" 표시. 2401 (레이저 샷) 은 틱 = 레이저 기본값 (스탯 6 기본 공격력 × 계수) × v / 100 으로

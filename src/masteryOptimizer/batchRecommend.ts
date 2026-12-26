@@ -236,7 +236,12 @@ export function startBatch({
         // 대상 사이에 화면이 진행을 그리고 멈추기를 받을 틈을 준다
         await new Promise((resolve) => setTimeout(resolve));
         if (stopped) return;
-        const result = runFairyGearRecommendation(optimizerValuesFor(storeValues, target), tables, target);
+        const result = runFairyGearRecommendation(
+          optimizerValuesFor(storeValues, target),
+          tables,
+          target,
+          optimizerInputsFor(storeValues, target).damage,
+        );
         if (!result) return;
         save(fairyGearResultKey(target), JSON.stringify(result));
         progress.fairyGearDone += 1;

@@ -5,7 +5,7 @@ import { CONSTS } from '@/CONSTS';
 import { ACCOUNT_KEYS } from '@/account/accountKeys';
 import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
-import type { DamageTarget } from '@/dpm/targetDamage';
+import type { DamageInputs, DamageTarget } from '@/dpm/targetDamage';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { readNumber } from '@/store/storedValues';
 import { valuesForTarget } from '@/usb/saveImport/contentPresets';
@@ -36,17 +36,17 @@ export function optimizerValuesFor(storeValues: Record<string, string>, target: 
   );
 }
 
+/** 대미지 계산 조건 중 대상과 상관없는 것 */
+export function damageInputsOf(swap: boolean): DamageInputs {
+  return { targetsPerSkill: CONSTS.dpm.NORMAL_TARGETS, orbShardHits: {}, targetStatusCount: {}, swap };
+}
+
 /** 대상 하나의 대미지 계산 조건 */
 export function optimizerInputsFor(storeValues: Record<string, string>, target: DamageTarget): OptimizerInputs {
   return {
     userLevel: readNumber(storeValues, OPTIMIZER_KEYS.USER_LEVEL),
     vipLevel: readNumber(storeValues, ACCOUNT_KEYS.vipLevel),
     target,
-    damage: {
-      targetsPerSkill: CONSTS.dpm.NORMAL_TARGETS,
-      orbShardHits: {},
-      targetStatusCount: {},
-      swap: autoSwapOn(storeValues),
-    },
+    damage: damageInputsOf(autoSwapOn(storeValues)),
   };
 }

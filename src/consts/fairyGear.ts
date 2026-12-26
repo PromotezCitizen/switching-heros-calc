@@ -3,6 +3,8 @@ export const FAIRY_GEAR_CONSTS = {
   TABLES: { GEAR: 'FairyBlessing', SET: 'FairySet' },
   /** 표의 속성 이름, 화면에 보이는 순서 */
   ATTRIBUTES: ['Fire', 'Water', 'Earth', 'Grass', 'Wind', 'Dark'],
+  /** 광폭으로 내 체력을 70% 아래로 깎는 세트의 속성 */
+  HP_CAP_ATTRIBUTE: 'Fire',
   /** 가호 그림 (public/icons): 뒤에 가호 번호가 붙는다 */
   ICON_PREFIX: 'Atlas_Fairy/ICON_fairy_blessing_',
   /** 속성마다 가호 수. 가호 번호는 속성마다 이어진다 (1~5 불, 6~10 물 …) */

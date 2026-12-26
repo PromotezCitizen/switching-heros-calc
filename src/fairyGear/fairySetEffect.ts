@@ -7,13 +7,13 @@
 import { CONSTS } from '@/CONSTS';
 import { tableRows, type StatTables } from '@/data/statTables';
 
-const { TABLES, EFFECT_PREFIX, STATS, EARTH_RAIN_PERCENT, TEMPEST } = CONSTS.fairyGear;
+const { TABLES, EFFECT_PREFIX, STATS, EARTH_RAIN_PERCENT, TEMPEST, HP_CAP_ATTRIBUTE } = CONSTS.fairyGear;
 const { PERCENT_DIVISOR, PROBABILITY_MAX, SUPER_CRITICAL } = CONSTS.dpm;
 
 export type FairyAttribute = (typeof CONSTS.fairyGear.ATTRIBUTES)[number];
 export type MonsterUnit = 'normal' | 'boss' | 'hero';
 
-/** 지금 캐릭터의 슈퍼, 슈프림 치명타 (바람 세트 계산에 쓴다) */
+/** 지금 캐릭터의 슈퍼, 슈프림 치명타 (바람 세트 계산에 쓴다) 와 체력 조건 효과 (불 세트 계산에 쓴다) */
 export interface CriticalStats {
   /** 슈퍼 치명타 확률 % */
   superChance: number;
@@ -25,6 +25,8 @@ export interface CriticalStats {
   supremeDamage: number;
   /** 슈프림 확률 100 초과분을 배수로 바꾸는 값 */
   supremeOverToDamage: number;
+  /** 불 세트가 체력을 깎아 꺼지는 효과의 손해 (log10, 비어 있으면 0) */
+  hpEffectLossLog?: number;
 }
 
 type EffectValues = [number, number, number];
@@ -170,5 +172,6 @@ export function fairySetLog(
   critical: CriticalStats,
 ): number {
   if (stage <= 0) return 0;
-  return Math.log10(FORMULAS[attribute](setTotals(tables, attribute, stage), unit, critical));
+  const lossLog = attribute === HP_CAP_ATTRIBUTE ? (critical.hpEffectLossLog ?? 0) : 0;
+  return Math.log10(FORMULAS[attribute](setTotals(tables, attribute, stage), unit, critical)) + lossLog;
 }

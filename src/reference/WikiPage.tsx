@@ -294,15 +294,14 @@ function RelatedTerms({ names }: { names: string[] }) {
 
 /** 항목 안 표: 제목 + 표 (좁으면 표 안에서 가로 스크롤) */
 function TermTable({ table }: { table: WikiTable }) {
-  const wide = useMediaQuery(`(min-width: ${SIDE_NAV_MIN_SCREEN_WIDTH}px)`, true, { getInitialValueInEffect: false });
   const nav = useContext(WikiNav);
   const term = TERMS.find((candidate) => candidate.id === nav?.currentId);
   const siblings = term ? [term, ...(term.sections ?? [])].flatMap((part) => part.tables ?? []) : [table];
-  const { widths, minWidth, center } = wikiTableLayout(table, siblings, !wide);
+  const { widths, minWidth, center } = wikiTableLayout(table, siblings);
   const align = center ? 'center' : undefined;
   const long = table.rows.length > LONG_TABLE_ROWS;
   return (
-    <Stack gap={4}>
+    <Stack gap={4} style={{ containerType: 'inline-size' }}>
       <Text size="xs" fw={700}>
         {table.title}
       </Text>
@@ -320,7 +319,7 @@ function TermTable({ table }: { table: WikiTable }) {
           withColumnBorders
           fz="xs"
           layout="fixed"
-          horizontalSpacing={wide ? CELL_PADDING.wide : CELL_PADDING.compact}
+          horizontalSpacing={CELL_PADDING}
           style={{ minWidth, wordBreak: 'keep-all', borderTop: long ? 'none' : undefined }}
         >
           <colgroup>

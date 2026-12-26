@@ -23,8 +23,12 @@ const SHORT_WIDTH = 20;
 const MIN_TEXT_WIDTH = 16;
 /** 글 폭 1 의 크기 (em) */
 const EM_PER_WIDTH = 0.53;
-/** 칸 좌우 여백 (px): 넓은 화면, 좁은 화면 */
-export const CELL_PADDING = { wide: 12, compact: 6 };
+/** 칸 좌우 여백: 표가 들어가는 자리의 너비 (cqw) 에 맞춰 5 ~ 12px */
+export const CELL_PADDING = 'clamp(5px, 1.4cqw, 12px)';
+/** 숫자 표의 첫 칸이 차지하는 최대 비율 */
+const MAX_FIRST_SHARE = 0.26;
+/** 숫자 표의 첫 칸 비율을 정하는 기준: 표 너비, 글자 크기, 칸 좌우 여백 (px) */
+const BASE = { tableWidth: 886, fontSize: 12, padding: 25 };
 
 const widthOf = (text: string) => [...text].reduce((sum, char) => sum + (char > 'ÿ' ? 2 : 1), 0);
 const longestLine = (text: string) => Math.max(...text.split('\n').map(widthOf));
@@ -37,31 +41,46 @@ const maxOf = (texts: string[], measure: (text: string) => number) => Math.max(.
 const contentWidth = (table: TableText, index: number) => maxOf(cellsOf(table, index).slice(1), longestLine);
 const isTextTable = (table: TableText) => table.columns.some((_, index) => contentWidth(table, index) >= LONG_WIDTH);
 
-/** siblings: 같은 용어의 표 전부. 같은 종류의 표끼리 첫 칸 너비를 맞춘다. compact: 낱말 단위로 줄을 바꾸는 좁은 화면 */
-export function wikiTableLayout(table: TableText, siblings: readonly TableText[], compact: boolean): TableLayout {
-  const padding = 2 * (compact ? CELL_PADDING.compact : CELL_PADDING.wide) + 1;
-  const css = (width: number, count = 1) => `${(width * EM_PER_WIDTH).toFixed(2)}em + ${padding * count}px`;
-  const measure = compact ? longestWord : longestLine;
-  const text = isTextTable(table);
-  const longFirst = contentWidth(table, 0) >= LONG_WIDTH;
-  const first = Math.max(
-    ...[table, ...siblings]
-      .filter((other) => isTextTable(other) === text && contentWidth(other, 0) < LONG_WIDTH)
-      .map((other) => maxOf(cellsOf(other, 0), measure)),
-    0,
-  );
-  const fixed = table.columns.map((_, index) => {
-    if (index === 0) return longFirst ? undefined : first;
-    return text && contentWidth(table, index) <= SHORT_WIDTH ? maxOf(cellsOf(table, index), measure) : undefined;
-  });
-  const shared = table.columns.flatMap((_, index) =>
-    fixed[index] === undefined ? [maxOf(cellsOf(table, index), longestWord)] : [],
-  );
-  const sharedMin = Math.max(...shared, text ? MIN_TEXT_WIDTH : 0);
-  const total = fixed.reduce<number>((sum, width) => sum + (width ?? sharedMin), 0);
+/** 글 폭 width 가 줄바꿈 없이 들어가는 칸의 너비 (CSS) */
+const cellCss = (width: number) => `(${(width * EM_PER_WIDTH).toFixed(2)}em + 2 * ${CELL_PADDING} + 1px)`;
+
+/** 숫자 표: 모든 칸이 표 너비에 대한 비율. 첫 칸은 나머지와 같은 너비가 기본이고, 이름이 길면 MAX_FIRST_SHARE 까지 넓어진다 */
+function numberLayout(table: TableText, siblings: readonly TableText[]): TableLayout {
+  const group = [table, ...siblings].filter((other) => !isTextTable(other));
+  const nameWidth = Math.max(...group.map((other) => maxOf(cellsOf(other, 0), longestLine)));
+  const nameShare = (nameWidth * EM_PER_WIDTH * BASE.fontSize + BASE.padding) / BASE.tableWidth;
+  const evenShare = 1 / Math.max(...group.map((other) => other.columns.length));
+  const share = Math.min(MAX_FIRST_SHARE, Math.max(evenShare, nameShare));
+  const rest = table.columns.slice(1).map((_, index) => maxOf(cellsOf(table, index + 1), longestWord));
+  const firstMin = `${cellCss(maxOf(cellsOf(table, 0), longestWord))} * ${(1 / share).toFixed(3)}`;
+  const restMin = `${cellCss(Math.max(...rest))} * ${(rest.length / (1 - share)).toFixed(3)}`;
   return {
-    widths: fixed.map((width) => (width === undefined ? undefined : `calc(${css(width)})`)),
-    minWidth: `calc(${css(total, table.columns.length)})`,
-    center: table.center === true || !text,
+    widths: [`${(share * 100).toFixed(2)}%`, ...rest.map(() => undefined)],
+    minWidth: `max(${firstMin}, ${restMin})`,
+    center: true,
   };
+}
+
+/** 설명 표: 짧은 칸은 내용 폭 (자리가 좁으면 낱말 폭까지 줄어듦), 긴 글 칸은 남는 폭을 똑같이 나눈다 */
+function textLayout(table: TableText, siblings: readonly TableText[]): TableLayout {
+  const group = [table, ...siblings].filter((other) => isTextTable(other) && contentWidth(other, 0) < LONG_WIDTH);
+  const sizes = table.columns.map((_, index) => {
+    if (contentWidth(table, index) > (index === 0 ? LONG_WIDTH - 1 : SHORT_WIDTH)) return undefined;
+    const cells = index === 0 ? group.flatMap((other) => cellsOf(other, 0)) : cellsOf(table, index);
+    return { line: maxOf(cells, longestLine), word: maxOf(cells, longestWord) };
+  });
+  const sharedMin = Math.max(
+    MIN_TEXT_WIDTH,
+    ...table.columns.flatMap((_, index) => (sizes[index] ? [] : [maxOf(cellsOf(table, index), longestWord)])),
+  );
+  return {
+    widths: sizes.map((size) => size && `clamp(${cellCss(size.word)}, 40cqw - 140px, ${cellCss(size.line)})`),
+    minWidth: `calc(${sizes.map((size) => cellCss(size?.word ?? sharedMin)).join(' + ')})`,
+    center: table.center === true,
+  };
+}
+
+/** siblings: 같은 용어의 표 전부. 같은 종류의 표끼리 첫 칸 너비를 맞춘다 */
+export function wikiTableLayout(table: TableText, siblings: readonly TableText[]): TableLayout {
+  return isTextTable(table) ? textLayout(table, siblings) : numberLayout(table, siblings);
 }

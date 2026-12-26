@@ -5,6 +5,12 @@
 import { CONSTS } from '@/CONSTS';
 import { tableRows, type StatTables } from '@/data/statTables';
 import {
+  stickerCountField,
+  stickerLevelField,
+  stickerOptionField,
+  stickerOptionRows,
+} from '@/calc/sources/heroWeaponCardPet/card';
+import {
   groupBy,
   readDictionary,
   runSection,
@@ -12,7 +18,16 @@ import {
   type SaveImportResult,
 } from '@/usb/saveImport/saveDictionary';
 
-const { RELIC_LINK_DUNGEONS, RELIC_LINK_ATTRIBUTE_DUNGEONS, CARD_GRADE_R, CARD_GRADE_SSR } = CONSTS.usb;
+const {
+  RELIC_LINK_DUNGEONS,
+  RELIC_LINK_ATTRIBUTE_DUNGEONS,
+  CARD_GRADE_R,
+  CARD_GRADE_SSR,
+  DICE_GRADES,
+  STICKER_POINTS,
+  STICKER_TOP_GRADE,
+} = CONSTS.usb;
+const SSS_STICKER_COUNT_FIELD = CONSTS.masteryRuneBuff.ULTIMATE_COUNT_FIELDS.EqSSS_StickerCnt;
 const DECIMAL_BASE = 10;
 
 export interface RelicSave {
@@ -22,8 +37,24 @@ export interface RelicSave {
 export interface CardSave {
   cardDic: SaveDictionary<
     number,
-    { trsc: number; presetDic: SaveDictionary<number, { slotIdx: number; setEquipList: number[] }> }
+    {
+      trsc: number;
+      presetDic: SaveDictionary<
+        number,
+        { slotIdx: number; setEquipList: number[]; eqStickerUidList?: (string | number)[] }
+      >;
+    }
   >;
+  /** 가진 스티커 (배지). 스티커가 열리기 전 저장에는 없다 */
+  sticker?: { inventory?: StickerSave[] };
+}
+
+interface StickerSave {
+  uniqueId: string | number;
+  stickerId: number;
+  /** DICE_GRADES 의 차례 (1부터) */
+  grade: number;
+  diceOptions: { sIdx: number }[];
 }
 
 /** 던전 최고 기록: 큰 수는 { value, exponent } */
@@ -118,6 +149,36 @@ export function relicCardValues(
     values.relicLink_cardSetBonus = String(setPoint);
     values.relicLink_rCards = String(gradeCounts.get(CARD_GRADE_R) ?? 0);
     values.relicLink_ssrCards = String(gradeCounts.get(CARD_GRADE_SSR) ?? 0);
+  });
+
+  // 스티커: 이 프리셋의 편성 카드에 붙인 것의 모양별 수와 점수, 옵션별 줄 수. 없는 것은 빈칸
+  runSection(notes, '몬스터 카드 스티커', () => {
+    const inventory = new Map((card.sticker?.inventory ?? []).map((sticker) => [String(sticker.uniqueId), sticker]));
+    const counts = new Map<string, number>();
+    const add = (field: string, amount: number) => counts.set(field, (counts.get(field) ?? 0) + amount);
+    for (const [, owned] of readDictionary(card.cardDic)) {
+      const slotInfo = readDictionary(owned.presetDic).get(presetKey);
+      if (!slotInfo?.slotIdx) continue;
+      for (const uid of slotInfo.eqStickerUidList ?? []) {
+        const sticker = inventory.get(String(uid));
+        const grade = sticker && DICE_GRADES[sticker.grade - 1];
+        if (!sticker || !grade || STICKER_POINTS[grade] === undefined) {
+          notes.push('읽지 못한 스티커가 있어서 그 스티커는 뺐어요');
+          continue;
+        }
+        add(stickerCountField(String(sticker.stickerId)), 1);
+        add(stickerLevelField(String(sticker.stickerId)), STICKER_POINTS[grade]);
+        if (grade === STICKER_TOP_GRADE) add(SSS_STICKER_COUNT_FIELD, 1);
+        for (const option of sticker.diceOptions) add(stickerOptionField(String(option.sIdx)), 1);
+      }
+    }
+    const stickerIds = groupBy(tableRows(tables.CardStickerSet), (row) => row.stickerId).keys();
+    const fields = [
+      ...[...stickerIds].flatMap((stickerId) => [stickerCountField(stickerId), stickerLevelField(stickerId)]),
+      ...stickerOptionRows(tables).map((row) => stickerOptionField(row.statIdx)),
+      SSS_STICKER_COUNT_FIELD,
+    ];
+    for (const field of fields) values[field] = String(counts.get(field) ?? '');
   });
 
   return { values, notes };

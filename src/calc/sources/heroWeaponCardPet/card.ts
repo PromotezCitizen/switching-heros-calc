@@ -19,6 +19,8 @@ const { EMPTY_STAT } = CONSTS.heroWeaponCardPet;
 const {
   SLOTS,
   SET_MARKS,
+  STICKER_OPTION_DICE_ID,
+  STICKER_OPTION_MAX,
   UNIQUE_ABILITY_SUFFIXES,
   SSS_GRADE,
   GRADE_ORDER,
@@ -73,6 +75,14 @@ export function stickerCountField(stickerId: string): string {
 }
 export function stickerLevelField(stickerId: string): string {
   return `stickerSetLevel_${stickerId}`;
+}
+/** 편성 카드의 모든 스티커에 붙은 이 옵션의 줄 수 (statIdx = 표 DiceOption 의 옵션 번호) */
+export function stickerOptionField(statIdx: string): string {
+  return `stickerOption_${statIdx}`;
+}
+/** 스티커에 붙을 수 있는 옵션 (일반, 보스, 히어로 몬스터 데미지 × 값 3단계) */
+export function stickerOptionRows(tables: StatTables): TableRow[] {
+  return rowsOf(tables, 'DiceOption').filter((row) => row.diceId === STICKER_OPTION_DICE_ID);
 }
 
 /**
@@ -265,6 +275,21 @@ export function cardLines(values: CalcValues, tables: StatTables, label: SourceL
           value: Number(row.val1) + Number(row.valUp1) * level,
         });
       }
+    }
+  }
+  // 스티커 자체 옵션: 줄마다 따로 곱한다
+  if (stickerGroups.length > 0) {
+    for (const row of stickerOptionRows(tables)) {
+      const line = {
+        source: label('calc.card.sources.stickerOption', {
+          name: label(`calc.card.stickerOptionNames.${row.statType}`),
+          value: row.statMin,
+        }),
+        stat: row.statType,
+        value: Number(row.statMin),
+      };
+      const count = Math.min(numberValue(values, stickerOptionField(row.statIdx)), STICKER_OPTION_MAX);
+      for (let index = 0; index < count; index += 1) lines.push(line);
     }
   }
   return lines;

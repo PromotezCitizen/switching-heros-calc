@@ -5,6 +5,7 @@ import { EQUIPPED_FAIRY_GEAR_FIELD, OWNED_FAIRY_GEAR_FIELD } from '@/usb/saveImp
 import { OWNED_CARDS_KEY } from '@/usb/saveImport/ownedCards';
 import { HUNTING_KEYS } from '@/hunting/huntingKeys';
 import cardTable from '@public/data/tables/Card.json';
+import cardStickerSetTable from '@public/data/tables/CardStickerSet.json';
 import characterTable from '@public/data/tables/Character.json';
 import affinityTable from '@public/data/tables/CharacterAffinity.json';
 import collectionTable from '@public/data/tables/Collection.json';
@@ -38,6 +39,7 @@ const tables = {
   AlchemySlot: alchemySlotTable,
   Awaken: awakenTable,
   Card: cardTable,
+  CardStickerSet: cardStickerSetTable,
   Character: characterTable,
   CharacterAffinity: affinityTable,
   Collection: collectionTable,
@@ -92,6 +94,8 @@ const WEAPON_OPTION_KEY = /^(weaponOption(Stat|Value)\d+|exclusiveOption(Stat|Va
 const SKILL_OPTION_KEY = /^skillOption_\d+_\d+$/;
 /** 스킬 문양 칸: 이것도 Python 변환에는 없는 칸이라 skillRuneValues.test.ts 에서 따로 대조한다 */
 const SKILL_PERK_KEY = /^skillPerk_\d+_\d+$/;
+/** 스티커 칸: Python 변환에는 없는 칸이라 stickerValues.test.ts 에서 따로 대조한다 */
+const STICKER_KEY = /^(stickerSet(Count|Level)_\d+|stickerOption_\d+|sssStickerCount)$/;
 /** 2슬롯 히어로의 장착 스킬 · 전용 무기 장착 (교체 DPM 용): 이것도 Python 변환에는 없는 칸이라 swapDamage.test.ts 에서 따로 대조한다 */
 const SECOND_HERO_KEY =
   /^(contentPresets|presetOverrides|presetNames|presetFamilies|coinPowerLevel|currentPreset|shownPreset|alchemySameGradeMax|weaponSssOptionCount2?|skillEquip2_\d+|exclusiveEquipped2|weaponOption2(Stat|Value)\d+|frameOwned_\d+|ancientMastered|ancientProgress|ancientCurrentConst|ancientCurrentStep|ancientStepLevel_d+|soulForgeLevel|soulForgeSlot_\d+|coreMasteryLevel|figureLevel_\d+|normalMonsterFood)$/;
@@ -131,6 +135,7 @@ describe('저장 데이터 → 입력 칸 (저장 파일 10종)', () => {
       (key) =>
         !SKILL_OPTION_KEY.test(key) &&
         !SKILL_PERK_KEY.test(key) &&
+        !STICKER_KEY.test(key) &&
         !SECOND_HERO_KEY.test(key) &&
         !WEAPON_OPTION_KEY.test(key) &&
         key !== ARCHIVE_LEVEL_KEY &&

@@ -12,6 +12,8 @@ import {
   cardSetStates,
   stickerCountField,
   stickerLevelField,
+  stickerOptionField,
+  stickerOptionRows,
   stickerUnlocked,
 } from '@/calc/sources/heroWeaponCardPet/card';
 import { groupBy, rowsOf } from '@/calc/sources/heroWeaponCardPet/shared';
@@ -25,6 +27,7 @@ import { CARD_SLOT_FIELDS, cardMarkFields, useCardNames } from '@/calc/panels/he
 
 const { MIN_NUMBER } = CONSTS.heroWeaponCardPet;
 const SSS_STICKER_COUNT_FIELD = CONSTS.masteryRuneBuff.ULTIMATE_COUNT_FIELDS.EqSSS_StickerCnt;
+const { STICKER_OPTION_MAX } = CONSTS.heroWeaponCardPet.card;
 const { CARD_SLOT_WIDTH } = CONSTS.heroWeaponCardPet.ui;
 const { CARD_MIN_WIDTH } = CONSTS.display;
 
@@ -122,8 +125,30 @@ export default function CardPanel({ values, setValue, tables, descriptions }: Ta
                 />
               ))}
             </AutoGrid>
+            {/* 스티커 자체 옵션: 종류와 값마다 줄 수 */}
+            <Text mt="sm" fw={700}>
+              {translate('calc.card.stickerOptionTitle')}
+            </Text>
+            <Text size="xs">{translate('calc.card.stickerOptionHelp')}</Text>
+            <AutoGrid minItemWidth={CARD_MIN_WIDTH.large} gap="var(--mantine-spacing-sm)">
+              {stickerOptionRows(tables).map((row) => (
+                <TextInput
+                  key={row.statIdx}
+                  type="number"
+                  min={MIN_NUMBER}
+                  max={STICKER_OPTION_MAX}
+                  inputMode="numeric"
+                  label={translate('calc.card.stickerOptionCount', {
+                    name: translate(`calc.card.stickerOptionNames.${row.statType}`),
+                    value: row.statMin,
+                  })}
+                  value={values[stickerOptionField(row.statIdx)] ?? ''}
+                  onChange={(event) => setValue(stickerOptionField(row.statIdx), event.currentTarget.value)}
+                />
+              ))}
+            </AutoGrid>
           </Collapse>
-          {/* 얼티밋 3019 · 3020 의 개수: 저장 데이터에 배지 예시가 없어 직접 입력 */}
+          {/* 얼티밋 3019, 3020 의 개수 */}
           <TextInput
             type="number"
             min={MIN_NUMBER}

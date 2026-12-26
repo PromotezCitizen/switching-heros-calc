@@ -441,7 +441,7 @@ export const MASTERY_RUNE_BUFF_CONSTS = {
   /**
    * 얼티밋 "_per_스탯_<개수 이름>" 중 개수 × 값 % 인 것 → 개수 입력칸 (claude-docs/react-port/sss-grade-count-2026-11-01.md, 게임 코드 확정):
    * - EquipSSSOptionCnt (1020 · 1021): 히어로가 낀 **전용 무기** 옵션 중 SSS 이상 (등급 > SS) 개수. 직업 무기는 0. 1슬롯 칸 (2슬롯은 SWAP.SSS_OPTION_COUNT_FIELDS)
-   * - EqSSS_StickerCnt (3019 · 3020): 편성 카드 6장에 붙인 SSS 이상 배지 수 (최대 24). 저장에 예시가 없어 직접 입력
+   * - EqSSS_StickerCnt (3019 · 3020): 편성 카드 6장에 붙인 SSS 이상 배지 수 (최대 24). 저장 불러오기가 채운다
    */
   /**
    * 게임 코드 기준 개수 (claude-docs/react-port/ultimate-counts-2026-11-27.md):

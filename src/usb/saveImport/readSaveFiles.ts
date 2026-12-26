@@ -49,9 +49,14 @@ export interface SaveImportOutcome {
   count: number;
 }
 
+/** 스티커 고유 번호 (19자리) 가 들어가는 자리: 숫자로 읽으면 끝자리가 뭉개져 글자로 바꿔 읽는다 */
+const UID_FIELD = /"uniqueId"\s*:\s*\d+|"eqStickerUidList"\s*:\s*\[[^\]]*\]/g;
+const UID_NUMBER = /\d+/g;
+
 /** 바이트 → JSON (원본은 이 함수 밖으로 넘기지 않는다) */
 function parseJson(bytes: Uint8Array): unknown {
-  return JSON.parse(new TextDecoder().decode(bytes));
+  const text = new TextDecoder().decode(bytes);
+  return JSON.parse(text.replace(UID_FIELD, (field) => field.replace(UID_NUMBER, '"$&"')));
 }
 
 /** 종류마다 파일을 읽어 입력 칸 값으로. 없는 종류가 있으면 부르기 전에 missingSaveKinds 로 막는다 */

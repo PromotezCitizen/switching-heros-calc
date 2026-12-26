@@ -16,6 +16,10 @@ export const SKILL_CONSTS = {
   RUNE_VALUE_COLUMN: 'gradeSS',
   /** 옵션 문구에서 값이 들어가는 자리 */
   RUNE_VALUE_PLACEHOLDER: '{0}',
+  /** 옵션 문구의 "스킬 시전 시" 가 옵션을 넣은 스킬 자신인 종류 (초승달 검기 901, 얼음창 4001) */
+  OWN_CAST_OPTION_TYPES: ['901', '4001'],
+  /** 옵션 문구의 "다른 스킬 시전 시" 가 같은 직업의 나머지 직업 스킬인 종류 (십자 베기 802, 원투 펀치 1901, 나비 스텝 2901, 중력장 3601) */
+  OTHER_CAST_OPTION_TYPES: ['802', '1901', '2901', '3601'],
   /** 옵션 칸 수: Option 표 skill_rune_slot_condition_<n> 의 valueInt1 = 스킬 레벨 조건, valueInt2 = 열리는 칸 수 (catalog-skill-option.md 4-2) */
   SLOT_CONDITION_TABLE: 'Option',
   SLOT_CONDITION_KEY_PREFIX: 'skill_rune_slot_condition_',

@@ -31,6 +31,7 @@ import {
   skillPerkField,
   skillPerkLevels,
   skillRows,
+  skillRuneCastSkills,
   skillRuneChoices,
   skillRuneText,
   secondSkillEquipField,
@@ -226,6 +227,15 @@ const OwnedSkillRow = memo(function OwnedSkillRow({ row, fieldValues, tables, se
   const slotCount = skillOptionSlotCount(tables, level);
   const slots = Array.from({ length: slotCount }, (_, index) => index + 1);
   const perkLevels = skillPerkLevels(tables, row.skillId).filter((targetLevel) => level >= Number(targetLevel));
+  const optionText = (rune: TableRow) => {
+    const text = skillRuneText(rune);
+    const cast = skillRuneCastSkills(tables, rune);
+    if (!cast) return text;
+    return translate(cast.other ? 'calc.skill.optionOtherSkills' : 'calc.skill.optionOwnSkill', {
+      text,
+      names: cast.names.join(', '),
+    });
+  };
   // 같은 옵션은 한 스킬에 하나만 (게임과 같음): 다른 칸에 고른 옵션은 고를 수 없게
   const optionChoicesFor = (slot: number) => {
     const usedElsewhere = new Set(
@@ -235,7 +245,7 @@ const OwnedSkillRow = memo(function OwnedSkillRow({ row, fieldValues, tables, se
       { value: NO_OPTION, label: translate('calc.skill.optionNone') },
       ...skillRuneChoices(tables, row.skillId).map((rune) => ({
         value: rune.rNo,
-        label: skillRuneText(rune),
+        label: optionText(rune),
         disabled: usedElsewhere.has(rune.rNo),
       })),
     ];

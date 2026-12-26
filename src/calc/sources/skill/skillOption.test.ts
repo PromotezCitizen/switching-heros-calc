@@ -12,6 +12,7 @@ import {
   skillPerkChoices,
   skillPerkCoolSeconds,
   skillPerkLevels,
+  skillRuneCastSkills,
   skillRuneText,
 } from '@/calc/sources/skill/skill';
 import { tableRows } from '@/data/statTables';
@@ -43,6 +44,27 @@ describe('스킬 옵션 칸 수 (Option 표 skill_rune_slot_condition: 레벨 10
   it('옵션 글은 최고 등급 값으로: 다발 화살 rNo 320 → "… 5초간 공격력 25% 증가 (최대 5중첩)"', () => {
     const row = chosenSkillOptions({ skillLevel_252: '40', skillOption_252_1: '320' }, tables, '252')[0];
     expect(skillRuneText(row)).toContain('공격력 25% 증가');
+  });
+
+  it('"스킬 시전 시" 는 그 스킬, "다른 스킬 시전 시" 는 같은 직업의 나머지 9개, 그 밖의 옵션은 없음', () => {
+    const cast = (type: string) =>
+      skillRuneCastSkills(
+        tables,
+        tableRows(tables.SkillRune).find((row) => row.type === type)!,
+      );
+    expect(cast('901')).toEqual({ other: false, names: ['초승달 검기'] });
+    expect(cast('4001')).toEqual({ other: false, names: ['얼음창'] });
+    for (const [type, own] of [
+      ['802', '십자 베기'],
+      ['1901', '원투 펀치'],
+      ['2901', '나비 스텝'],
+      ['3601', '중력장'],
+    ]) {
+      const names = cast(type)!.names;
+      expect(names, type).toHaveLength(9);
+      expect(names, type).not.toContain(own);
+    }
+    expect(cast('2701')).toBeNull();
   });
 });
 

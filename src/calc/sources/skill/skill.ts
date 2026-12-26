@@ -21,6 +21,8 @@ const {
   RUNE_TABLE,
   RUNE_VALUE_COLUMN,
   RUNE_VALUE_PLACEHOLDER,
+  OWN_CAST_OPTION_TYPES,
+  OTHER_CAST_OPTION_TYPES,
   SLOT_CONDITION_TABLE,
   SLOT_CONDITION_KEY_PREFIX,
   SLOT_CONDITION_LEVEL_COLUMN,
@@ -131,6 +133,17 @@ export function skillRuneValue(row: TableRow): number {
 /** 옵션 문구에 최고 등급 값을 넣은 글 (예: "스킬 데미지 100% 증가") */
 export function skillRuneText(row: TableRow): string {
   return (row.desc ?? '').replace(RUNE_VALUE_PLACEHOLDER, row[RUNE_VALUE_COLUMN] ?? '');
+}
+
+/** 옵션 문구의 "스킬 시전 시" 나 "다른 스킬 시전 시" 가 가리키는 스킬 이름 (그런 문구가 아니면 null) */
+export function skillRuneCastSkills(tables: StatTables, rune: TableRow): { other: boolean; names: string[] } | null {
+  const other = (OTHER_CAST_OPTION_TYPES as readonly string[]).includes(rune.type);
+  if (!other && !(OWN_CAST_OPTION_TYPES as readonly string[]).includes(rune.type)) return null;
+  const rows = skillRows(tables);
+  const own = rows.find((row) => row.skillId === rune.skillId);
+  if (!own) return null;
+  const targets = other ? rows.filter((row) => row.job === own.job && row !== own) : [own];
+  return { other, names: targets.map((row) => row.name) };
 }
 
 /** 스킬 레벨로 열리는 옵션 칸 수 (Option 표 skill_rune_slot_condition_<n>: 레벨 조건 이상인 행의 칸 수 중 최댓값, 표가 없으면 0) */

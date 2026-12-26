@@ -38,6 +38,7 @@ import {
   BATCH_MASTERY_TARGETS,
   type BatchParts,
 } from '@/masteryOptimizer/batchRecommend';
+import { batchMinutes, batchTimeText } from '@/masteryOptimizer/batchTime';
 import { OPTIMIZER_KEYS } from '@/masteryOptimizer/optimizerKeys';
 import { readNumber } from '@/store/storedValues';
 import { useCalcStore } from '@/store/useCalcStore';
@@ -60,8 +61,8 @@ const WITH_UNIQUE_KEY = OPTIMIZER_KEYS.withUnique;
 const SHOWN_PART_KINDS: readonly string[] = ['char', 'swap'];
 /** 추정한 값을 알리는 코드의 앞부분 (src/dpm: `estimate:<이름>:<스킬 번호>`) */
 const ESTIMATE_PREFIX = 'estimate';
-/** 일괄 계산 버튼 순서: 전부, 특성만, 몬스터 카드만, 가호만 */
-const BATCH_PARTS: readonly BatchParts[] = ['all', 'mastery', 'cards', 'fairyGear'];
+/** 추천 계산 버튼 순서: 특성만, 몬스터 카드만, 가호만, 전부 */
+const BATCH_PARTS: readonly BatchParts[] = ['mastery', 'cards', 'fairyGear', 'all'];
 /** 일괄 계산에서 고른 대상 (이 기기에 기억, JSON 배열). 없으면 전부 */
 const BATCH_MASTERY_PICK_KEY = 'optimizer.batch.masteryTargets';
 const BATCH_CARD_PICK_KEY = 'optimizer.batch.cardTargets';
@@ -350,37 +351,49 @@ export default function OptimizerPage() {
           {translate('optimizer.batch.title')}
         </Title>
         <Stack gap="sm">
-          {/* 일괄 계산: 특성 묶음 → 카드 묶음 → 가호 묶음, 대상 하나씩 차례로, 끝나는 대상마다 저장 (batchRecommend.ts). 특성만, 카드만, 가호만 버튼은 그 단계만 */}
-          <Group>
+          {/* 일괄 계산: 가호 묶음 → 특성 묶음 → 카드 묶음, 대상 하나씩 차례로, 끝나는 대상마다 저장 (batchRecommend.ts). 특성만, 카드만, 가호만 버튼은 그 단계만 */}
+          <Group align="flex-start">
             {BATCH_PARTS.map((parts) => {
               const runningThis = batch.running && batch.progress?.parts === parts;
+              const time = batchTimeText(
+                batchMinutes(
+                  parts,
+                  { mastery: batchMasteryTargets.length, cards: batchCardTargets.length },
+                  withUnique,
+                ),
+              );
               return (
-                <Button
-                  key={parts}
-                  variant={runningThis ? 'default' : 'light'}
-                  onClick={
-                    runningThis
-                      ? batch.stop
-                      : () =>
-                          tables.status === 'ready' &&
-                          batch.start(tables.data, parts, {
-                            mastery: batchMasteryTargets,
-                            cards: batchCardTargets,
-                          })
-                  }
-                  disabled={
-                    !runningThis &&
-                    (batch.running ||
-                      tables.status !== 'ready' ||
-                      userLevel <= 0 ||
-                      running ||
-                      cardRunning ||
-                      // 고른 대상이 없는 쪽만 계산하는 버튼은 끈다
-                      batchTargets[parts].length === 0)
-                  }
-                >
-                  {translate(runningThis ? 'optimizer.batch.stop' : `optimizer.batch.start.${parts}`)}
-                </Button>
+                <Stack key={parts} gap={2} align="center">
+                  <Button
+                    variant={runningThis ? 'default' : 'light'}
+                    onClick={
+                      runningThis
+                        ? batch.stop
+                        : () =>
+                            tables.status === 'ready' &&
+                            batch.start(tables.data, parts, {
+                              mastery: batchMasteryTargets,
+                              cards: batchCardTargets,
+                            })
+                    }
+                    disabled={
+                      !runningThis &&
+                      (batch.running ||
+                        tables.status !== 'ready' ||
+                        userLevel <= 0 ||
+                        running ||
+                        cardRunning ||
+                        // 고른 대상이 없는 쪽만 계산하는 버튼은 끈다
+                        batchTargets[parts].length === 0)
+                    }
+                  >
+                    {translate(runningThis ? 'optimizer.batch.stop' : `optimizer.batch.start.${parts}`)}
+                  </Button>
+                  {/* 예상 시간: 고른 대상이 없으면 비운다 */}
+                  {batchTargets[parts].length > 0 && (
+                    <Text size="sm">{translate(`optimizer.batch.time.${time.key}`, time.values)}</Text>
+                  )}
+                </Stack>
               );
             })}
           </Group>
@@ -415,12 +428,8 @@ export default function OptimizerPage() {
               </Group>
             </Group>
           ))}
-          <Text size="sm">
-            {translate('optimizer.batch.help', {
-              mastery: batchMasteryTargets.length,
-              cards: batchCardTargets.length,
-              fairyGear: batchFairyGearTargets.length,
-            })}
+          <Text size="sm" style={{ whiteSpace: 'pre-line' }}>
+            {translate('optimizer.batch.help')}
           </Text>
           {batch.progress && (
             <Text size="sm">

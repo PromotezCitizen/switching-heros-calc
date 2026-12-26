@@ -519,22 +519,28 @@
     "batch": {
       "masteryChip": "{{unit}}",
       "start": {
-        "all": "일괄 계산 (특성 → 카드 → 가호)",
         "mastery": "특성만 일괄 계산",
         "cards": "몬스터 카드만 일괄 계산",
-        "fairyGear": "가호만 계산"
+        "fairyGear": "가호만 계산",
+        "all": "일괄 계산 (가호 → 특성 → 카드)"
       },
-      "title": "전부 한 번에",
+      "time": {
+        "seconds": "몇 초",
+        "minutes": "약 {{minutes}}분",
+        "hours": "약 {{hours}}시간",
+        "hoursMinutes": "약 {{hours}}시간 {{minutes}}분"
+      },
+      "title": "추천 계산",
       "stop": "일괄 계산 멈추기",
-      "help": "특성 추천 {{mastery}}번을 먼저, 끝나면 몬스터 카드 추천 {{cards}}번, 가호 추천 {{fairyGear}}번을 하나씩 차례로 계산해 콘텐츠마다 저장해요. '특성만', '몬스터 카드만', '가호만' 은 그쪽만 계산하고, 다른 쪽 저장 결과는 그대로 둬요.",
+      "help": "특성만, 몬스터 카드만: 지금 낀 가호를 기준으로 계산해요.\n일괄 계산: 가호를 먼저 고르고, 추천 가호를 기준으로 특성과 카드를 계산해요.",
       "running": {
-        "all": "일괄 계산 중… 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}, 가호 {{fairyGearDone}}/{{fairyGear}}, 계산 중: {{targets}}",
+        "all": "일괄 계산 중… 가호 {{fairyGearDone}}/{{fairyGear}}, 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}, 계산 중: {{targets}}",
         "mastery": "특성만 일괄 계산 중… {{masteryDone}}/{{mastery}}, 계산 중: {{targets}}",
         "cards": "몬스터 카드만 일괄 계산 중… {{cardsDone}}/{{cards}}, 계산 중: {{targets}}",
         "fairyGear": "가호만 계산 중… {{fairyGearDone}}/{{fairyGear}}, 계산 중: {{targets}}"
       },
       "done": {
-        "all": "일괄 계산 끝: 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}, 가호 {{fairyGearDone}}/{{fairyGear}}",
+        "all": "일괄 계산 끝: 가호 {{fairyGearDone}}/{{fairyGear}}, 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}",
         "mastery": "특성만 일괄 계산 끝: {{masteryDone}}/{{mastery}}",
         "cards": "몬스터 카드만 일괄 계산 끝: {{cardsDone}}/{{cards}}",
         "fairyGear": "가호만 계산 끝: {{fairyGearDone}}/{{fairyGear}}"

@@ -3,8 +3,8 @@ import alchemySlotTable from '@public/data/tables/AlchemySlot.json';
 import type { StatTables } from '@/data/statTables';
 import {
   alchemyStone,
+  commonLevelText,
   currentSetLevel,
-  fillParts,
   fragmentsNeededLog,
   minAlchemyLevelFor,
   partEffects,
@@ -40,11 +40,10 @@ describe('슬롯 비용 (AlchemySlot)', () => {
     expect(costs.setLevels[439]).toBe(2200);
   });
 
-  it('레벨 0 → 3 = 1 + 4 + 16, 보유 5 를 빼면 16', () => {
-    expect(fragmentsNeededLog(costs, 0, 3, -Infinity)).toBeCloseTo(Math.log10(21), 12);
-    expect(fragmentsNeededLog(costs, 0, 3, Math.log10(5))).toBeCloseTo(Math.log10(16), 12);
-    expect(fragmentsNeededLog(costs, 0, 3, Math.log10(21))).toBe(-Infinity);
-    expect(fragmentsNeededLog(costs, 2199, 2201, -Infinity)).toBeNull();
+  it('레벨 0 → 3 = 1 + 4 + 16', () => {
+    expect(fragmentsNeededLog(costs, 0, 3)).toBeCloseTo(Math.log10(21), 12);
+    expect(fragmentsNeededLog(costs, 3, 3)).toBe(-Infinity);
+    expect(fragmentsNeededLog(costs, 2199, 2201)).toBeNull();
   });
 });
 
@@ -68,26 +67,21 @@ describe('세트', () => {
   });
 
   it('10부위 레벨 170 (세트 34) → 다음 세트 35 는 모든 부위 175', () => {
-    const parts = Array.from({ length: 10 }, () => ({ level: 170, heldLog: -Infinity }));
-    const result = setSteps(costs, parts);
+    const result = setSteps(costs, 170);
     expect(result.setLevel).toBe(34);
     expect(result.steps[0].target).toBe(35);
     expect(result.steps[0].slotLevel).toBe(175);
-    expect(result.steps[0].neededLog).toBeCloseTo(fragmentsNeededLog(costs, 170, 175, -Infinity)!, 12);
-    expect(result.steps[0].totalNeededLog).toBeCloseTo(result.steps[0].neededLog! + 1, 9);
+    expect(result.steps[0].neededLog).toBeCloseTo(fragmentsNeededLog(costs, 170, 175)!, 12);
     // 공격력 세트 (홀수) 만 5개: 35, 37, 39, 41, 43 (체력 세트 36 등은 건너뜀)
     expect(result.steps.map((step) => step.target)).toEqual([35, 37, 39, 41, 43]);
     expect(result.steps.every((step) => step.stat === '_per_attackDamage')).toBe(true);
     expect(result.steps[0]).toMatchObject({ stat: '_per_attackDamage', percent: 900 });
   });
 
-  it('비운 칸은 넣은 칸 중 가장 낮은 레벨, 보유 0', () => {
-    expect(fillParts([null, null])).toBeNull();
-    expect(fillParts([{ level: 172, heldLog: 3 }, null, { level: 170, heldLog: -Infinity }])).toEqual([
-      { level: 172, heldLog: 3 },
-      { level: 170, heldLog: -Infinity },
-      { level: 170, heldLog: -Infinity },
-    ]);
+  it('공통 레벨 칸: 10칸이 같으면 그 글자, 다르면 가장 낮은 레벨', () => {
+    expect(commonLevelText([undefined, undefined])).toBe('');
+    expect(commonLevelText(['T17', 'T17'])).toBe('T17');
+    expect(commonLevelText(['172', '', '170'])).toBe('170');
   });
 });
 

@@ -14,29 +14,27 @@ import {
   Title,
 } from '@mantine/core';
 import { CONSTS } from '@/CONSTS';
-import { formatLog, parseGameNumber } from '@/calc/gameNumber';
+import { formatLog } from '@/calc/gameNumber';
 import { multiplierPercentLog } from '@/calc/sources/masteryRuneBuff/buff';
 import { useStatTables } from '@/data/statTables';
 import {
-  fillParts,
+  commonLevelText,
   minAlchemyLevelFor,
   partEffects,
+  readSlotLevel,
   setSteps,
   setTotalLogs,
   slotCosts,
   type PartEffect,
-  type PartInput,
 } from '@/reference/dimensionStone';
 import { useCalcStore } from '@/store/useCalcStore';
 
 const DS = CONSTS.dimensionStone;
 const TABLES = ['AlchemySlot'] as const;
 const levelKey = (part: string) => DS.LEVEL_KEY_PREFIX + part;
-const heldKey = (part: string) => DS.HELD_KEY_PREFIX + part;
-const LEVEL_INPUT_WIDTH = 90;
-const HELD_INPUT_WIDTH = 130;
+const LEVEL_INPUT_WIDTH = 130;
 const TABLE_MIN_WIDTH = 560;
-/** 칸 입력 칸 배치: 폰 1줄, 중간 2줄, 넓으면 5줄 (10칸이 두 줄) */
+/** 칸 옵션 배치: 폰 1줄, 중간 2줄, 넓으면 5줄 (10칸이 두 줄) */
 const PART_GRID_COLUMNS = { base: 1, sm: 2, lg: 5 };
 
 type Costs = ReturnType<typeof slotCosts>;
@@ -47,29 +45,18 @@ function percentText(multiplierLog: number | undefined): string {
   return multiplierLog ? formatLog(multiplierPercentLog(multiplierLog)) : '0';
 }
 
-/** 레벨 칸 글자 → 0 ~ 최대 레벨 정수, 비었거나 잘못이면 null */
-function readLevel(text: string | undefined): number | null {
-  if (text === undefined || text.trim() === '') return null;
-  const value = Number(text.replace(/,/g, '').replace(/^[tT]/, ''));
-  return Number.isInteger(value) && value >= 0 && value <= DS.MAX_SLOT_LEVEL ? value : null;
-}
-
-/** 보유 파편 칸 (게임 표기 "1.23AB" 또는 숫자) → log. 비면 0개 (-Infinity), 잘못이면 null */
-function readHeldLog(text: string | undefined): number | null {
-  if (text === undefined || text.trim() === '' || text.trim() === '0') return -Infinity;
-  const parsed = parseGameNumber(text);
-  return parsed ? parsed.log : null;
-}
-
 /**
- * 차원의 돌 탭: 아티팩트 10칸 레벨과 보유 파편으로 지금 세트 효과 (공격력, 체력) 와 칸마다 지금 효과,
- * 다음 세트 단계에 몇 등급 돌이 필요한지와 그 단계에 붙는 값을 보여 준다. 칸 값은 계산기 저장소 (불러오기가 채움)
+ * 차원의 돌 탭: 아티팩트 10칸 공통 레벨 하나로 지금 세트 효과 (공격력, 체력), 다음 세트 단계에 몇 등급 돌이 필요한지와
+ * 그 단계에 붙는 값, 칸마다 옵션을 보여 준다. 저장소에는 칸마다 레벨이 있고 (불러오기가 채움, 얼티밋 계산도 씀),
+ * 여기서 바꾸면 10칸이 같은 레벨이 된다
  */
 export default function DimensionStonePage() {
   const { t: translate } = useTranslation();
   const tables = useStatTables(TABLES);
   const costs = useMemo(() => (tables.status === 'ready' ? slotCosts(tables.data) : null), [tables]);
   const effects = useMemo(() => (tables.status === 'ready' ? partEffects(tables.data) : null), [tables]);
+  const levelText = useCalcStore((state) => commonLevelText(DS.PARTS.map((part) => state.values[levelKey(part)])));
+  const level = readSlotLevel(levelText);
 
   if (tables.status === 'failed') return <Alert color="red">{translate('dimStone.loadFailed')}</Alert>;
   if (!costs || !effects)
@@ -86,24 +73,17 @@ export default function DimensionStonePage() {
   return (
     <Stack mt="md" gap="lg">
       <Title order={3}>{translate('dimStone.title')}</Title>
-      <SetSection costs={costs} />
-      <PartTable effects={effects} />
+      <LevelInput text={levelText} invalid={levelText !== '' && level === null} />
+      <SetSection costs={costs} level={level} />
+      {level !== null && <PartTable effects={effects} level={level} />}
     </Stack>
   );
 }
 
 /** 세트 단계 결과: 지금 단계, 다음 STEPS_AHEAD 단계마다 붙는 값, 필요한 파편과 돌 */
-function SetSection({ costs }: { costs: Costs }) {
+function SetSection({ costs, level }: { costs: Costs; level: number | null }) {
   const { t: translate } = useTranslation();
-  const values = useCalcStore((state) => state.values);
-  const inputs: (PartInput | null)[] = DS.PARTS.map((part) => {
-    const level = readLevel(values[levelKey(part)]);
-    const heldLog = readHeldLog(values[heldKey(part)]);
-    return level === null || heldLog === null ? null : { level, heldLog };
-  });
-  const parts = fillParts(inputs);
-  const result = parts ? setSteps(costs, parts) : null;
-  const filledCount = inputs.filter((input) => input !== null).length;
+  const result = level === null ? null : setSteps(costs, level);
   const setTotals = result ? setTotalLogs(costs, result.setLevel) : {};
   return (
     <Stack gap={4}>
@@ -113,7 +93,7 @@ function SetSection({ costs }: { costs: Costs }) {
       ) : (
         <>
           <Text size="sm" fw={700}>
-            {translate('dimStone.setNow', { set: result.setLevel, min: result.minLevel })}
+            {translate('dimStone.setNow', { set: result.setLevel, min: level })}
           </Text>
           <Text size="sm">
             {translate('dimStone.setTotal', {
@@ -121,7 +101,6 @@ function SetSection({ costs }: { costs: Costs }) {
               hp: percentText(setTotals[DS.SET_HP_STAT]),
             })}
           </Text>
-          {filledCount < DS.PARTS.length && <Text size="xs">{translate('dimStone.setPartial')}</Text>}
           <Table.ScrollContainer minWidth={TABLE_MIN_WIDTH}>
             <Table verticalSpacing="xs">
               <Table.Thead>
@@ -151,12 +130,10 @@ function SetSection({ costs }: { costs: Costs }) {
                       <Text size="sm" fw={700}>
                         {step.grade === null
                           ? translate('dimStone.noStone')
-                          : step.grade === 0
-                            ? translate('dimStone.alreadyEnough')
-                            : translate('dimStone.stoneGradeWithLevel', {
-                                grade: step.grade,
-                                level: minAlchemyLevelFor(step.grade).toLocaleString('ko-KR'),
-                              })}
+                          : translate('dimStone.stoneGradeWithLevel', {
+                              grade: step.grade,
+                              level: minAlchemyLevelFor(step.grade).toLocaleString('ko-KR'),
+                            })}
                       </Text>
                     </Table.Td>
                   </Table.Tr>
@@ -170,39 +147,35 @@ function SetSection({ costs }: { costs: Costs }) {
   );
 }
 
-/** 칸 하나: 이름, 레벨, 보유 파편, 지금 레벨의 칸 효과 */
-function PartCard({ part, effect }: { part: string; effect: PartEffect | undefined }) {
+/** 10칸 공통 레벨 입력 */
+function LevelInput({ text, invalid }: { text: string; invalid: boolean }) {
   const { t: translate } = useTranslation();
-  const levelText = useCalcStore((state) => state.values[levelKey(part)]);
-  const heldText = useCalcStore((state) => state.values[heldKey(part)]);
-  const setValue = useCalcStore((state) => state.setValue);
-  const level = readLevel(levelText);
-  const heldLog = readHeldLog(heldText);
+  const setValues = useCalcStore((state) => state.setValues);
+  return (
+    <TextInput
+      size="xs"
+      label={translate('dimStone.levelColumn')}
+      description={translate('dimStone.levelHelp')}
+      styles={{ input: { width: LEVEL_INPUT_WIDTH } }}
+      value={text}
+      onChange={(event) => {
+        const next = event.currentTarget.value;
+        setValues(Object.fromEntries(DS.PARTS.map((part) => [levelKey(part), next])));
+      }}
+      error={invalid ? translate('dimStone.badLevel') : undefined}
+    />
+  );
+}
+
+/** 칸 하나: 이름과 그 레벨의 칸 옵션 */
+function PartCard({ part, effect, level }: { part: string; effect: PartEffect | undefined; level: number }) {
+  const { t: translate } = useTranslation();
   return (
     <Paper withBorder p="xs">
       <Text size="sm" fw={700}>
         {translate(`dimStone.parts.${part}`)}
       </Text>
-      <Group gap="xs" wrap="nowrap" align="flex-start">
-        <TextInput
-          size="xs"
-          w={LEVEL_INPUT_WIDTH}
-          label={translate('dimStone.levelColumn')}
-          value={levelText ?? ''}
-          onChange={(event) => setValue(levelKey(part), event.currentTarget.value)}
-          error={levelText && level === null ? translate('dimStone.badLevel') : undefined}
-        />
-        <TextInput
-          size="xs"
-          w={HELD_INPUT_WIDTH}
-          label={translate('dimStone.heldColumn')}
-          value={heldText ?? ''}
-          placeholder="0"
-          onChange={(event) => setValue(heldKey(part), event.currentTarget.value)}
-          error={heldLog === null ? translate('dimStone.badHeld') : undefined}
-        />
-      </Group>
-      {effect && level !== null && (
+      {effect && (
         <Text size="xs" mt={4}>
           {translate('dimStone.gain', {
             stat: translate(`dimStone.stats.${effect.stat}`, { defaultValue: effect.stat }),
@@ -214,16 +187,15 @@ function PartCard({ part, effect }: { part: string; effect: PartEffect | undefin
   );
 }
 
-/** 10칸 입력 (불러오기가 채움). 화면이 넓으면 칸을 좌우로 나란히 */
-function PartTable({ effects }: { effects: Effects }) {
+/** 10칸 옵션. 화면이 넓으면 칸을 좌우로 나란히 */
+function PartTable({ effects, level }: { effects: Effects; level: number }) {
   const { t: translate } = useTranslation();
   return (
     <Stack gap={4}>
       <Title order={4}>{translate('dimStone.partTitle')}</Title>
-      <Text size="sm">{translate('dimStone.partHelp')}</Text>
       <SimpleGrid cols={PART_GRID_COLUMNS} spacing="xs">
         {DS.PARTS.map((part) => (
-          <PartCard key={part} part={part} effect={effects[part]} />
+          <PartCard key={part} part={part} effect={effects[part]} level={level} />
         ))}
       </SimpleGrid>
     </Stack>

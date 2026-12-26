@@ -26,12 +26,27 @@ import AutoGrid from '@/components/AutoGrid';
 import ChoiceChips from '@/components/ChoiceChips';
 import { useStatTables } from '@/data/statTables';
 import { criticalStatsOf } from '@/fairyGear/criticalStats';
-import { fairyLayoutSets, type FairyCounts } from '@/fairyGear/fairySetCompare';
+import {
+  fairyLayoutSets,
+  layoutRank,
+  ownedSetPoints,
+  rankFairyLayouts,
+  type FairyCounts,
+} from '@/fairyGear/fairySetCompare';
+import FairyRankTable from '@/fairyGear/FairyRankTable';
 import { fairySetText } from '@/fairyGear/fairySetTexts';
+import { fairyGears } from '@/fairyGear/recommendFairyGear';
 import { autoSwapOn, damageInputsOf } from '@/masteryOptimizer/optimizerInputs';
 import { OPTIMIZER_TABLES } from '@/masteryOptimizer/optimizerTables';
 import { useCalcStore } from '@/store/useCalcStore';
 import { useUiValue } from '@/store/useUiStore';
+import { valuesForTarget } from '@/usb/saveImport/contentPresets';
+import {
+  EQUIPPED_FAIRY_GEAR_FIELD,
+  OWNED_FAIRY_GEAR_FIELD,
+  parseEquippedFairyGear,
+  parseOwnedFairyGear,
+} from '@/usb/saveImport/fairyGearValues';
 
 const SIM = CONSTS.badgeSim;
 const { ATTRIBUTES, GEARS_PER_ATTRIBUTE, SLOT_COUNT } = CONSTS.fairyGear;
@@ -43,8 +58,20 @@ const INPUT_GAP = 6;
 const INPUT_GRID_WIDTH = SIM.COUNT_INPUT_WIDTH * INPUTS_PER_ROW + INPUT_GAP * (INPUTS_PER_ROW - 1);
 /** 값이 갈리는 대상: 땅 세트의 일반 몬스터 데미지는 일반 몬스터에게만 붙는다 */
 const UNITS = ['boss', 'normal'] as const;
+/** 가호 기준: 가진 가호 (세트 포인트가 높은 것부터 끼움) / 모두 최고 등급 */
+const BASES = ['mine', 'best'] as const;
 /** 계정 값 (치명타, 체력 조건 효과) 을 읽을 때 쓰는 대상 */
 const UNIT_TARGETS = { boss: 'stageBoss', normal: 'stage' } as const;
+/** 지금보다 이 배율 (log10) 아래면 분수로 적는다 */
+const FRACTION_BELOW_LOG = -1;
+/** 이 배율 (log10) 아래는 게임 단위 (A, B…) 대신 쉼표 숫자로 적는다 */
+const PLAIN_NUMBER_LOG = 6;
+const RATIO_DECIMALS = 2;
+function ratioNumber(log: number): string {
+  if (log >= PLAIN_NUMBER_LOG) return formatLog(log);
+  const ratio = 10 ** log;
+  return ratio.toLocaleString('ko-KR', { maximumFractionDigits: ratio >= 100 ? 0 : RATIO_DECIMALS });
+}
 /** 배치 카드 안의 접는 칸: 배지 시뮬레이션과 같다 */
 const COMPACT_ACCORDION_STYLES = {
   control: { paddingInline: SIM.EFFECTS_PADDING, minHeight: 0 },
@@ -57,11 +84,13 @@ interface Layout {
   counts: FairyCounts;
 }
 interface CompareState {
+  basis: (typeof BASES)[number];
   unit: (typeof UNITS)[number];
   layouts: Layout[];
 }
 
 const DEFAULT_STATE: CompareState = {
+  basis: BASES[0],
   unit: UNITS[0],
   layouts: [
     { name: '5/5', counts: { Fire: 5, Dark: 5 } },
@@ -76,6 +105,7 @@ function readState(text: string | undefined): CompareState {
   try {
     const saved = JSON.parse(text) as Partial<CompareState>;
     return {
+      basis: BASES.find((basis) => basis === saved.basis) ?? DEFAULT_STATE.basis,
       unit: UNITS.find((unit) => unit === saved.unit) ?? DEFAULT_STATE.unit,
       layouts: Array.isArray(saved.layouts) && saved.layouts.length > 0 ? saved.layouts : DEFAULT_STATE.layouts,
     };
@@ -84,7 +114,7 @@ function readState(text: string | undefined): CompareState {
   }
 }
 
-/** 가호 세트 비교 페이지: 가호 10칸을 속성별로 나눈 배치 여러 개의 배율을 나란히 비교한다. 화면 상태는 이 기기에 기억 */
+/** 가호 세트 비교 페이지: 가호 10칸을 속성별로 나눈 배치 여러 개의 배율을 나란히 비교하고, 가진 가호로 만들 수 있는 배치의 순위를 보여 준다. 화면 상태는 이 기기에 기억 */
 export default function FairySetComparePage() {
   const { t: translate } = useTranslation();
   const tables = useStatTables(OPTIMIZER_TABLES);
@@ -100,13 +130,32 @@ export default function FairySetComparePage() {
     })),
   );
   const autoSwap = useCalcStore((store) => autoSwapOn(store.values));
+  const hasOwned = !!calcValues[OWNED_FAIRY_GEAR_FIELD];
+  /** 가진 가호 정보가 없으면 모두 최고 등급으로만 비교한다 */
+  const basis = hasOwned ? state.basis : 'best';
+  // 내 가호는 추천 가호와 같게 그 대상의 프리셋 값으로 계산한다
+  const usedValues = useMemo(
+    () => (basis === 'mine' ? valuesForTarget(calcValues, UNIT_TARGETS[state.unit]) : calcValues),
+    [basis, calcValues, state.unit],
+  );
   const critical = useMemo(
     () =>
       tables.status === 'ready'
-        ? criticalStatsOf(calcValues, tables.data, UNIT_TARGETS[state.unit], damageInputsOf(autoSwap))
+        ? criticalStatsOf(usedValues, tables.data, UNIT_TARGETS[state.unit], damageInputsOf(autoSwap))
         : null,
-    [tables, calcValues, state.unit, autoSwap],
+    [tables, usedValues, state.unit, autoSwap],
   );
+  const mine = useMemo(() => {
+    if (tables.status !== 'ready' || !critical || basis !== 'mine') return null;
+    const gears = fairyGears(tables.data, parseOwnedFairyGear(usedValues[OWNED_FAIRY_GEAR_FIELD] ?? ''));
+    const equippedIds = parseEquippedFairyGear(usedValues[EQUIPPED_FAIRY_GEAR_FIELD]);
+    const ranking = rankFairyLayouts(tables.data, gears, equippedIds, state.unit, critical);
+    return {
+      ranking,
+      points: ownedSetPoints(gears),
+      equippedLog: ranking.find((layout) => layout.equipped)?.log ?? 0,
+    };
+  }, [tables, critical, basis, usedValues, state.unit]);
 
   if (tables.status === 'failed') return <Alert color="red">{translate('optimizer.loadFailed')}</Alert>;
   if (tables.status !== 'ready' || !critical)
@@ -120,10 +169,18 @@ export default function FairySetComparePage() {
     );
 
   const results = state.layouts.map((layout) => {
-    const sets = fairyLayoutSets(tables.data, layout.counts, state.unit, critical);
+    const sets = fairyLayoutSets(tables.data, layout.counts, state.unit, critical, mine?.points);
     return { sets, log: sets.reduce((sum, set) => sum + set.log, 0) };
   });
   const attributeName = (attribute: string) => translate(`optimizer.fairyGear.attributes.${attribute}`);
+  const totalOf = (layout: Layout) => ATTRIBUTES.reduce((sum, attribute) => sum + (layout.counts[attribute] ?? 0), 0);
+  /** 지금 장착의 몇 배인지. 1/10 보다 작으면 분수로 */
+  const equippedText = (diffLog: number) =>
+    Math.abs(diffLog) < SIM.SAME_LOG_TOLERANCE
+      ? translate('optimizer.fairyGear.compare.sameAsEquipped')
+      : translate('optimizer.fairyGear.compare.times', {
+          ratio: diffLog < FRACTION_BELOW_LOG ? `1/${ratioNumber(-diffLog)}` : ratioNumber(diffLog),
+        });
   /** 첫 배치와의 차이 (배지 시뮬레이션과 같은 글) */
   const versusText = (diffLog: number) =>
     Math.abs(diffLog) < SIM.SAME_LOG_TOLERANCE
@@ -145,6 +202,15 @@ export default function FairySetComparePage() {
         <Title order={4}>{translate('badgeSim.conditionTitle')}</Title>
         <ChoiceChips
           plain
+          label={translate('optimizer.fairyGear.compare.basis')}
+          value={basis}
+          disabled={!hasOwned}
+          options={BASES.map((value) => ({ value, label: translate(`optimizer.fairyGear.compare.bases.${value}`) }))}
+          onChange={(value) => update({ basis: BASES.find((candidate) => candidate === value) ?? state.basis })}
+        />
+        {!hasOwned && <Text size="sm">{translate('optimizer.fairyGear.noOwned')}</Text>}
+        <ChoiceChips
+          plain
           label={translate('optimizer.fairyGear.compare.unit')}
           value={state.unit}
           options={UNITS.map((value) => ({ value, label: translate(`optimizer.fairyGear.compare.units.${value}`) }))}
@@ -152,11 +218,22 @@ export default function FairySetComparePage() {
         />
       </Stack>
 
+      {mine && (
+        <Stack gap="xs">
+          <Title order={4}>{translate('optimizer.fairyGear.compare.rankTitle')}</Title>
+          <FairyRankTable ranking={mine.ranking} attributeName={attributeName} versusText={equippedText} />
+        </Stack>
+      )}
+
       <Stack gap="xs">
         <Title order={4}>{translate('badgeSim.layoutTitle')}</Title>
         <AutoGrid minItemWidth={SIM.LAYOUT_CARD_MIN_WIDTH}>
           {state.layouts.map((layout, index) => {
-            const total = ATTRIBUTES.reduce((sum, attribute) => sum + (layout.counts[attribute] ?? 0), 0);
+            const total = totalOf(layout);
+            /** 가진 것보다 많이 넣은 속성 */
+            const short = mine
+              ? ATTRIBUTES.filter((attribute) => (layout.counts[attribute] ?? 0) > mine.points[attribute].length)
+              : [];
             return (
               <Paper key={index} withBorder p="xs">
                 <Stack gap="xs">
@@ -206,6 +283,15 @@ export default function FairySetComparePage() {
                       max: SLOT_COUNT,
                     })}
                   </Text>
+                  {mine && short.length > 0 && (
+                    <Text size="sm" c="red">
+                      {translate('optimizer.fairyGear.compare.short', {
+                        list: short
+                          .map((attribute) => `${attributeName(attribute)} ${mine.points[attribute].length}`)
+                          .join(', '),
+                      })}
+                    </Text>
+                  )}
                   {/* 끼운 속성마다 단계별 효과 (접어 둠). 안 열린 단계는 흐리게 */}
                   <Accordion variant="contained" styles={COMPACT_ACCORDION_STYLES}>
                     <Accordion.Item value="effects">
@@ -304,7 +390,25 @@ export default function FairySetComparePage() {
                 {results.map(({ log }, index) => (
                   <Table.Td key={index}>
                     <Text size="sm" fw={700}>{`×${formatLog(log)}`}</Text>
-                    {index > 0 && <Text size="xs">{versusText(log - results[0].log)}</Text>}
+                    {/* 내 가호: 지금 장착과의 차이와 순위 (칸이 넘친 배치는 순위 없음). 모두 최고 등급: 첫 배치와의 차이 */}
+                    {mine ? (
+                      <>
+                        <Text size="xs">
+                          {Math.abs(log - mine.equippedLog) < SIM.SAME_LOG_TOLERANCE
+                            ? equippedText(0)
+                            : translate('optimizer.fairyGear.compare.versusEquipped', {
+                                text: equippedText(log - mine.equippedLog),
+                              })}
+                        </Text>
+                        {totalOf(state.layouts[index]) <= SLOT_COUNT && (
+                          <Text size="xs">
+                            {translate('optimizer.fairyGear.compare.rank', { rank: layoutRank(mine.ranking, log) })}
+                          </Text>
+                        )}
+                      </>
+                    ) : (
+                      index > 0 && <Text size="xs">{versusText(log - results[0].log)}</Text>
+                    )}
                   </Table.Td>
                 ))}
               </Table.Tr>

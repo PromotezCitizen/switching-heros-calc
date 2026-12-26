@@ -115,6 +115,13 @@ interface WikiTable {
   /** 머리줄 · 칸을 가운데 정렬 */
   center?: boolean;
 }
+/** 이보다 줄이 많은 표는 높이를 고정하고 표 안에서 스크롤한다 (px) */
+const LONG_TABLE_ROWS = 20;
+const LONG_TABLE_HEIGHT = 600;
+/** 긴 표의 스크롤바 폭 (px). 표 오른쪽 바깥 여백에 둔다 */
+const SCROLLBAR_SIZE = 10;
+/** 긴 표의 위 테두리: 스크롤해도 남도록 표 대신 붙어 있는 제목 칸에 그린다 */
+const STICKY_TOP_LINE: CSSProperties = { boxShadow: 'inset 0 1px 0 var(--table-border-color)' };
 const CELL_IMAGE_SIZE = 40;
 const HERO_ICON_SIZE = 28;
 
@@ -293,20 +300,28 @@ function TermTable({ table }: { table: WikiTable }) {
   const siblings = term ? [term, ...(term.sections ?? [])].flatMap((part) => part.tables ?? []) : [table];
   const { widths, minWidth, center } = wikiTableLayout(table, siblings, !wide);
   const align = center ? 'center' : undefined;
+  const long = table.rows.length > LONG_TABLE_ROWS;
   return (
     <Stack gap={4}>
       <Text size="xs" fw={700}>
         {table.title}
       </Text>
-      <Table.ScrollContainer minWidth={0}>
+      <Table.ScrollContainer
+        minWidth={0}
+        maxHeight={long ? LONG_TABLE_HEIGHT : undefined}
+        scrollAreaProps={{ scrollbarSize: SCROLLBAR_SIZE, offsetScrollbars: 'x' }}
+        mr={long ? -SCROLLBAR_SIZE : undefined}
+        pr={long ? SCROLLBAR_SIZE : undefined}
+      >
         <Table
           striped
+          stickyHeader={long}
           withTableBorder
           withColumnBorders
           fz="xs"
           layout="fixed"
           horizontalSpacing={wide ? CELL_PADDING.wide : CELL_PADDING.compact}
-          style={{ minWidth, wordBreak: 'keep-all' }}
+          style={{ minWidth, wordBreak: 'keep-all', borderTop: long ? 'none' : undefined }}
         >
           <colgroup>
             {table.columns.map((column, index) => (
@@ -316,7 +331,7 @@ function TermTable({ table }: { table: WikiTable }) {
           <Table.Thead>
             <Table.Tr>
               {table.columns.map((column) => (
-                <Table.Th key={column} ta={align}>
+                <Table.Th key={column} ta={align} style={long ? STICKY_TOP_LINE : undefined}>
                   {column}
                 </Table.Th>
               ))}

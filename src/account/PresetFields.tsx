@@ -155,7 +155,12 @@ export default function PresetFields() {
           <Text fw={600} size="sm" style={{ ...SLIDE_TAB_STYLE, alignSelf: 'center' }} mr="xs">
             {translate('account.preset.title')}
           </Text>
-          <Tooltip label={translate('account.preset.defaultHint')} withArrow position="bottom">
+          <Tooltip
+            label={translate('account.preset.defaultHint')}
+            withArrow
+            position="bottom"
+            style={{ whiteSpace: 'pre-line' }}
+          >
             <Tabs.Tab value={String(DEFAULT_PRESET_KEY)} style={{ ...SLIDE_TAB_STYLE, ...PRESET_TAB_STYLE }}>
               {translate('account.preset.default')}
             </Tabs.Tab>

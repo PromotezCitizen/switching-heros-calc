@@ -106,7 +106,7 @@ export default function FairyGearSection({ calcValues, tables, target, inputs, e
       <Title order={3} mb="sm">
         {translate('optimizer.fairyGear.title')}
       </Title>
-      <Text size="sm" mb="sm">
+      <Text size="sm" mb="sm" style={{ whiteSpace: 'pre-line' }}>
         {translate('optimizer.fairyGear.help')}
       </Text>
       {gears.length === 0 ? (

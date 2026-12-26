@@ -161,7 +161,9 @@ export default function UsbImportSection() {
           {translate('usb.rawExport.report')}
         </Button>
       </Group>
-      <Text size="xs">{translate('usb.rawExport.help')}</Text>
+      <Text size="xs" style={{ whiteSpace: 'pre-line' }}>
+        {translate('usb.rawExport.help')}
+      </Text>
       {step === 'connected' && <Text size="sm">{translate('usb.overwriteWarning')}</Text>}
       {step === 'connected' && missingKinds.length > 0 && (
         <Text c="red" size="sm">

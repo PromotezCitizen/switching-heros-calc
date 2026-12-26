@@ -113,7 +113,9 @@ export default function SummaryPanel({ values, setValue, tables }: TabPanelProps
           ]}
           onChange={(selected) => setValue(ENEMY_COUNT_FIELD, String(selected === 'on'))}
         />
-        <Text size="xs">{translate('calc.summary.enemyCount.help', { threshold: ENEMY_COUNT_THRESHOLD })}</Text>
+        <Text size="xs" style={{ whiteSpace: 'pre-line' }}>
+          {translate('calc.summary.enemyCount.help', { threshold: ENEMY_COUNT_THRESHOLD })}
+        </Text>
       </Stack>
       <Table.ScrollContainer minWidth={TABLE_MIN_WIDTH}>
         <Table verticalSpacing={4}>

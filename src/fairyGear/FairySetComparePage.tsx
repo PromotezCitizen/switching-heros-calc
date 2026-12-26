@@ -136,7 +136,9 @@ export default function FairySetComparePage() {
     <Stack mt="md" gap="lg">
       <Stack gap={4}>
         <Title order={3}>{translate('optimizer.fairyGear.compare.title')}</Title>
-        <Text size="sm">{translate('optimizer.fairyGear.compare.help')}</Text>
+        <Text size="sm" style={{ whiteSpace: 'pre-line' }}>
+          {translate('optimizer.fairyGear.compare.help')}
+        </Text>
       </Stack>
 
       <Stack gap="xs">

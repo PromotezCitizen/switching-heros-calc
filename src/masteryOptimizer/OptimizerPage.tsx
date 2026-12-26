@@ -254,6 +254,9 @@ export default function OptimizerPage() {
     recommendation.start({ values: masteryCalcValues, tables: tables.data, inputs: masteryInputs, withUnique });
   };
 
+  /** 특성 추천 한 번의 예상 시간 */
+  const oneMasteryTime = batchTimeText(batchMinutes('mastery', { mastery: 1, cards: 0 }, withUnique));
+
   const shownParts = snapshot?.result.parts.filter((part) => SHOWN_PART_KINDS.includes(part.kind)) ?? [];
 
   /** 위에 붙은 최적화 대상 칸과 바로 가기 대상 칸 */
@@ -331,8 +334,12 @@ export default function OptimizerPage() {
             disabled={locked}
           />
           {/* 유니크까지: 특성 추천 (버튼, 일괄 계산) 이 아티팩트 유니크 칸, 전승된 능력 칸도 함께 고른다 */}
-          <FlagField storeKey={WITH_UNIQUE_KEY} label={translate('optimizer.withUnique')} disabled={locked} />
-          <Text size="sm">{translate('optimizer.withUniqueHelp')}</Text>
+          <FlagField
+            storeKey={WITH_UNIQUE_KEY}
+            label={translate('optimizer.withUnique')}
+            hint={<span style={{ whiteSpace: 'pre-line' }}>{translate('optimizer.withUniqueHelp')}</span>}
+            disabled={locked}
+          />
           {locked && <Text size="sm">{translate('optimizer.lockedWhileRunning')}</Text>}
           {/* 유저 레벨은 계정 › 기본 정보에서 넣고 여기는 요약만. 맞는 적 수는 고정값 */}
           <Text size="sm">
@@ -471,8 +478,10 @@ export default function OptimizerPage() {
             <Title order={3} mb="sm">
               {translate('optimizer.recommendTitle')}
             </Title>
-            <Text size="sm" mb="sm">
-              {translate('optimizer.recommendHelp')}
+            <Text size="sm" mb="sm" style={{ whiteSpace: 'pre-line' }}>
+              {translate('optimizer.recommendHelp', {
+                time: translate(`optimizer.batch.time.${oneMasteryTime.key}`, oneMasteryTime.values),
+              })}
             </Text>
             {unsupportedSkills && (
               <Alert color="yellow" mb="sm">
@@ -649,7 +658,9 @@ export default function OptimizerPage() {
                 </Text>
                 <List size="sm" spacing={2}>
                   {snapshot.result.missing.map((code) => (
-                    <List.Item key={code}>{missingMessage(code)}</List.Item>
+                    <List.Item key={code} style={{ whiteSpace: 'pre-line' }}>
+                      {missingMessage(code)}
+                    </List.Item>
                   ))}
                 </List>
               </Stack>

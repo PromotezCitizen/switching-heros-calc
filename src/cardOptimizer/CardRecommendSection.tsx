@@ -26,6 +26,7 @@ import type { LockedMarkGroup, LockedMarkOption } from '@/cardOptimizer/lockedMa
 import { parseOwnedCards, valuesWithLoadout, type Loadout } from '@/cardOptimizer/loadout';
 import { useCardRecommendation, type CardRecommendationState } from '@/cardOptimizer/useCardRecommendation';
 import type { CardRecommendRequest } from '@/cardOptimizer/cardWorkerTypes';
+import { batchMinutes, batchTimeText } from '@/masteryOptimizer/batchTime';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { resultSlot } from '@/masteryOptimizer/storedResult';
 import { useCalcStore } from '@/store/useCalcStore';
@@ -37,6 +38,8 @@ import {
   type StoredCardResult,
 } from '@/cardOptimizer/cardResult';
 
+/** 카드 추천 한 번의 예상 시간 */
+const ONE_CARD_TIME = batchTimeText(batchMinutes('cards', { mastery: 0, cards: 1 }, false));
 /** 계산 중 덮개: 보여 줄 결과가 없을 때도 스피너가 보이는 최소 높이 (px) */
 const LOADING_MIN_HEIGHT = 120;
 /** 몬스터 카드 화면은 추천 결과를 보여 주기만 한다: 값을 바꾸는 입력은 무시 (늘 같은 함수여야 패널이 다시 그리지 않음) */
@@ -284,8 +287,10 @@ function CardRecommendSection({
       <Title order={3} mb="sm">
         {translate('optimizer.cards.title')}
       </Title>
-      <Text size="sm" mb="sm">
-        {translate('optimizer.cards.help')}
+      <Text size="sm" mb="sm" style={{ whiteSpace: 'pre-line' }}>
+        {translate('optimizer.cards.help', {
+          time: translate(`optimizer.batch.time.${ONE_CARD_TIME.key}`, ONE_CARD_TIME.values),
+        })}
       </Text>
       {owned.length === 0 ? (
         <Alert color="yellow">{translate('optimizer.cards.noOwned')}</Alert>

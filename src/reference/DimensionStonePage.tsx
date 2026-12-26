@@ -153,7 +153,7 @@ function LevelInput({ text, invalid }: { text: string; invalid: boolean }) {
   const setValues = useCalcStore((state) => state.setValues);
   return (
     <TextInput
-      size="xs"
+      size="sm"
       label={translate('dimStone.levelColumn')}
       description={translate('dimStone.levelHelp')}
       styles={{ input: { width: LEVEL_INPUT_WIDTH } }}

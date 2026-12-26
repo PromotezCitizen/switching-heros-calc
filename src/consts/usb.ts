@@ -8,6 +8,8 @@ export const USB_CONSTS = {
   ANDROID_USER_AGENT: /Android/i,
   IOS_USER_AGENT: /iPhone|iPad|iPod/i,
   IPAD_DESKTOP_PLATFORM: 'MacIntel',
+  /** 폰을 고른 뒤 폰이 답할 때까지 기다리는 시간 (밀리초) */
+  PHONE_ANSWER_MS: 30_000,
   /** 불러오기 창 USB 안내 단계 수 (번역 usb.steps.1 ~) */
   STEP_COUNT: 5,
   /** 분석용 원본 데이터 내려받기 (usb/saveImport/rawExport.ts) */

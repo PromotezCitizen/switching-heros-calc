@@ -4,10 +4,17 @@
  */
 import { Adb, AdbDaemonTransport } from '@yume-chan/adb';
 import AdbWebCredentialStore from '@yume-chan/adb-credential-web';
-import { AdbDaemonWebUsbDeviceManager } from '@yume-chan/adb-daemon-webusb';
+import { AdbDaemonWebUsbDeviceManager, type AdbDaemonWebUsbDevice } from '@yume-chan/adb-daemon-webusb';
 import { CONSTS } from '@/CONSTS';
 
-const { GAME_FILES_DIR, SAVE_FILE_PATTERN, ANDROID_USER_AGENT, IOS_USER_AGENT, IPAD_DESKTOP_PLATFORM } = CONSTS.usb;
+const {
+  GAME_FILES_DIR,
+  SAVE_FILE_PATTERN,
+  ANDROID_USER_AGENT,
+  IOS_USER_AGENT,
+  IPAD_DESKTOP_PLATFORM,
+  PHONE_ANSWER_MS,
+} = CONSTS.usb;
 
 /** ADB 인증키는 이 브라우저의 IndexedDB 에 남는다 (사이트 데이터를 지우면 휴대폰에서 다시 허용) */
 const credentialStore = new AdbWebCredentialStore();
@@ -30,15 +37,54 @@ export function saveImportAvailability(): SaveImportAvailability {
   return AdbDaemonWebUsbDeviceManager.BROWSER ? 'available' : 'unsupported';
 }
 
-/** 기기 선택 창 → 휴대폰의 "USB 디버깅 허용" 승인까지. 을 취소하면 undefined */
-export async function connectUsbAdb(): Promise<Adb | undefined> {
+/** 폰이 PHONE_ANSWER_MS 안에 답하지 않음 */
+export class PhoneNoAnswerError extends Error {}
+
+/** 폰의 답을 PHONE_ANSWER_MS 까지만 기다린다. 넘으면 PhoneNoAnswerError */
+async function waitForPhone<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new PhoneNoAnswerError()), PHONE_ANSWER_MS);
+  });
+  try {
+    return await Promise.race([answer, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 연결 단계: 기기 선택 창에서 고르기 → 휴대폰의 허용 기다리기 → 저장 파일 찾기 */
+export type ConnectStage = 'picking' | 'approving' | 'listing';
+
+export interface PhoneConnection {
+  adb: Adb;
+  files: SaveFileEntry[];
+}
+
+/**
+ * 기기 선택 창 → 휴대폰의 "USB 디버깅 허용" 승인 → 저장 파일 목록까지. 선택을 취소하면 undefined.
+ * 폰이 답하지 않거나 실패하면 USB 를 닫아 다시 연결할 수 있게 한다
+ */
+export async function connectPhone(onStage: (stage: ConnectStage) => void): Promise<PhoneConnection | undefined> {
   const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
   if (!manager) throw new Error('이 브라우저는 USB 연결을 지원하지 않아요. 크롬이나 엣지에서 열어 주세요');
+  onStage('picking');
   const device = await manager.requestDevice();
   if (!device) return undefined;
+  try {
+    onStage('approving');
+    const adb = await waitForPhone(openAdb(device));
+    onStage('listing');
+    return { adb, files: await waitForPhone(listSaveFiles(adb)) };
+  } catch (error) {
+    await device.raw.close().catch(() => undefined);
+    throw error;
+  }
+}
+
+async function openAdb(device: AdbDaemonWebUsbDevice): Promise<Adb> {
   const connection = await device.connect();
-  const transport = await AdbDaemonTransport.authenticate({ serial: device.serial, connection, credentialStore });
-  return new Adb(transport);
+  return new Adb(await AdbDaemonTransport.authenticate({ serial: device.serial, connection, credentialStore }));
 }
 
 export interface SaveFileEntry {
@@ -47,7 +93,7 @@ export interface SaveFileEntry {
 }
 
 /** 게임 저장 폴더의 data_a_*.json 목록 (이름순) */
-export async function listSaveFiles(adb: Adb): Promise<SaveFileEntry[]> {
+async function listSaveFiles(adb: Adb): Promise<SaveFileEntry[]> {
   const sync = await adb.sync();
   try {
     const entries = await sync.readdir(GAME_FILES_DIR);

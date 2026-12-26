@@ -14,10 +14,17 @@ import SaveImportNotes from '@/usb/SaveImportNotes';
 import { importSaveFiles, missingSaveKinds, replaceImportedValues, saveFileFor } from '@/usb/saveImport/readSaveFiles';
 import { SAVE_FILE_KINDS, type SaveFileKind } from '@/usb/saveImport/importSave';
 import { downloadRawExport, rawExportFileName, rawExportOf } from '@/usb/saveImport/rawExport';
-import { connectUsbAdb, listSaveFiles, readSaveFile, saveImportAvailability, type SaveFileEntry } from '@/usb/usbAdb';
+import {
+  connectPhone,
+  PhoneNoAnswerError,
+  readSaveFile,
+  saveImportAvailability,
+  type SaveFileEntry,
+} from '@/usb/usbAdb';
 import { importRecordValues } from '@/load/importRecord';
 
-const { SAVE_IMPORT_TABLES, STEP_COUNT } = CONSTS.usb;
+const { SAVE_IMPORT_TABLES, STEP_COUNT, PHONE_ANSWER_MS } = CONSTS.usb;
+const MS_PER_SECOND = 1000;
 /** 안내 단계 번호 1 ~ STEP_COUNT (번역 usb.steps.<번호>) */
 const USB_STEP_NUMBERS = Array.from({ length: STEP_COUNT }, (_, index) => index + 1);
 
@@ -48,21 +55,24 @@ export default function UsbImportSection() {
   const onConnect = async () => {
     setStep('connecting');
     setNotes([]);
-    setMessage(translate('usb.waiting'));
     try {
-      const connected = await connectUsbAdb();
+      const connected = await connectPhone((stage) => setMessage(translate(`usb.stages.${stage}`)));
       if (!connected) {
         setStep('idle');
         setMessage(translate('usb.cancelled'));
         return;
       }
-      setAdb(connected);
-      setFiles(await listSaveFiles(connected));
+      setAdb(connected.adb);
+      setFiles(connected.files);
       setStep('connected');
-      setMessage(translate('usb.connected', { serial: connected.serial }));
+      setMessage(translate('usb.connected', { serial: connected.adb.serial }));
     } catch (error) {
       setStep('idle');
-      setMessage(translate('usb.failed', { error: String(error) }));
+      setMessage(
+        error instanceof PhoneNoAnswerError
+          ? translate('usb.noAnswer', { seconds: PHONE_ANSWER_MS / MS_PER_SECOND })
+          : translate('usb.failed', { error: String(error) }),
+      );
     }
   };
 
@@ -170,7 +180,11 @@ export default function UsbImportSection() {
           {translate('usb.missingFile', { count: missingKinds.length })}
         </Text>
       )}
-      {message && <Text size="sm">{message}</Text>}
+      {message && (
+        <Text size="sm" style={{ whiteSpace: 'pre-line' }}>
+          {message}
+        </Text>
+      )}
       <SaveImportNotes notes={notes} />
       <Text size="xs">{translate('usb.privacy')}</Text>
       <Text size="xs">{translate('usb.troubleshoot')}</Text>

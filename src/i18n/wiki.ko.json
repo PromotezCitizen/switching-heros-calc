@@ -1252,7 +1252,7 @@
           "inGame": "펫 메뉴 › 펫 지역 탐험 탭의 \"기운 구매\" 버튼.",
           "inCalc": null,
           "calcLink": null,
-          "unlock": "펫 지역 탐험: SSS 등급 펫 1마리 보유",
+          "unlock": "펫 지역 탐험: SSS 등급 2성 펫 1마리 보유",
           "tables": [
             {
               "title": "기운 가격 (서로 다른 서브 옵션 2개)",
@@ -1354,7 +1354,7 @@
         "group": "pet",
         "panel": "pet"
       },
-      "unlock": "펫 소환: 스테이지 1800 도달\n펫 탭: 스테이지 1800 도달\n펫 지역 탐험: SSS 등급 펫 1마리 보유",
+      "unlock": "펫 소환: 스테이지 1800 도달\n펫 탭: 스테이지 1800 도달\n펫 지역 탐험: SSS 등급 2성 펫 1마리 보유",
       "image": "Atlas_Pet/Pet_thum_1",
       "related": ["펫 지역 탐험", "모험 던전"],
       "shots": [
@@ -1722,7 +1722,7 @@
         "group": "pet",
         "panel": "pet"
       },
-      "unlock": "펫 지역 탐험: SSS 등급 펫 1마리 보유",
+      "unlock": "펫 지역 탐험: SSS 등급 2성 펫 1마리 보유",
       "image": "Atlas_temp/DicePetRegion",
       "tables": [
         {

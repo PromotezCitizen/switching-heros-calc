@@ -301,7 +301,7 @@ export function importSave(files: SaveFiles, tables: StatTables, withPresets = t
         importSave({ ...files, Default: { ...files.Default, presetKey: preset } }, tables, false),
       );
       if (other) overrides[preset] = presetDiff(values, other.values);
-      else notes.push(`${preset + 1}번 프리셋을 읽지 못해서, 그 프리셋을 쓰는 콘텐츠는 지금 프리셋으로 계산해요`);
+      else notes.push(`${preset + 1}번 프리셋을 읽지 못해서, 그 프리셋을 사용하는 콘텐츠는 지금 프리셋으로 계산해요`);
     }
     if (contentPresets) values[CONTENT_PRESETS_FIELD] = JSON.stringify(contentPresets);
     if (presetNames) values[PRESET_NAMES_FIELD] = JSON.stringify(presetNames);

@@ -21,13 +21,13 @@ import {
   traitNoOfStat,
 } from '@/calc/sources/masteryRuneBuff/mastery';
 import type { SourceLabel } from '@/calc/sources/masteryRuneBuff/sourceLabel';
-import { cardKillSpeedLines } from '@/calc/sources/heroWeaponCardPet/card';
+import { cardCriticalRateLines, cardKillSpeedLines } from '@/calc/sources/heroWeaponCardPet/card';
 import { weaponTranscendSpeedLines } from '@/calc/sources/masteryRuneBuff/weaponTranscend';
 import { summaryTarget } from '@/calc/sources/summary/summary';
 
 const { STATS, BATTLE, DOUBLE_ATTACK_THRESHOLD } = CONSTS.masteryRuneBuff;
 const PERCENT_DIVISOR = CONSTS.common.PERCENT_DIVISOR;
-const { MY_HP_LOW_FIELD } = CONSTS.dpm;
+const { DAMAGE_TARGET_FIELD, MY_HP_LOW_FIELD } = CONSTS.dpm;
 
 /** 복리 중첩 % = ((1 + 값 / 100) ^ 중첩 − 1) × 100. 예: 값 10, 10중첩 → 159.37 */
 export function compoundPercent(value: number, stacks: number = BATTLE.COMPOUND_STACKS): number {
@@ -113,6 +113,7 @@ export function chancesWithBattleState(
   const battleLines = [
     ...battleStatLines(values, masteryTable, sourceLabel),
     ...cardKillSpeedLines(otherLines, sourceLabel, summaryTarget(values)),
+    ...cardCriticalRateLines(otherLines, sourceLabel, summaryTarget(values), values[DAMAGE_TARGET_FIELD]),
     ...onAttackBuffLines(otherLines, summaryTarget(values), sourceLabel),
     ...weaponTranscendSpeedLines(values, tables, sourceLabel),
   ];

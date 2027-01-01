@@ -134,6 +134,8 @@
     "gradeExpanded": "{{source}} ({{grade}} 등급 이상 {{count}}장만큼)",
     "killStacks": "카드: 적을 처치할 때마다 오르는 효과 {{stacks}}중첩 (최대)",
     "killSpeedStacks": "카드: 적을 처치할 때마다 오르는 공격속도 {{stacks}}중첩 (최대)",
+    "killCriticalRateStacks": "카드: 적을 처치할 때마다 오르는 치명타 확률 {{stacks}}중첩 (최대)",
+    "bossTimeCriticalRate": "카드: 스테이지 보스전 남은 시간 50% 이하일 때 치명타 확률",
     "useSkillStacks": "카드: 스킬을 사용할 때마다 오르는 효과 {{stacks}}중첩 (최대)",
     "buffAttackStacks": "카드: 버프 스킬을 사용할 때마다 오르는 효과 {{stacks}}중첩 (최대)"
   },

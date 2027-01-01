@@ -56,6 +56,8 @@ export const HERO_WEAPON_CARD_PET_CONSTS = {
       '4': '_per_allSkillDamage',
       // 에이카 1021 ★15 "모든 공격은 보스에게 400% 추가 피해" (표에서 30006 은 1021 에만 있음, battle-missing-effects-2026-11-01.md 2-2절 확정)
       '30006': '_per_BossMonsterDamage',
+      // 린 1001 ★15 "모든 공격은 히어로 몬스터에게 300% 추가 피해" (10006 은 1001 에만 있음, 스탯 0x39)
+      '10006': '_per_HeroMonsterDamage',
     } as Record<string, string>,
     /** 무기 누적 능력치 = 전용 무기 초월 미션 보상 (서버 표 ContentMission 의 missionType WeaponChar_Trans 중 공격력 보상 줄) */
     TRANSCEND_MISSION: {
@@ -128,7 +130,7 @@ export const HERO_WEAPON_CARD_PET_CONSTS = {
     } as Record<string, string>,
     /**
      * 스탯 꼬리말: 전투 조건 효과 — 합산에서 뺌 (처치 중첩 `_per_attackDamage_Kill` 은 KILL_STAT, 처치 공격속도 `attackSpeed_Kill` 은 KILL_ATTACK_SPEED_STAT 으로 따로 합산).
-     * 그 밖의 조건 이름 (_MonsterCntShort·_BossTimeShort·_NearSingleEnemy·_StageBoss, criticalRate_Kill)
+     * 그 밖의 조건 이름 (_MonsterCntShort·_NearSingleEnemy·_StageBoss)
      * 은 기계어 정리 문서에 식이 없어 읽지 않은 코드로 남김 (합산에서 뺀 채).
      * _HeroSwap 은 교체 켜짐 비율로 (countExpandedLines), 공격력 · 스킬 데미지의 _MyHp70Long 은 MY_HP_70_STATS 로 바꿔 합산한다
      */
@@ -144,6 +146,9 @@ export const HERO_WEAPON_CARD_PET_CONSTS = {
      * 값 합 × KILL_MAX_STACKS 를 공격속도 % 에 (최대 상태). 처치 중첩과 같은 대상 (KILL_STACK_TARGET) 에서만
      */
     KILL_ATTACK_SPEED_STAT: 'attackSpeed_Kill',
+    /** 카드 30번 처치 치명타 확률 (3초, 최대 5중첩): 처치 공격속도와 같은 방식 */
+    KILL_CRITICAL_RATE_STAT: 'criticalRate_Kill',
+    CRITICAL_RATE_STAT: 'criticalRate',
     ATTACK_SPEED_STAT: 'attackSpeed',
     /**
      * 처치 중첩이 쌓이는 공격 대상: 일반 몬스터뿐이다 (계속 잡으며 나아감).

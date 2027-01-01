@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Line } from '@/calc/combine';
-import { cardKillSpeedLines, cardStackLines } from '@/calc/sources/heroWeaponCardPet/card';
+import { cardCriticalRateLines, cardKillSpeedLines, cardStackLines } from '@/calc/sources/heroWeaponCardPet/card';
 
 const label = (key: string, params?: Record<string, unknown>) => `${key}${params ? JSON.stringify(params) : ''}`;
 
@@ -52,5 +52,20 @@ describe('카드 처치 공격속도 (적 처치 시 3초간 공격속도, 최�
   it('보스 대상이거나 값이 없으면 줄이 없다', () => {
     expect(cardKillSpeedLines(speed, label, 'boss')).toEqual([]);
     expect(cardKillSpeedLines([{ source: '카드', stat: 'attackSpeed', value: 10 }], label)).toEqual([]);
+  });
+});
+
+describe('카드 전투 조건 치명타 확률: 처치 5중첩은 일반 몬스터, 남은 시간 50% 이하는 스테이지 보스만', () => {
+  const lines: Line[] = [
+    { source: '카드 30번', stat: 'criticalRate_Kill', value: 40 },
+    { source: '카드 28번', stat: 'criticalRate_BossTimeShort', value: 200 },
+  ];
+
+  it('일반 몬스터는 40 × 5 = 200, 스테이지 보스는 200, 다른 보스는 없다', () => {
+    const rate = (target: string, damageTarget: string) =>
+      cardCriticalRateLines(lines, label, target, damageTarget).map((line) => [line.stat, line.value]);
+    expect(rate('normal', 'stage')).toEqual([['criticalRate', 200]]);
+    expect(rate('boss', 'stageBoss')).toEqual([['criticalRate', 200]]);
+    expect(rate('boss', 'guildRaid')).toEqual([]);
   });
 });

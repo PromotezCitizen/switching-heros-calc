@@ -18,7 +18,6 @@ import type { CalcValues } from '@/calc/types';
 import type { StatTables } from '@/data/statTables';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { buildStartAllocation } from '@/masteryOptimizer/startAllocation';
-import { isUnlocked, validateAllocation } from '@/masteryOptimizer/rules';
 import { traitPolicyFor, type TraitPolicy } from '@/masteryOptimizer/traitPolicy';
 import type { DamageTarget } from '@/dpm/targetDamage';
 import {
@@ -79,7 +78,7 @@ function searchRecommendation(
   { onBase, onProgress }: RunCallbacks,
 ): Recommendation {
   const basePolicy = formationPolicyFor(noCardValues, traits, tables, inputs.target);
-  // 지금 프리셋은 비교 기준이자 두 번째 출발점이다
+  // 지금 프리셋은 비교 기준이다
   const current = allocationFromValues(noCardValues, traits);
   // 최대로 찍어도 100% 에 닿지 않는 확률의 특성은 먼저 찍지 않는다 (예: 매직 가드 50%). 계정 배분 위에 확률 특성만 최대로 올려 잰다
   const chanceFirst = basePolicy.chanceFirst ?? new Set<string>();
@@ -154,20 +153,5 @@ function searchRecommendation(
     }
     return result;
   };
-  const fromEmpty = search(start.allocation, start.evaluations);
-  // 지금 배분에서도 한 번 더 찾는다 (고정 특성은 최대로 채워서). 규칙에 맞지 않으면 건너뛴다
-  let result = fromEmpty;
-  const seeded = { ...current };
-  for (const trait of traits) {
-    if (policy.fixed.has(trait.rNo) && isUnlocked(traits, trait, seeded, inputs.userLevel))
-      seeded[trait.rNo] = trait.maxLevel;
-  }
-  if (!fromEmpty.stopped && validateAllocation(traits, seeded, inputs.userLevel, totalPoints).length === 0) {
-    const fromCurrent = search(seeded, fromEmpty.evaluations);
-    result =
-      fromCurrent.efficiency > fromEmpty.efficiency
-        ? { ...fromCurrent, baseEfficiency }
-        : { ...fromEmpty, evaluations: fromCurrent.evaluations, stopped: fromCurrent.stopped };
-  }
-  return result;
+  return search(start.allocation, start.evaluations);
 }

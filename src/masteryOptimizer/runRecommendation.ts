@@ -6,12 +6,12 @@ import { comboFamilyOf } from '@/masteryOptimizer/comboFamily';
 import {
   allocationFromValues,
   chanceNameOfTrait,
-  evaluateOneCastEach,
   makeChanceGuard,
   makeJumpLevels,
   unreachableChanceTraits,
 } from '@/masteryOptimizer/evaluate';
 import { CONSTS } from '@/CONSTS';
+import { createFastEvaluator } from '@/masteryOptimizer/fastEvaluate';
 import { cheaperAllocation, recommendAllocation, type Recommendation } from '@/masteryOptimizer/recommend';
 import type { RecommendProgress } from '@/masteryOptimizer/recommend';
 import type { CalcValues } from '@/calc/types';
@@ -58,14 +58,26 @@ export function runMasteryRecommendation(
   values: CalcValues,
   tables: StatTables,
   inputs: OptimizerInputs,
-  { onBase, onProgress }: RunCallbacks = {},
+  callbacks: RunCallbacks = {},
 ): Recommendation {
   const traits = masteryTraits(tables.Mastery);
   // 몬스터 카드는 끼지 않은 것으로 계산하고 (카드와 특성은 따로 추천한다), 카드에 붙인 배지 수만 센다
   const noCardValues = valuesWithoutCards(values, tables);
-  // 비교 값은 공격마다 한 번씩 대미지 합 (쿨타임 · 시간은 보지 않음), 고정 · 무시 규칙은 대상 종류를 따른다
-  const evaluate = (allocation: Record<string, number>) =>
-    evaluateOneCastEach(noCardValues, traits, tables, allocation, inputs.target, inputs.damage);
+  // 비교 값은 공격마다 한 번씩 대미지 합 (쿨타임 · 시간은 보지 않음). 같은 배분은 한 번만 계산한다
+  const fast = createFastEvaluator(noCardValues, traits, tables, inputs.target, inputs.damage);
+  // 확률 계산 (확률 바닥, 계단 이동) 도 같은 탭 줄 캐시 안에서 돌린다
+  return fast.run(() => searchRecommendation(fast.evaluate, noCardValues, traits, tables, inputs, callbacks));
+}
+
+/** 빈 배분 출발과 지금 배분 출발을 모두 탐색한다. 고정 · 무시 규칙은 대상 종류를 따른다 */
+function searchRecommendation(
+  evaluate: (allocation: Record<string, number>) => number,
+  noCardValues: CalcValues,
+  traits: MasteryTrait[],
+  tables: StatTables,
+  inputs: OptimizerInputs,
+  { onBase, onProgress }: RunCallbacks,
+): Recommendation {
   const basePolicy = formationPolicyFor(noCardValues, traits, tables, inputs.target);
   // 지금 프리셋은 비교 기준이자 두 번째 출발점이다
   const current = allocationFromValues(noCardValues, traits);

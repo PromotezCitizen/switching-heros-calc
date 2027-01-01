@@ -6,6 +6,7 @@
  * 비교 기준은 지금 계정 그대로 (지금 칸 값, 지금 특성 배분, 카드는 비움) 의 효율
  */
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
+import { createTabLineCache } from '@/calc/tabLineCache';
 import type { CalcValues } from '@/calc/types';
 import { valuesWithoutCards } from '@/cardOptimizer/loadout';
 import type { StatTables } from '@/data/statTables';
@@ -72,7 +73,17 @@ export function runUniqueRecommendation(
   values: CalcValues,
   tables: StatTables,
   inputs: OptimizerInputs,
-  { onProgress, finalCandidates = FINAL_CANDIDATES, maxScreenEvaluations, skipTraits = false }: UniqueRunOptions = {},
+  options: UniqueRunOptions = {},
+): UniqueRecommendation {
+  // 배치 선별의 평가도 탭 줄 캐시 안에서 돌린다 (평가 한 번 안에서 같은 탭 줄을 다시 만들지 않는다)
+  return createTabLineCache(tables).run(() => searchUniqueRecommendation(values, tables, inputs, options));
+}
+
+function searchUniqueRecommendation(
+  values: CalcValues,
+  tables: StatTables,
+  inputs: OptimizerInputs,
+  { onProgress, finalCandidates = FINAL_CANDIDATES, maxScreenEvaluations, skipTraits = false }: UniqueRunOptions,
 ): UniqueRecommendation {
   const resources = uniqueResources(values, tables);
   if (!resources) throw new Error(NO_ARTIFACT_ITEMS);

@@ -245,6 +245,9 @@ describe('탭 목록', () => {
           'Awaken',
           'SkillRune',
           'Option',
+          'CharSkill',
+          'ChangeSkill',
+          'CharacterAwaken',
         ],
       ],
     ]);
@@ -264,6 +267,9 @@ describe('탭 목록', () => {
       'Awaken',
       'SkillRune',
       'Option',
+      'CharSkill',
+      'ChangeSkill',
+      'CharacterAwaken',
       'Relic',
     ]);
   });

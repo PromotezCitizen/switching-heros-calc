@@ -22,6 +22,7 @@ import {
 } from '@/calc/sources/masteryRuneBuff/mastery';
 import type { SourceLabel } from '@/calc/sources/masteryRuneBuff/sourceLabel';
 import { cardKillSpeedLines } from '@/calc/sources/heroWeaponCardPet/card';
+import { weaponTranscendSpeedLines } from '@/calc/sources/masteryRuneBuff/weaponTranscend';
 import { summaryTarget } from '@/calc/sources/summary/summary';
 
 const { STATS, BATTLE, DOUBLE_ATTACK_THRESHOLD } = CONSTS.masteryRuneBuff;
@@ -108,11 +109,12 @@ export function chancesWithBattleState(
   masteryTable: RawTable,
   sourceLabel: SourceLabel,
 ): { chances: Chances; battleLines: Line[] } {
-  // 카드의 처치 공격속도, 공격 시 치명타 확률과 공격속도도 연타, 슈퍼 치명타 확률에 들어가므로 여기서 같이 넣는다
+  // 카드의 처치 공격속도, 공격 시 치명타 확률과 공격속도, 전용 무기 공격속도도 연타, 슈퍼 치명타 확률에 들어가므로 여기서 같이 넣는다
   const battleLines = [
     ...battleStatLines(values, masteryTable, sourceLabel),
     ...cardKillSpeedLines(otherLines, sourceLabel, summaryTarget(values)),
     ...onAttackBuffLines(otherLines, summaryTarget(values), sourceLabel),
+    ...weaponTranscendSpeedLines(values, tables, sourceLabel),
   ];
   return { chances: chancesFromLines([...otherLines, ...battleLines], values, tables), battleLines };
 }

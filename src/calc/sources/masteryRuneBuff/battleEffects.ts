@@ -29,12 +29,12 @@ const PERCENT = 100;
 const BOSS_TARGET = 'boss';
 
 /** 교체 켜짐 비율 (0 ~ 1). 칸이 없거나 0 이면 교체 없음 */
-function swapUptime(values: CalcValues): number {
+export function swapUptime(values: CalcValues): number {
   return Math.min(Math.max(Number(values[SWAP_UPTIME_FIELD]) || 0, 0), PERCENT) / PERCENT;
 }
 
 /** 필드에 서 있는 한 번 (교체 간격) 중 지속시간이 덮는 비율 (교체 간격을 모르면 1) */
-function stintShare(tables: StatTables, seconds: number): number {
+export function stintShare(tables: StatTables, seconds: number): number {
   const stint = swapCycle(tables)?.fullSeconds;
   return stint && stint > 0 ? Math.min(seconds / stint, 1) : 1;
 }
@@ -226,10 +226,9 @@ export function magicGuardLines(
   return lines;
 }
 
-function transcendRow(tables: StatTables, statType: string) {
-  return rowsOf(tables, 'WeaponTranscend').find(
-    (row) => row.weaponType === EXCLUSIVE_BATTLE.WEAPON_ID && row.statType === statType,
-  );
+function transcendRow(tables: StatTables, weaponId: string, statType: string) {
+  if (!tables.WeaponTranscend) return undefined;
+  return rowsOf(tables, 'WeaponTranscend').find((row) => row.weaponType === weaponId && row.statType === statType);
 }
 
 /** 에이카 전용 무기 ★12 · ★1 전투 줄 (1슬롯 = 필드 히어로가 에이카 무기를 꼈을 때) */
@@ -239,7 +238,7 @@ export function exclusiveBattleLines(values: CalcValues, tables: StatTables, sou
   if (!(star > 0) || !(uptime > 0)) return [];
   const lines: Line[] = [];
   // ★12: 보스 대상일 때 공격력 % (교체 스킬이 맞히는 동안, 필드에 있는 동안으로 봄)
-  const bossHit = transcendRow(tables, EXCLUSIVE_BATTLE.BOSS_HIT_STAT_TYPE);
+  const bossHit = transcendRow(tables, EXCLUSIVE_BATTLE.WEAPON_ID, EXCLUSIVE_BATTLE.BOSS_HIT_STAT_TYPE);
   if (star >= EXCLUSIVE_BATTLE.BOSS_HIT_STAR && bossHit && summaryTarget(values) === BOSS_TARGET) {
     lines.push({
       source: sourceLabel('calc.buff.battle.exclusiveBossHitSource', { star: EXCLUSIVE_BATTLE.BOSS_HIT_STAR }),
@@ -248,7 +247,7 @@ export function exclusiveBattleLines(values: CalcValues, tables: StatTables, sou
     });
   }
   // ★1: 받는 피해 % (val3) 를 val2 초 — 체력이 유한한 보스 대상 (스테이지 보스 · 속성 던전 보스) 만
-  const taken = transcendRow(tables, EXCLUSIVE_BATTLE.TAKEN_DAMAGE_STAT_TYPE);
+  const taken = transcendRow(tables, EXCLUSIVE_BATTLE.WEAPON_ID, EXCLUSIVE_BATTLE.TAKEN_DAMAGE_STAT_TYPE);
   if (
     star >= EXCLUSIVE_BATTLE.TAKEN_DAMAGE_STAR &&
     taken &&

@@ -3,6 +3,7 @@
  * (stat-calc-core.js weaponEffect, stat-calc.html weaponTranscendLines / calcTabGroups 의 전용 무기 묶음) → 효과 줄
  */
 import { CONSTS } from '@/CONSTS';
+import { TRANSCEND_ALWAYS } from '@/consts/weaponTranscend';
 import type { StatTables, TableRow } from '@/data/statTables';
 import type { Line } from '@/calc/combine';
 import type { CalcValues } from '@/calc/types';
@@ -236,7 +237,7 @@ export function equipWeaponRelicMultiplier(values: CalcValues, tables: StatTable
     }, 1);
 }
 
-/** 전용 무기 장착 효과 + 초월 공통 효과 (고른 ★ 이하, statType 1~4 만). 장착 효과는 유물 배수 (equipWeaponRelicMultiplier) 를 곱한 값 */
+/** 전용 무기 장착 효과 + 초월 공통 효과, 늘 켜진 고유 효과 (고른 ★ 이하). 장착 효과는 유물 배수 (equipWeaponRelicMultiplier) 를 곱한 값 */
 export function exclusiveWeaponLines(values: CalcValues, tables: StatTables, label: SourceLabel): Line[] {
   const lines: Line[] = [];
   const weaponRows = rowsOf(tables, 'WeaponChar');
@@ -257,10 +258,13 @@ export function exclusiveWeaponLines(values: CalcValues, tables: StatTables, lab
   if (!usesExclusiveWeapon(values, tables)) return lines;
   const star = Number(exclusiveStarOfHero(values, tables)) || 0;
   for (const row of rowsOf(tables, 'WeaponTranscend')) {
+    if (row.weaponType !== weaponRow.weaponId || Number(row.star) > star) continue;
+    const source = label('calc.weapon.sources.transcend', { star: row.star });
     const stat = TRANSCEND_STATS[row.statType];
-    if (row.weaponType === weaponRow.weaponId && Number(row.star) <= star && stat) {
-      lines.push({ source: label('calc.weapon.sources.transcend', { star: row.star }), stat, value: Number(row.val1) });
-    }
+    if (stat) lines.push({ source, stat, value: Number(row.val1) });
+    const always = TRANSCEND_ALWAYS[row.statType];
+    if (always)
+      lines.push({ source, stat: always.STAT, value: Number(row[always.VALUE]) * (always.PER_STAR ? star : 1) });
   }
   return lines;
 }

@@ -4,9 +4,10 @@
  * 판정 구조 근거 (조사 문서 claude-docs/react-port):
  *   skill-gaps-2026-11-05.md 1절 (티르 · 에이카), hero-skills-swordsman / fighter / archer / mage-2026-11-05.md.
  * targets = 한 판정에 맞는 적 수 (계산기의 "스킬 한 번에 맞는 적 수", 보스 · 히어로 대상은 1). "모든 적" · 반지름 판정은 targets 로 본다.
- * 무기 초월 ★ 효과 (횟수 · 지속 늘림) 는 넣지 않았다. 조사가 "추정" 인 몫은 estimates 에 표시한다.
+ * 전용 무기 초월 ★ 의 횟수, 지속 효과는 열린 초월 행 (transcendRows) 으로 넣는다. 조사가 "추정" 인 몫은 estimates 에 표시한다.
  */
 import { CONSTS } from '@/CONSTS';
+import { TRANSCEND_SWAP_HITS, TRANSCEND_SWAP_ROWS } from '@/consts/weaponTranscend';
 import type { TableRow } from '@/data/statTables';
 
 const { CHANGE_SKILL } = CONSTS.dpm;
@@ -178,8 +179,51 @@ rule(['1319', '1320', '1321'], (row, targets) => found(values(row)[0] * targets)
 // 레비카: 폭발 int(value1) 번, 사실상 모든 적
 rule(['1322', '1323', '1324'], (row, targets) => found(Math.floor(values(row)[0]) * targets));
 
-export function changeSkillHits(row: TableRow | undefined, targets: number): ChangeSkillHits {
+/** 열린 초월 행이 늘린 횟수, 지속, 간격을 넣은 교체 스킬 행 */
+function rowWithTranscend(row: TableRow, transcendRows: ReadonlyMap<string, TableRow>): TableRow {
+  let changed = row;
+  for (const [statType, transcend] of transcendRows) {
+    const change = TRANSCEND_SWAP_ROWS[statType];
+    if (!change) continue;
+    const before = Number(changed[change.COLUMN]) || 0;
+    const value = Number(transcend[change.VALUE]) || 0;
+    const after =
+      change.OPERATION === 'times' ? before * value : change.OPERATION === 'add' ? before + value : before - value;
+    changed = { ...changed, [change.COLUMN]: String(Math.max(after, change.MIN ?? after)) };
+  }
+  return changed;
+}
+
+/** 열린 초월 행이 바꾼 적중 수 */
+function hitsWithTranscend(hits: number, targets: number, transcendRows: ReadonlyMap<string, TableRow>): number {
+  let total = hits;
+  for (const [statType, transcend] of transcendRows) {
+    const change = TRANSCEND_SWAP_HITS[statType];
+    if (!change) continue;
+    const value = Number(transcend[change.VALUE]) || 0;
+    if (change.OPERATION === 'repeat') total *= 1 + value;
+    else if (change.OPERATION === 'add') total += value * targets;
+    else if (change.OPERATION === 'arrow') total += (value - 1) * targets;
+    else {
+      // 빔 한 줄기의 k 번째 판정은 (1 + 값 / 100)^k 배: 판정 수 대신 그 합을 쓴다
+      const step = value / CONSTS.dpm.PERCENT_DIVISOR;
+      const beam = CHANGE_SKILL.MARI_BEAM_HITS;
+      if (step > 0) total *= (Math.pow(1 + step, beam) - 1) / step / beam;
+    }
+  }
+  return total;
+}
+
+const NO_TRANSCEND: ReadonlyMap<string, TableRow> = new Map();
+
+export function changeSkillHits(
+  row: TableRow | undefined,
+  targets: number,
+  transcendRows: ReadonlyMap<string, TableRow> = NO_TRANSCEND,
+): ChangeSkillHits {
   if (!row) return UNSUPPORTED;
   const hitRule = RULES[row.skillId];
-  return hitRule ? hitRule(row, targets) : UNSUPPORTED;
+  if (!hitRule) return UNSUPPORTED;
+  const result = hitRule(rowWithTranscend(row, transcendRows), targets);
+  return { ...result, hits: hitsWithTranscend(result.hits, targets, transcendRows) };
 }

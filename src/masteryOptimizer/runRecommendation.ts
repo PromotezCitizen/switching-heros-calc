@@ -5,19 +5,18 @@ import { comboFamilyOf } from '@/masteryOptimizer/comboFamily';
 import {
   allocationFromValues,
   chanceNameOfTrait,
-  evaluateOneCastEach,
   makeChanceGuard,
   makeJumpLevels,
   unreachableChanceTraits,
 } from '@/masteryOptimizer/evaluate';
 import { CONSTS } from '@/CONSTS';
+import { createFastEvaluator } from '@/masteryOptimizer/fastEvaluate';
 import { cheaperAllocation, recommendAllocation, type Recommendation } from '@/masteryOptimizer/recommend';
 import type { RecommendProgress } from '@/masteryOptimizer/recommend';
 import type { CalcValues } from '@/calc/types';
 import type { StatTables } from '@/data/statTables';
 import type { OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { buildStartAllocation } from '@/masteryOptimizer/startAllocation';
-import { isUnlocked, validateAllocation } from '@/masteryOptimizer/rules';
 import { traitPolicyFor, type TraitPolicy } from '@/masteryOptimizer/traitPolicy';
 import type { DamageTarget } from '@/dpm/targetDamage';
 import {
@@ -57,15 +56,27 @@ export function runMasteryRecommendation(
   values: CalcValues,
   tables: StatTables,
   inputs: OptimizerInputs,
-  { onBase, onProgress }: RunCallbacks = {},
+  callbacks: RunCallbacks = {},
 ): Recommendation {
   const traits = masteryTraits(tables.Mastery);
   // 몬스터 카드는 지금 끼고 있는 그대로 (유니크 옵션, 세트 효과, 배지) 계산한다
-  // 비교 값은 공격마다 한 번씩 대미지 합 (쿨타임 · 시간은 보지 않음), 고정 · 무시 규칙은 대상 종류를 따른다
-  const evaluate = (allocation: Record<string, number>) =>
-    evaluateOneCastEach(values, traits, tables, allocation, inputs.target, inputs.damage);
+  // 비교 값은 공격마다 한 번씩 대미지 합 (쿨타임 · 시간은 보지 않음). 같은 배분은 한 번만 계산한다
+  const fast = createFastEvaluator(values, traits, tables, inputs.target, inputs.damage);
+  // 확률 계산 (확률 바닥, 계단 이동) 도 같은 탭 줄 캐시 안에서 돌린다
+  return fast.run(() => searchRecommendation(fast.evaluate, values, traits, tables, inputs, callbacks));
+}
+
+/** 빈 배분에서 출발해 탐색한다. 고정 · 무시 규칙은 대상 종류를 따른다 */
+function searchRecommendation(
+  evaluate: (allocation: Record<string, number>) => number,
+  values: CalcValues,
+  traits: MasteryTrait[],
+  tables: StatTables,
+  inputs: OptimizerInputs,
+  { onBase, onProgress }: RunCallbacks,
+): Recommendation {
   const basePolicy = formationPolicyFor(values, traits, tables, inputs.target);
-  // 지금 프리셋은 비교 기준이자 두 번째 출발점이다
+  // 지금 프리셋은 비교 기준이다
   const current = allocationFromValues(values, traits);
   // 최대로 찍어도 100% 에 닿지 않는 확률의 특성은 먼저 찍지 않는다 (예: 매직 가드 50%). 계정 배분 위에 확률 특성만 최대로 올려 잰다
   const chanceFirst = basePolicy.chanceFirst ?? new Set<string>();
@@ -140,20 +151,5 @@ export function runMasteryRecommendation(
     }
     return result;
   };
-  const fromEmpty = search(start.allocation, start.evaluations);
-  // 지금 배분에서도 한 번 더 찾는다 (고정 특성은 최대로 채워서). 규칙에 맞지 않으면 건너뛴다
-  let result = fromEmpty;
-  const seeded = { ...current };
-  for (const trait of traits) {
-    if (policy.fixed.has(trait.rNo) && isUnlocked(traits, trait, seeded, inputs.userLevel))
-      seeded[trait.rNo] = trait.maxLevel;
-  }
-  if (!fromEmpty.stopped && validateAllocation(traits, seeded, inputs.userLevel, totalPoints).length === 0) {
-    const fromCurrent = search(seeded, fromEmpty.evaluations);
-    result =
-      fromCurrent.efficiency > fromEmpty.efficiency
-        ? { ...fromCurrent, baseEfficiency }
-        : { ...fromEmpty, evaluations: fromCurrent.evaluations, stopped: fromCurrent.stopped };
-  }
-  return result;
+  return search(start.allocation, start.evaluations);
 }

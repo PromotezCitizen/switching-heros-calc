@@ -11,6 +11,7 @@ import { CONSTS } from '@/CONSTS';
 import type { RawTable, StatTables } from '@/data/statTables';
 import type { Line } from '@/calc/combine';
 import type { CalcValues } from '@/calc/types';
+import { onAttackBuffLines } from '@/calc/sources/masteryRuneBuff/buff';
 import { chancesFromLines, type Chances } from '@/calc/sources/masteryRuneBuff/chances';
 import {
   learnedTraitValue,
@@ -96,7 +97,7 @@ export function battleStatLines(values: CalcValues, masteryTable: RawTable, sour
 }
 
 /**
- * 버프 탭의 확률: 다른 탭 줄 + 전투 중 최대 상태 줄 (공격속도·치명타 확률·치명타 데미지) 로 계산한다.
+ * 버프 탭의 확률: 다른 탭 줄 + 전투 중 최대 상태 줄 (공격속도·치명타 확률·치명타 데미지) + 몬스터를 공격할 때 켜지는 줄로 계산한다.
  * 연타 속도 과열·슈퍼 치명타 꿰뚫기 단계가 전투 중 공격속도·치명타 확률을 먹기 때문이다 (combat0113.py 63~67).
  * 돌려주는 battleLines 는 버프 탭 줄에 그대로 넣는다 (전투 밖 프로필 대조에서 버프 탭을 빼면 이 몫도 같이 빠진다)
  */
@@ -107,10 +108,11 @@ export function chancesWithBattleState(
   masteryTable: RawTable,
   sourceLabel: SourceLabel,
 ): { chances: Chances; battleLines: Line[] } {
-  // 카드 처치 공격속도도 연타 확률에 들어가므로 여기서 같이 넣는다
+  // 카드의 처치 공격속도, 공격 시 치명타 확률과 공격속도도 연타, 슈퍼 치명타 확률에 들어가므로 여기서 같이 넣는다
   const battleLines = [
     ...battleStatLines(values, masteryTable, sourceLabel),
     ...cardKillSpeedLines(otherLines, sourceLabel, summaryTarget(values)),
+    ...onAttackBuffLines(otherLines, summaryTarget(values), sourceLabel),
   ];
   return { chances: chancesFromLines([...otherLines, ...battleLines], values, tables), battleLines };
 }

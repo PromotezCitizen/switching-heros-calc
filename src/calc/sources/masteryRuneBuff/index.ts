@@ -29,7 +29,6 @@ import {
   finalAttackMultiplierLines,
   normalMonsterFoodLines,
   attackEventBuffLines,
-  onAttackBuffLines,
   stackLines,
   superCriticalStrikeLines,
 } from '@/calc/sources/masteryRuneBuff/buff';
@@ -221,7 +220,6 @@ export const masteryRuneBuffTabs = (
         ...figureBattleLines(otherLines, values, tables, chances, magicGuardOn, translateSource),
         ...exclusiveBattleLines(values, tables, translateSource),
         ...superCriticalStrikeLines(values, tables.Mastery, translateSource, chances.superCritical),
-        ...onAttackBuffLines(otherLines, summaryTarget(values), translateSource),
         ...optionLines,
         ...multiplierLines,
         ...foodLines,

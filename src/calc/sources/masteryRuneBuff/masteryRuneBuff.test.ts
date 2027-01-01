@@ -1120,6 +1120,12 @@ describe('전투 중 최대 상태 몫 (battleState.ts)', () => {
     expect(chances.doubleAttack).toBeCloseTo(251.69, 9);
     expect(chances.superCritical).toBeCloseTo(118.68, 9);
     expect(battleLines.length).toBe(5);
+    // 공격 시 켜지는 카드의 치명타 확률 +150 은 슈퍼 치명타 15단계가 되고, 얼티밋 문턱 판정도 이 확률로 한다
+    const withCard: Line[] = [...other, { source: '카드', stat: 'criticalRate_BossAtk', value: 150 }];
+    const bossValues = { ...values, summaryTarget: 'boss' };
+    const attacking = chancesWithBattleState(withCard, bossValues, tables, tables.Mastery, label);
+    expect(attacking.chances.superCritical).toBeCloseTo(118.68 + 15, 9);
+    expect(attacking.battleLines.length).toBe(6);
     // 버프 탭 전체 줄에 battleLines 가 들어가고, 과충전 (연타 251.69 > 100) 과 한계 돌파 (1단계) 가 이어서 붙는다
     const tab = masteryRuneBuffTabs(() => other).find((item) => item.id === 'buff')!;
     const buffTabLines = tab.lines(values, tables);

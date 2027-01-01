@@ -7,6 +7,7 @@ import { attackStats, lineValueSum } from '@/dpm/attackStats';
 import { charSkillIntervalSeconds, jobSkillCooldowns, normalAttackSeconds } from '@/dpm/castRate';
 import { charSkillHits } from '@/dpm/charSkillDamage';
 import type { DamageInputs, DamageTarget } from '@/dpm/targetDamage';
+import { equippedSetSuperChances } from '@/fairyGear/equippedFairySet';
 import type { CriticalStats } from '@/fairyGear/fairySetEffect';
 import { hpEffectLossLog } from '@/fairyGear/fireHpCap';
 
@@ -24,8 +25,10 @@ export function criticalStatsOf(
   const { lines, read, hero } = attackStats(values, tables, CONSTS.dpm.TARGETS[target].UNIT);
   const chances = chancesFromLines(lines, values, tables);
   const normalSeconds = normalAttackSeconds(hero?.charId, chances.doubleAttack ?? 0);
+  // 바람 세트 계산이 세트 몫을 따로 더하므로 지금 끼운 세트 몫은 뺀다
+  const equippedSuperChance = equippedSetSuperChances(values, tables).reduce((sum, { percent }) => sum + percent, 0);
   return {
-    superChance: chances.superCritical ?? 0,
+    superChance: (chances.superCritical ?? 0) - equippedSuperChance,
     superDamage: lineValueSum(lines, STATS.DAMAGE),
     supremeChance: read.sum(SUPREME.CHANCE),
     supremeDamage: lineValueSum(lines, SUPREME.DAMAGE),

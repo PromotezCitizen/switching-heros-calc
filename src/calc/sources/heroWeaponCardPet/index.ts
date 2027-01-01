@@ -15,6 +15,7 @@ import { mineLines } from '@/calc/sources/heroWeaponCardPet/mine';
 import { petLines } from '@/calc/sources/heroWeaponCardPet/pet';
 import type { SourceLabel } from '@/calc/sources/heroWeaponCardPet/shared';
 import { soulForgeLines, weaponLines } from '@/calc/sources/heroWeaponCardPet/weapon';
+import { equippedSetSuperChances } from '@/fairyGear/equippedFairySet';
 
 export {
   cardCountsByGrade,
@@ -61,11 +62,19 @@ export const heroWeaponCardPetTabs: CalcTab[] = [
     lines: (values, tables) => petLines(values, tables, sourceLabel),
   },
   {
-    // 가호 추천만 읽는다. 보유 효과와 장착 옵션은 계산하지 않아 줄이 없다
+    // 끼운 세트의 슈퍼 치명타 확률만 줄로 낸다 (얼티밋 문턱 판정에 든다). 나머지 세트 효과는 가호 추천만 읽고, 보유 효과와 장착 옵션은 계산하지 않는다
     id: 'fairyGear',
-    tableNames: [CONSTS.fairyGear.TABLES.GEAR],
+    tableNames: [CONSTS.fairyGear.TABLES.GEAR, CONSTS.fairyGear.TABLES.SET],
     Panel: FairyGearPanel,
-    lines: () => [],
+    lines: (values, tables) =>
+      equippedSetSuperChances(values, tables).map(({ attribute, stage, percent }) => ({
+        source: sourceLabel('calc.fairyGear.setSource', {
+          attribute: sourceLabel(`optimizer.fairyGear.attributes.${attribute}`),
+          stage,
+        }),
+        stat: CONSTS.fairyGear.STATS.SUPER_CHANCE,
+        value: percent,
+      })),
   },
   {
     id: 'mine',

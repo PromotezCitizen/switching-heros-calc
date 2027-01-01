@@ -1,6 +1,5 @@
 /** 특성 추천 계산 (대상 하나): 추천 작업자 (recommend.worker.ts) 와 유니크 옵션 추천 작업자가 같이 쓴다 */
 import { masteryTraits, type MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
-import { valuesWithoutCards } from '@/cardOptimizer/loadout';
 import { totalMasteryPoints } from '@/masteryOptimizer/budget';
 import { comboFamilyOf } from '@/masteryOptimizer/comboFamily';
 import {
@@ -61,18 +60,17 @@ export function runMasteryRecommendation(
   { onBase, onProgress }: RunCallbacks = {},
 ): Recommendation {
   const traits = masteryTraits(tables.Mastery);
-  // 몬스터 카드는 끼지 않은 것으로 계산하고 (카드와 특성은 따로 추천한다), 카드에 붙인 배지 수만 센다
-  const noCardValues = valuesWithoutCards(values, tables);
+  // 몬스터 카드는 지금 끼고 있는 그대로 (유니크 옵션, 세트 효과, 배지) 계산한다
   // 비교 값은 공격마다 한 번씩 대미지 합 (쿨타임 · 시간은 보지 않음), 고정 · 무시 규칙은 대상 종류를 따른다
   const evaluate = (allocation: Record<string, number>) =>
-    evaluateOneCastEach(noCardValues, traits, tables, allocation, inputs.target, inputs.damage);
-  const basePolicy = formationPolicyFor(noCardValues, traits, tables, inputs.target);
+    evaluateOneCastEach(values, traits, tables, allocation, inputs.target, inputs.damage);
+  const basePolicy = formationPolicyFor(values, traits, tables, inputs.target);
   // 지금 프리셋은 비교 기준이자 두 번째 출발점이다
-  const current = allocationFromValues(noCardValues, traits);
+  const current = allocationFromValues(values, traits);
   // 최대로 찍어도 100% 에 닿지 않는 확률의 특성은 먼저 찍지 않는다 (예: 매직 가드 50%). 계정 배분 위에 확률 특성만 최대로 올려 잰다
   const chanceFirst = basePolicy.chanceFirst ?? new Set<string>();
   const unreachable = unreachableChanceTraits(
-    noCardValues,
+    values,
     traits,
     tables,
     inputs.target,
@@ -83,9 +81,9 @@ export function runMasteryRecommendation(
   const policy = { ...basePolicy, chanceFirst: new Set([...chanceFirst].filter((rNo) => !unreachable.has(rNo))) };
   const totalPoints = totalMasteryPoints(tables, inputs.userLevel, inputs.vipLevel);
   // 확률 바닥: 100% 이상이던 확률, 켜진 얼티밋이 넘고 있던 문턱 아래로 내리지 않는다
-  const chanceGuard = makeChanceGuard(noCardValues, traits, tables, inputs.target, inputs.damage);
+  const chanceGuard = makeChanceGuard(values, traits, tables, inputs.target, inputs.damage);
   // 확률 특성을 다음 계단 (10% 단위, 120 · 150 · 200) 까지 한 번에 올리는 레벨 수
-  const jumpLevels = makeJumpLevels(noCardValues, traits, tables, inputs.target, inputs.damage);
+  const jumpLevels = makeJumpLevels(values, traits, tables, inputs.target, inputs.damage);
   // 탐색 끝에 다시 켜 볼 얼티밋: 확률 관련 (80% · 120% 초과 개수, 150% · 200% 문턱)
   const { CHANCE_ULTIMATES, CHANCE_COUNT_ULTIMATES } = CONSTS.masteryRuneBuff;
   const retryUltimates = new Set(

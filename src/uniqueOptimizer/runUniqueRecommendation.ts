@@ -7,7 +7,6 @@
  */
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import type { CalcValues } from '@/calc/types';
-import { valuesWithoutCards } from '@/cardOptimizer/loadout';
 import type { StatTables } from '@/data/statTables';
 import {
   allocationFromValues,
@@ -77,20 +76,18 @@ export function runUniqueRecommendation(
   const resources = uniqueResources(values, tables);
   if (!resources) throw new Error(NO_ARTIFACT_ITEMS);
   const traits = masteryTraits(tables.Mastery);
-  // 카드는 끼지 않은 것으로 계산한다 (특성 추천과 같은 조건)
-  const noCardValues = valuesWithoutCards(values, tables);
-  const allocation = allocationFromValues(noCardValues, traits);
+  const allocation = allocationFromValues(values, traits);
   const evaluateValues = (next: CalcValues, at: Allocation) =>
     evaluateOneCastEach(next, traits, tables, at, inputs.target, inputs.damage);
-  const baseEfficiency = evaluateValues(noCardValues, allocation);
-  const screenBase = baseValues(noCardValues, resources);
+  const baseEfficiency = evaluateValues(values, allocation);
+  const screenBase = baseValues(values, resources);
   const current = currentLoadout(values, resources);
   const screenAllocation = makeScreenAllocation({
     traits,
     allocation,
-    evaluate: (at) => evaluateValues(noCardValues, at),
+    evaluate: (at) => evaluateValues(values, at),
     userLevel: inputs.userLevel,
-    ignored: formationPolicyFor(noCardValues, traits, tables, inputs.target).ignored,
+    ignored: formationPolicyFor(values, traits, tables, inputs.target).ignored,
   });
   // 배치 → 그 배치를 잰 배분 (특성 추천의 출발점)
   const screened = new Map<string, Allocation>();

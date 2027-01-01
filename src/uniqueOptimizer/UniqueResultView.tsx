@@ -5,7 +5,6 @@ import { CONSTS } from '@/CONSTS';
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { statLabel, type StatDescriptions } from '@/calc/statText';
 import type { CalcValues } from '@/calc/types';
-import { valuesWithoutCards } from '@/cardOptimizer/loadout';
 import type { StatTables } from '@/data/statTables';
 import { chancesOfAllocation } from '@/masteryOptimizer/evaluate';
 import type { Allocation } from '@/masteryOptimizer/rules';
@@ -57,15 +56,13 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
   const { t: translate } = useTranslation();
   const resources = useMemo(() => uniqueResources(calcValues, tables), [calcValues, tables]);
   const traits = useMemo(() => masteryTraits(tables.Mastery), [tables]);
-  // 특성 추천과 같이 카드는 끼지 않은 것으로 본다
-  const noCardValues = useMemo(() => valuesWithoutCards(calcValues, tables), [calcValues, tables]);
   const items = useMemo(() => artifactUniqueItems(calcValues) ?? [], [calcValues]);
   // 추천 특성 배분 (유니크까지면 추천 배치도) 을 넣은 확률
   const chances = useMemo(() => {
     const values =
-      pick && resources ? applyLoadout(baseValues(noCardValues, resources), resources, pick.loadout) : noCardValues;
+      pick && resources ? applyLoadout(baseValues(calcValues, resources), resources, pick.loadout) : calcValues;
     return chancesOfAllocation(values, traits, tables, allocation, inputs.target, inputs.damage);
-  }, [resources, noCardValues, traits, tables, pick, allocation, inputs]);
+  }, [resources, calcValues, traits, tables, pick, allocation, inputs]);
   // 전승 능력: 옵션마다 칸 수, 등급이 섞이면 등급별 칸 수
   const inheritCells = useMemo(() => {
     const byStat = new Map<string, Map<string, number>>();

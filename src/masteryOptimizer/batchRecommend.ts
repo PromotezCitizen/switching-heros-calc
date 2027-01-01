@@ -1,8 +1,8 @@
 /**
- * 일괄 계산 (순서 "가호, 특성, 카드"):
- * 가호 추천은 가벼워 작업자 없이 먼저 하나씩 돌리고, 전부 계산이면 대상마다 추천된 가호를 낀 것으로 보고 특성과 카드를 계산한다 (특성만, 카드만은 지금 낀 가호 그대로).
- * 특성 추천 묶음 (MASTERY_BUNDLES 앞 대상) 을 BATCH.MASTERY_LANES 개씩 (지금 1개씩 차례로) 돌리고, 다 끝나면 카드 추천 묶음 (TARGET_BUNDLES 앞 대상) 을
- * BATCH.CARD_LANES 개씩 돌린다. 대상 하나가 끝날 때마다 그 대상의 저장 칸에 결과를 넣는다 (화면의 개별 추천과 같은 칸 · 같은 모양).
+ * 일괄 계산 (순서 "가호, 카드, 특성"):
+ * 가호 추천은 가벼워 작업자 없이 먼저 하나씩 돌리고, 전부 계산이면 대상마다 추천된 가호를 낀 것으로 보고 카드와 특성을 계산한다 (특성만, 카드만은 지금 낀 가호 그대로).
+ * 카드 추천 묶음 (TARGET_BUNDLES 앞 대상) 을 BATCH.CARD_LANES 개씩 돌리고, 다 끝나면 특성 추천 묶음 (MASTERY_BUNDLES 앞 대상) 을
+ * BATCH.MASTERY_LANES 개씩 (지금 1개씩 차례로) 돌린다. 특성은 그 대상 묶음에 추천된 카드를 낀 것으로 계산한다. 대상 하나가 끝날 때마다 그 대상의 저장 칸에 결과를 넣는다 (화면의 개별 추천과 같은 칸 · 같은 모양).
  * 멈추면 돌던 작업자를 끝내고, 끝나지 않은 대상의 결과는 버린다 (멈추면 중간 결과 버림)
  */
 import { CONSTS } from '@/CONSTS';
@@ -12,6 +12,7 @@ import type { DamageTarget } from '@/dpm/targetDamage';
 import type { CardRecommendMessage, CardRecommendRequest } from '@/cardOptimizer/cardWorkerTypes';
 import type { CardRecommendation } from '@/cardOptimizer/recommendCards';
 import { CARD_FIXED_KEY, cardResultKey, fixedCardIdsOf, storedCardResult } from '@/cardOptimizer/cardResult';
+import { valuesWithLoadout, type Loadout } from '@/cardOptimizer/loadout';
 import { fairyGearResultKey, runFairyGearRecommendation } from '@/fairyGear/fairyGearResult';
 import { optimizerInputsFor, optimizerValuesFor, withUniqueOn } from '@/masteryOptimizer/optimizerInputs';
 import type { RecommendMessage, RecommendRequest, RecommendResult } from '@/masteryOptimizer/recommendWorkerTypes';
@@ -30,7 +31,7 @@ export const BATCH_MASTERY_TARGETS = representatives(masteryBundleTarget);
 export const BATCH_CARD_TARGETS = representatives(bundleTarget);
 export const BATCH_FAIRY_GEAR_TARGETS = BATCH_CARD_TARGETS;
 
-/** 일괄 계산 범위: 전부 (가호 → 특성 → 카드) / 특성만 / 몬스터 카드만 / 가호만 */
+/** 일괄 계산 범위: 전부 (가호 → 카드 → 특성) / 특성만 / 몬스터 카드만 / 가호만 */
 export type BatchParts = 'all' | 'mastery' | 'cards' | 'fairyGear';
 
 export interface BatchProgress {
@@ -174,6 +175,14 @@ export function startBatch({
     return gearIds ? { ...values, [EQUIPPED_FAIRY_GEAR_FIELD]: gearIds.join(',') } : values;
   };
 
+  /** 이번에 추천된 카드 편성 (카드 추천 대상마다). 특성만이면 비어 있다 */
+  const recommendedLoadouts = new Map<DamageTarget, Loadout>();
+  /** 특성 계산의 입력값: 그 대상 묶음에 추천된 카드가 있으면 그것을 낀 것으로 본다 */
+  const masteryValuesFor = (target: DamageTarget): CalcValues => {
+    const loadout = recommendedLoadouts.get(bundleTarget(target));
+    return loadout ? valuesWithLoadout(valuesFor(target), tables, loadout) : valuesFor(target);
+  };
+
   const done = (async (): Promise<BatchProgress> => {
     report();
     await runPool(runsFairyGear ? [...BATCH_FAIRY_GEAR_TARGETS] : [], 1, (target) =>
@@ -194,34 +203,7 @@ export function startBatch({
       }),
     );
     if (stopped) return progress;
-    if (parts === 'all') progress.phase = 'mastery';
-    report();
-    await runPool(runsMastery ? [...masteryTargets] : [], BATCH.MASTERY_LANES, (target) =>
-      withRunning(target, async () => {
-        const request: RecommendRequest = {
-          values: valuesFor(target),
-          tables,
-          inputs: optimizerInputsFor(storeValues, target),
-          withUnique,
-        };
-        const result = await runWorker<RecommendRequest, RecommendResult>(masteryWorker, request, (message) =>
-          (message as RecommendMessage).type === 'done'
-            ? (message as Extract<RecommendMessage, { type: 'done' }>).result
-            : undefined,
-        );
-        if (!result || stopped) return;
-        const stored: StoredMasteryResult = {
-          allocation: result.allocation,
-          baseEfficiency: result.baseEfficiency,
-          efficiency: result.efficiency,
-          ...(result.unique ? { unique: result.unique } : {}),
-        };
-        save(masteryResultKey(target, swap, withUnique), JSON.stringify(stored));
-        progress.masteryDone += 1;
-      }),
-    );
-    if (stopped) return progress;
-    if (runsCards) progress.phase = 'cards';
+    if (parts === 'all') progress.phase = 'cards';
     report();
     await runPool(runsCards ? [...cardTargets] : [], BATCH.CARD_LANES, (target) =>
       withRunning(target, async () => {
@@ -256,7 +238,35 @@ export function startBatch({
           marks.lockedGroups,
         );
         save(cardResultKey(resultSlot(target, swap)), JSON.stringify(stored));
+        recommendedLoadouts.set(target, marks.loadout);
         progress.cardsDone += 1;
+      }),
+    );
+    if (stopped) return progress;
+    if (runsMastery) progress.phase = 'mastery';
+    report();
+    await runPool(runsMastery ? [...masteryTargets] : [], BATCH.MASTERY_LANES, (target) =>
+      withRunning(target, async () => {
+        const request: RecommendRequest = {
+          values: masteryValuesFor(target),
+          tables,
+          inputs: optimizerInputsFor(storeValues, target),
+          withUnique,
+        };
+        const result = await runWorker<RecommendRequest, RecommendResult>(masteryWorker, request, (message) =>
+          (message as RecommendMessage).type === 'done'
+            ? (message as Extract<RecommendMessage, { type: 'done' }>).result
+            : undefined,
+        );
+        if (!result || stopped) return;
+        const stored: StoredMasteryResult = {
+          allocation: result.allocation,
+          baseEfficiency: result.baseEfficiency,
+          efficiency: result.efficiency,
+          ...(result.unique ? { unique: result.unique } : {}),
+        };
+        save(masteryResultKey(target, swap, withUnique), JSON.stringify(stored));
+        progress.masteryDone += 1;
       }),
     );
     if (!stopped) progress.phase = 'done';

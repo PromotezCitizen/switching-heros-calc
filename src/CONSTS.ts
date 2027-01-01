@@ -222,6 +222,8 @@ export const CONSTS = {
     CHOICE_BUTTONS_MAX_OPTIONS: 10,
     /** 체크 표시 없는 고르기 버튼 (ChoiceChips plain) 의 글자 좌우 여백 (px) */
     PLAIN_CHIP_PADDING_X: 8,
+    /** xs 칩 한 줄의 높이 (px): 칩 23 + 위아래 테두리 2 */
+    CHIP_XS_ROW_HEIGHT: 25,
     /** 프리셋 정보에 보여 주는 유니크 옵션 (게임 프로필 창 ⓤ 줄 순서, 연타는 공격속도에 따라 바뀌어 뺌), 소수 자리, 칸 폭 (px) */
     UNIQUE_CHANCES: [
       'superCritical',

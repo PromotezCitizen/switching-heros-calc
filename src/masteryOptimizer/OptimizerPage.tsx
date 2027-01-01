@@ -413,7 +413,7 @@ export default function OptimizerPage() {
           ).map(([kind, all, picked, setPicked]) => (
             // 이름표는 왼쪽에 고정하고, 칩은 오른쪽 칸 안에서만 줄바꿈된다
             <Group key={kind} gap="xs" align="flex-start" wrap="nowrap">
-              <Text size="sm" miw="5rem" style={{ flexShrink: 0 }}>
+              <Text size="sm" miw="5rem" lh={`${CONSTS.display.CHIP_XS_ROW_HEIGHT}px`} style={{ flexShrink: 0 }}>
                 {translate(`optimizer.batch.pick.${kind}`)}
               </Text>
               <Group gap={6} style={{ flex: 1, minWidth: 0 }}>

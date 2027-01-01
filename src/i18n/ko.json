@@ -534,7 +534,7 @@
       "stop": "일괄 계산 멈추기",
       "help": "특성만, 몬스터 카드만: 지금 낀 가호를 기준으로 계산해요.\n일괄 계산: 가호, 카드, 특성 순서로 계산해요. 카드는 추천 가호를, 특성은 추천 가호와 추천 카드를 낀 것으로 계산해요.",
       "running": {
-        "all": "일괄 계산 중… 가호 {{fairyGearDone}}/{{fairyGear}}, 카드 {{cardsDone}}/{{cards}}, 특성 {{masteryDone}}/{{mastery}}, 계산 중: {{targets}}",
+        "all": "일괄 계산 중… 가호 {{fairyGearDone}}/{{fairyGear}}, 카드 {{cardsDone}}/{{cards}}, 특성 {{masteryDone}}/{{mastery}}, {{kind}} 계산 중: {{targets}}",
         "mastery": "특성만 일괄 계산 중… {{masteryDone}}/{{mastery}}, 계산 중: {{targets}}",
         "cards": "몬스터 카드만 일괄 계산 중… {{cardsDone}}/{{cards}}, 계산 중: {{targets}}",
         "fairyGear": "가호만 계산 중… {{fairyGearDone}}/{{fairyGear}}, 계산 중: {{targets}}"
@@ -546,6 +546,11 @@
         "fairyGear": "가호만 계산 끝: {{fairyGearDone}}/{{fairyGear}}"
       },
       "failed": "계산하지 못한 대상: {{list}}",
+      "phaseNames": {
+        "fairyGear": "가호",
+        "cards": "카드",
+        "mastery": "특성"
+      },
       "pick": {
         "mastery": "특성 대상",
         "cards": "카드 대상"

@@ -449,6 +449,10 @@ export default function OptimizerPage() {
                   cards: batch.progress.cardsTotal,
                   fairyGearDone: batch.progress.fairyGearDone,
                   fairyGear: batch.progress.fairyGearTotal,
+                  kind:
+                    batch.progress.phase === 'done'
+                      ? ''
+                      : translate(`optimizer.batch.phaseNames.${batch.progress.phase}`),
                   targets:
                     batch.progress.running
                       .map(

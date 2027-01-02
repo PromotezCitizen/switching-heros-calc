@@ -36,8 +36,8 @@ export const DPM_CONSTS = {
     MASTERY_LANES: 1,
     CARD_LANES: 1,
     /** 대상 하나의 예상 시간 (분): 특성, 유니크까지 켠 특성, 몬스터 카드 */
-    MASTERY_MINUTES: 12.2,
-    MASTERY_WITH_UNIQUE_MINUTES: 42.4,
+    MASTERY_MINUTES: 3.5,
+    MASTERY_WITH_UNIQUE_MINUTES: 5.9,
     CARD_MINUTES: 1,
     /** 예상 시간을 반올림하는 단위 (분). MINUTES_STEP_FROM 분보다 짧으면 1분 단위 */
     MINUTES_STEP: 5,

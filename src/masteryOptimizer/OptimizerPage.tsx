@@ -14,7 +14,7 @@ import type { CalcValues } from '@/calc/types';
 import { FlagField, GroupedSelectField } from '@/components/StoreFields';
 import CardRecommendSection from '@/cardOptimizer/CardRecommendSection';
 import UniqueResultView from '@/uniqueOptimizer/UniqueResultView';
-import { NO_ARTIFACT_ITEMS } from '@/uniqueOptimizer/runUniqueRecommendation';
+import { GEAR_BASE_MISMATCH, NO_ARTIFACT_ITEMS } from '@/uniqueOptimizer/runUniqueRecommendation';
 import { useStatTables, type StatTables } from '@/data/statTables';
 import { expandedTabLines } from '@/calc/tabLines';
 import { CALC_TABS } from '@/calc/tabs';
@@ -29,6 +29,15 @@ import { OPTIMIZER_TABLES } from '@/masteryOptimizer/optimizerTables';
 import { usedPoints } from '@/masteryOptimizer/rules';
 import { optimizerSnapshot, type OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { masteryResultKey, parseMasteryResult, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
+import {
+  GEAR_BASE_MISSING,
+  gearArtifactKey,
+  gearBaseTarget,
+  gearSignature,
+  sameArtifact,
+  storedGearArtifact,
+  type StoredGearArtifact,
+} from '@/masteryOptimizer/gearBase';
 import { monsterKindTraitIds } from '@/masteryOptimizer/monsterKindTraits';
 import { useRecommendation } from '@/masteryOptimizer/useRecommendation';
 import { useBatchRecommendation } from '@/masteryOptimizer/useBatchRecommendation';
@@ -166,6 +175,26 @@ export default function OptimizerPage() {
     [inputs, masteryTarget],
   );
 
+  // 공통 장비 배치 (유니크까지): 아티팩트 유니크 배치는 값이 가장 낮은 대상에서 정해 모든 대상에 고정한다 (gearBase.ts)
+  const gearSign = useMemo(
+    () => (withUnique && tables.status === 'ready' ? gearSignature(masteryCalcValues, tables.data, userLevel) : null),
+    [withUnique, tables, masteryCalcValues, userLevel],
+  );
+  const gearText = storeValues[gearArtifactKey(autoSwap)];
+  const gearRecord = useMemo(() => storedGearArtifact(gearText, gearSign), [gearText, gearSign]);
+  /** 배치를 정하는 대상: 저장된 배치가 있으면 그 배치를 정한 대상, 없으면 지금 값이 가장 낮은 대상 */
+  const gearBase = useMemo((): DamageTarget | null => {
+    if (!withUnique) return null;
+    if (gearRecord) return gearRecord.base;
+    if (tables.status !== 'ready' || !inputs) return null;
+    return gearBaseTarget((each) => valuesForTarget(accountCalcValues, each), tables.data, inputs.damage).target;
+  }, [withUnique, gearRecord, tables, inputs, accountCalcValues]);
+  const gearBaseName = gearBase ? translate(`optimizer.targetGroups.${TARGETS[gearBase].UNIT}`) : '';
+  /** 지금 대상이 공통 배치를 받아 쓰는가 (배치를 정하는 대상이 아님) */
+  const usesGear = withUnique && masteryTarget !== gearBase;
+  /** 공통 배치가 없어 이 대상을 계산할 수 없는가 */
+  const gearNeeded = usesGear && !gearRecord;
+
   const snapshot = useMemo(
     () =>
       tables.status === 'ready' && masteryInputs
@@ -220,6 +249,8 @@ export default function OptimizerPage() {
   const runKeyRef = useRef(resultKey);
   /** 계산을 시작한 때의 대상 (다른 대상을 보는 동안 무엇이 계산 중인지 알리는 데 쓴다) */
   const runTargetRef = useRef(masteryTarget);
+  /** 공통 배치를 정하는 계산이면 끝났을 때 배치를 저장할 칸과 입력 표시 */
+  const runGearRef = useRef<{ key: string; signature: string } | null>(null);
   /** 지금 보는 대상의 계산이 도는 중인가 (진행 문구와 덮개는 이때만) */
   const runningHere = running && runKeyRef.current === resultKey;
   useEffect(() => {
@@ -231,6 +262,14 @@ export default function OptimizerPage() {
       ...(done.unique ? { unique: done.unique } : {}),
     };
     useCalcStore.getState().setValue(runKeyRef.current, JSON.stringify(stored));
+    if (done.unique && runGearRef.current) {
+      const gear: StoredGearArtifact = {
+        artifact: done.unique.loadout.artifact,
+        base: runTargetRef.current,
+        signature: runGearRef.current.signature,
+      };
+      useCalcStore.getState().setValue(runGearRef.current.key, JSON.stringify(gear));
+    }
   }, [done]);
   // 보여 주는 결과: 지금 대상과 자동 교체 상태의 저장된 결과 (바꿔도 그 조합의 마지막 결과가 그대로 보인다)
   const storedText = storeValues[resultKey];
@@ -245,13 +284,27 @@ export default function OptimizerPage() {
     () => (shown ? valuesWithAllocation(masteryCalcValues, traits, shown.allocation) : null),
     [shown, masteryCalcValues, traits],
   );
+  /** 보여 주는 유니크까지 결과가 지금 공통 배치와 다른 배치로 계산된 것인가 (다시 계산해야 맞는다) */
+  const gearStale =
+    withUnique &&
+    Boolean(shown?.unique) &&
+    !(gearRecord && shown?.unique && sameArtifact(shown.unique.loadout.artifact, gearRecord.artifact));
   const unsupportedSkills = snapshot?.result.missing.some((code) => code.startsWith(UNSUPPORTED_PREFIX)) ?? false;
 
   const startRecommendation = () => {
     if (tables.status !== 'ready' || !masteryInputs) return;
     runKeyRef.current = resultKey;
     runTargetRef.current = masteryTarget;
-    recommendation.start({ values: masteryCalcValues, tables: tables.data, inputs: masteryInputs, withUnique });
+    if (gearNeeded) return;
+    runGearRef.current =
+      withUnique && !usesGear && gearSign ? { key: gearArtifactKey(autoSwap), signature: gearSign } : null;
+    recommendation.start({
+      values: masteryCalcValues,
+      tables: tables.data,
+      inputs: masteryInputs,
+      withUnique,
+      ...(usesGear && gearRecord ? { fixedArtifact: gearRecord.artifact } : {}),
+    });
   };
 
   /** 특성 추천 한 번의 예상 시간 */
@@ -340,6 +393,9 @@ export default function OptimizerPage() {
             hint={<span style={{ whiteSpace: 'pre-line' }}>{translate('optimizer.withUniqueHelp')}</span>}
             disabled={locked}
           />
+          {withUnique && gearBase && (
+            <Text size="sm">{translate('optimizer.gearBase.summary', { base: gearBaseName })}</Text>
+          )}
           {locked && <Text size="sm">{translate('optimizer.lockedWhileRunning')}</Text>}
           {/* 유저 레벨은 계정 › 기본 정보에서 넣고 여기는 요약만. 맞는 적 수는 고정값 */}
           <Text size="sm">
@@ -468,7 +524,18 @@ export default function OptimizerPage() {
           )}
           {batch.progress && batch.progress.failed.length > 0 && (
             <Alert color="red">
-              {translate('optimizer.batch.failed', { list: batch.progress.failed.join(' / ') })}
+              {translate('optimizer.batch.failed', {
+                list: batch.progress.failed
+                  .map((entry) => {
+                    const [name, code] = entry.split(': ');
+                    return code === GEAR_BASE_MISSING && name in TARGETS
+                      ? translate('optimizer.gearBase.batchMissing', {
+                          target: translate(`optimizer.targetGroups.${TARGETS[name].UNIT}`),
+                        })
+                      : entry;
+                  })
+                  .join(' / '),
+              })}
             </Alert>
           )}
         </Stack>
@@ -498,7 +565,7 @@ export default function OptimizerPage() {
                 variant={running ? 'default' : 'filled'}
                 onClick={running ? recommendation.stop : startRecommendation}
                 // 카드 추천과는 따로 돌 수 있다 (서로의 결과를 읽지 않음), 일괄 계산 중에만 막는다
-                disabled={!running && (userLevel <= 0 || batch.running)}
+                disabled={!running && (userLevel <= 0 || batch.running || gearNeeded)}
               >
                 {translate(running ? 'optimizer.recommendStop' : 'optimizer.recommendStart')}
               </Button>
@@ -506,6 +573,11 @@ export default function OptimizerPage() {
             {userLevel <= 0 && (
               <Text size="sm" mt="xs">
                 {translate('optimizer.userLevelNeeded')}
+              </Text>
+            )}
+            {gearNeeded && gearBase && (
+              <Text size="sm" mt="xs">
+                {translate('optimizer.gearBase.needed', { base: gearBaseName })}
               </Text>
             )}
             {running && !runningHere && (
@@ -538,7 +610,9 @@ export default function OptimizerPage() {
               <Alert color="red" mt="sm">
                 {recommendState.message === NO_ARTIFACT_ITEMS
                   ? translate('optimizer.unique.noItems')
-                  : translate('optimizer.recommendFailed', { message: recommendState.message })}
+                  : recommendState.message.endsWith(GEAR_BASE_MISMATCH)
+                    ? translate('optimizer.gearBase.mismatch', { base: gearBaseName })
+                    : translate('optimizer.recommendFailed', { message: recommendState.message })}
               </Alert>
             )}
             {/* 계산 중에도 이전 결과를 그대로 보인다 (진행은 위 문구로 알린다) */}
@@ -566,6 +640,7 @@ export default function OptimizerPage() {
                       })}
                     </Text>
                   </Stack>
+                  {gearStale && <Alert color="yellow">{translate('optimizer.gearBase.stale')}</Alert>}
                   {tables.status === 'ready' && masteryInputs && (
                     <UniqueResultView
                       calcValues={masteryCalcValues}
@@ -574,6 +649,7 @@ export default function OptimizerPage() {
                       inputs={masteryInputs}
                       pick={shown.unique}
                       allocation={shown.allocation}
+                      gearBaseName={withUnique && !gearStale && gearBaseName ? gearBaseName : undefined}
                     />
                   )}
                   <Title order={4} mt="md">

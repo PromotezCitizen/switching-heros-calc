@@ -3,6 +3,7 @@
  * 가호 추천은 가벼워 작업자 없이 먼저 하나씩 돌리고, 전부 계산이면 대상마다 추천된 가호를 낀 것으로 보고 카드와 특성을 계산한다 (특성만, 카드만은 지금 낀 가호 그대로).
  * 카드 추천 묶음 (TARGET_BUNDLES 앞 대상) 을 BATCH.CARD_LANES 개씩 돌리고, 다 끝나면 특성 추천 묶음 (MASTERY_BUNDLES 앞 대상) 을
  * BATCH.MASTERY_LANES 개씩 (지금 1개씩 차례로) 돌린다. 특성은 그 대상 묶음에 추천된 카드를 낀 것으로 계산한다. 대상 하나가 끝날 때마다 그 대상의 저장 칸에 결과를 넣는다 (화면의 개별 추천과 같은 칸 · 같은 모양).
+ * 유니크까지가 켜져 있으면 특성 단계 앞에서 공통 장비 배치를 정하고 (값이 가장 낮은 대상에서, gearBase.ts), 나머지 대상은 그 아티팩트 배치를 고정해 돌린다.
  * 멈추면 돌던 작업자를 끝내고, 끝나지 않은 대상의 결과는 버린다 (멈추면 중간 결과 버림)
  */
 import { CONSTS } from '@/CONSTS';
@@ -14,6 +15,13 @@ import type { CardRecommendation } from '@/cardOptimizer/recommendCards';
 import { CARD_FIXED_KEY, cardResultKey, fixedCardIdsOf, storedCardResult } from '@/cardOptimizer/cardResult';
 import { valuesWithLoadout, type Loadout } from '@/cardOptimizer/loadout';
 import { fairyGearResultKey, runFairyGearRecommendation } from '@/fairyGear/fairyGearResult';
+import {
+  GEAR_BASE_MISSING,
+  gearArtifactKey,
+  gearBaseTarget,
+  gearSignature,
+  storedGearArtifact,
+} from '@/masteryOptimizer/gearBase';
 import { optimizerInputsFor, optimizerValuesFor, withUniqueOn } from '@/masteryOptimizer/optimizerInputs';
 import type { RecommendMessage, RecommendRequest, RecommendResult } from '@/masteryOptimizer/recommendWorkerTypes';
 import { masteryResultKey, resultSlot, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
@@ -60,6 +68,8 @@ export interface BatchOptions {
   cardTargets?: readonly DamageTarget[];
   save: (key: string, value: string) => void;
   onProgress: (progress: BatchProgress) => void;
+  /** 공통 장비 배치를 정할 대상을 고르는 함수 (시험용, 기본은 값이 가장 낮은 대상) */
+  gearBaseOf?: (valuesFor: (target: DamageTarget) => CalcValues) => DamageTarget;
 }
 
 /** 일을 limit 개씩 동시에 돌린다 */
@@ -88,6 +98,7 @@ export function startBatch({
   cardTargets = BATCH_CARD_TARGETS,
   save,
   onProgress,
+  gearBaseOf,
 }: BatchOptions): BatchHandle {
   const workers = new Set<Worker>();
   let stopped = false;
@@ -183,6 +194,20 @@ export function startBatch({
     return loadout ? valuesWithLoadout(valuesFor(target), tables, loadout) : valuesFor(target);
   };
 
+  const takeMasteryDone = (message: unknown) =>
+    (message as RecommendMessage).type === 'done'
+      ? (message as Extract<RecommendMessage, { type: 'done' }>).result
+      : undefined;
+  const saveMastery = (target: DamageTarget, result: RecommendResult) => {
+    const stored: StoredMasteryResult = {
+      allocation: result.allocation,
+      baseEfficiency: result.baseEfficiency,
+      efficiency: result.efficiency,
+      ...(result.unique ? { unique: result.unique } : {}),
+    };
+    save(masteryResultKey(target, swap, withUnique), JSON.stringify(stored));
+  };
+
   const done = (async (): Promise<BatchProgress> => {
     report();
     await runPool(runsFairyGear ? [...BATCH_FAIRY_GEAR_TARGETS] : [], 1, (target) =>
@@ -245,27 +270,56 @@ export function startBatch({
     if (stopped) return progress;
     if (runsMastery) progress.phase = 'mastery';
     report();
-    await runPool(runsMastery ? [...masteryTargets] : [], BATCH.MASTERY_LANES, (target) =>
+    const targets = runsMastery ? [...masteryTargets] : [];
+    // 유니크까지: 공통 장비 배치를 먼저 정한다 (gearBase.ts). 값이 가장 낮은 대상을 찾아, 저장된 배치가 그 대상에서 정한 것이고
+    // 낡지 않았으면 그대로 쓰고, 아니면 그 대상부터 돌려 배치를 정한다 (이번 대상에 없어도 돌리고 결과를 저장한다)
+    let gearArtifact: Record<string, number> | null = null;
+    let gearBase: DamageTarget | null = null;
+    if (withUnique && targets.length > 0) {
+      const damage = optimizerInputsFor(storeValues, targets[0]).damage;
+      gearBase = (gearBaseOf ?? ((valuesOf) => gearBaseTarget(valuesOf, tables, damage).target))(masteryValuesFor);
+      const signature = gearSignature(
+        masteryValuesFor(gearBase),
+        tables,
+        optimizerInputsFor(storeValues, gearBase).userLevel,
+      );
+      const stored = storedGearArtifact(storeValues[gearArtifactKey(swap)], signature);
+      if (stored && stored.base === gearBase && !targets.includes(gearBase)) gearArtifact = stored.artifact;
+      else {
+        const base = gearBase;
+        await withRunning(base, async () => {
+          const result = await runWorker<RecommendRequest, RecommendResult>(
+            masteryWorker,
+            { values: masteryValuesFor(base), tables, inputs: optimizerInputsFor(storeValues, base), withUnique },
+            takeMasteryDone,
+          );
+          if (!result || stopped || !result.unique) return;
+          saveMastery(base, result);
+          gearArtifact = result.unique.loadout.artifact;
+          if (signature) save(gearArtifactKey(swap), JSON.stringify({ artifact: gearArtifact, base, signature }));
+          if (targets.includes(base)) progress.masteryDone += 1;
+        });
+      }
+    }
+    const rest = targets.filter((target) => target !== gearBase);
+    if (withUnique && !gearArtifact && !stopped) {
+      // 공통 배치를 못 정했으면 나머지 대상은 건너뛴다
+      for (const target of rest) progress.failed.push(`${target}: ${GEAR_BASE_MISSING}`);
+      report();
+    }
+    const fixedArtifact: Record<string, number> | null = gearArtifact;
+    await runPool(withUnique && !fixedArtifact ? [] : rest, BATCH.MASTERY_LANES, (target) =>
       withRunning(target, async () => {
         const request: RecommendRequest = {
           values: masteryValuesFor(target),
           tables,
           inputs: optimizerInputsFor(storeValues, target),
           withUnique,
+          ...(fixedArtifact ? { fixedArtifact } : {}),
         };
-        const result = await runWorker<RecommendRequest, RecommendResult>(masteryWorker, request, (message) =>
-          (message as RecommendMessage).type === 'done'
-            ? (message as Extract<RecommendMessage, { type: 'done' }>).result
-            : undefined,
-        );
+        const result = await runWorker<RecommendRequest, RecommendResult>(masteryWorker, request, takeMasteryDone);
         if (!result || stopped) return;
-        const stored: StoredMasteryResult = {
-          allocation: result.allocation,
-          baseEfficiency: result.baseEfficiency,
-          efficiency: result.efficiency,
-          ...(result.unique ? { unique: result.unique } : {}),
-        };
-        save(masteryResultKey(target, swap, withUnique), JSON.stringify(stored));
+        saveMastery(target, result);
         progress.masteryDone += 1;
       }),
     );

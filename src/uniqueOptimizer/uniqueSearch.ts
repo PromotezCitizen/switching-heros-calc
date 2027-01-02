@@ -4,7 +4,8 @@
  * - 아티팩트: 확률 a 의 칸 k개를 후보 b 로 (b 의 칸 수가 칸 있는 장비 수를 넘지 않게)
  * - 전승된 능력: 옵션 a 인 칸 k개를 후보 b 로 (등급이 높은 칸부터)
  * 출발점: 지금 배치, 그리고 후보마다 "아티팩트를 그 후보부터 채우고 전승된 능력 칸을 모두 그 후보로" 한 배치.
- * 출발점마다 더 오르지 않을 때까지 옮기고 (오르는 이동이 보이면 바로 받는다), 잰 배치 중 효율 상위를 돌려준다
+ * 출발점마다 더 오르지 않을 때까지 옮기고 (오르는 이동이 보이면 바로 받는다), 잰 배치 중 효율 상위를 돌려준다.
+ * 아티팩트 배치를 고정하면 (fixedArtifact) 모든 출발점의 아티팩트를 그 배치로 두고 전승된 능력 칸만 옮긴다
  */
 import {
   UNIQUE_CANDIDATES,
@@ -37,6 +38,8 @@ export interface UniqueSearchOptions {
   evaluate: (loadout: UniqueLoadout) => number;
   /** 돌려줄 상위 배치 수 */
   keep: number;
+  /** 고정할 아티팩트 배치 (확률 → 칸 수). 있으면 아티팩트 칸은 옮기지 않는다 */
+  fixedArtifact?: Record<string, number>;
   maxEvaluations?: number;
   shouldStop?: () => boolean;
   onProgress?: (progress: UniqueSearchProgress) => void;
@@ -121,6 +124,7 @@ export function searchUniqueLoadouts({
   current,
   evaluate,
   keep,
+  fixedArtifact,
   maxEvaluations = DEFAULT_MAX_EVALUATIONS,
   shouldStop,
   onProgress,
@@ -140,7 +144,10 @@ export function searchUniqueLoadouts({
     return efficiency;
   };
   // 출발점: 지금 배치, 후보마다 몰아 준 배치
-  const starts = [current, ...UNIQUE_CANDIDATES.map((focus) => focusedLoadout(resources, focus))];
+  const freeStarts = [current, ...UNIQUE_CANDIDATES.map((focus) => focusedLoadout(resources, focus))];
+  const starts = fixedArtifact
+    ? freeStarts.map((start) => ({ artifact: fixedArtifact, inherit: start.inherit }))
+    : freeStarts;
   for (const start of starts) {
     if (exhausted()) break;
     let here = start;
@@ -150,7 +157,8 @@ export function searchUniqueLoadouts({
       improved = false;
       for (const next of neighbours(resources, here)) {
         if (exhausted()) break;
-        if (!feasible(next, current, resources)) continue;
+        // 고정이면 전승된 능력 칸 이동만 (아티팩트 이동은 새 객체를 만든다)
+        if (fixedArtifact ? next.artifact !== here.artifact : !feasible(next, current, resources)) continue;
         const nextScore = score(next);
         if (nextScore > hereScore + IMPROVEMENT_EPSILON) {
           here = next;

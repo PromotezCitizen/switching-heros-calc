@@ -6,7 +6,7 @@ import type { DamageTarget } from '@/dpm/targetDamage';
 import { loadTestTables } from '@/test/loadTestTables';
 import { importSave, pickDefault, type SaveFiles } from '@/usb/saveImport/importSave';
 import saveSubset1018 from '@/usb/saveImport/saveSubset1018.json';
-import { runUniqueRecommendation } from '@/uniqueOptimizer/runUniqueRecommendation';
+import { GEAR_BASE_MISMATCH, runUniqueRecommendation } from '@/uniqueOptimizer/runUniqueRecommendation';
 import { artifactFeasible, type UniqueLoadout, type UniqueResources } from '@/uniqueOptimizer/uniqueLoadout';
 import { focusedLoadout, loadoutKey, searchUniqueLoadouts } from '@/uniqueOptimizer/uniqueSearch';
 
@@ -75,6 +75,26 @@ describe('유니크 옵션 배치 탐색 (가짜 효율)', () => {
     expect(new Set(top.map((scored) => loadoutKey(scored.loadout))).size).toBe(top.length);
     expect(top[0].efficiency).toBe(160);
   });
+
+  it('아티팩트 배치를 고정하면 잰 배치의 아티팩트는 모두 그 배치이고 전승된 능력 칸만 옮긴다', () => {
+    const fixedArtifact = { spearAttack: 10, barrier: 10 };
+    const seen: UniqueLoadout[] = [];
+    // 효율 = 무자비 확률 (아티팩트에는 없어서 전승된 능력 칸으로만 오른다)
+    const evaluate = (loadout: UniqueLoadout) => {
+      seen.push(loadout);
+      return chanceOf(loadout, 'smite', 0);
+    };
+    const { top } = searchUniqueLoadouts({
+      resources: RESOURCES,
+      current: { artifact: { switchingBoost: 10, skillCombo: 10 }, inherit: ['barrier', 'barrier'] },
+      evaluate,
+      keep: 3,
+      fixedArtifact,
+    });
+    expect(seen.every((loadout) => loadout.artifact === fixedArtifact)).toBe(true);
+    expect(top[0].loadout).toEqual({ artifact: fixedArtifact, inherit: ['smite', 'smite'] });
+    expect(top[0].efficiency).toBe(60);
+  });
 });
 
 describe('실제 세이브 (1018) 빠른 선별', () => {
@@ -111,6 +131,40 @@ describe('실제 세이브 (1018) 빠른 선별', () => {
     },
     600_000,
   );
+});
+
+describe('실제 세이브 (1018) 아티팩트 배치 고정', () => {
+  const tables = loadTestTables();
+  const raw = saveSubset1018 as unknown as Omit<SaveFiles, 'Default'> & { Default: Parameters<typeof pickDefault>[0] };
+  const imported = importSave({ ...raw, Default: pickDefault(raw.Default) }, tables);
+  const values = { ...imported.values, [ACCOUNT_KEYS.vipLevel]: imported.accountValues[ACCOUNT_KEYS.vipLevel] };
+  const inputsOf = (target: DamageTarget) => ({
+    userLevel: Number(imported.accountValues[ACCOUNT_KEYS.userLevel]),
+    vipLevel: Number(imported.accountValues[ACCOUNT_KEYS.vipLevel]),
+    target,
+    damage: { targetsPerSkill: CONSTS.dpm.NORMAL_TARGETS, orbShardHits: {}, targetStatusCount: {}, swap: true },
+  });
+
+  it('한 대상에서 고른 아티팩트 배치를 고정하면 다른 대상의 결과도 그 배치이고, 따로 고른 결과보다 높지 않다', () => {
+    const base = runUniqueRecommendation(values, tables, inputsOf('stageBoss'), { skipTraits: true });
+    for (const target of ['stage', 'attributeHero'] as DamageTarget[]) {
+      const free = runUniqueRecommendation(values, tables, inputsOf(target), { skipTraits: true });
+      const fixed = runUniqueRecommendation(values, tables, inputsOf(target), {
+        skipTraits: true,
+        fixedArtifact: base.loadout.artifact,
+      });
+      expect(fixed.loadout.artifact).toEqual(base.loadout.artifact);
+      expect(fixed.finalists.every((finalist) => finalist.loadout.artifact === base.loadout.artifact)).toBe(true);
+      expect(fixed.efficiency).toBeLessThanOrEqual(free.efficiency + 1e-9);
+      expect(fixed.screenEvaluations).toBeLessThan(free.screenEvaluations);
+    }
+  }, 600_000);
+
+  it('고정할 배치의 칸 수 합이 지금 장비 칸 수와 다르면 계산하지 않는다', () => {
+    expect(() =>
+      runUniqueRecommendation(values, tables, inputsOf('stage'), { skipTraits: true, fixedArtifact: { smite: 1 } }),
+    ).toThrow(GEAR_BASE_MISMATCH);
+  });
 });
 
 describe.runIf(Boolean(import.meta.env.UNIQUE_FULL))(

@@ -41,6 +41,8 @@ interface Props {
   pick?: UniquePick;
   /** 추천한 특성 배분 (추천 뒤 확률을 셀 때) */
   allocation: Allocation;
+  /** 아티팩트 배치가 모든 대상 공통 배치면 그 배치를 정한 대상 이름 */
+  gearBaseName?: string;
 }
 
 function formatChance(value: number | undefined): string {
@@ -50,9 +52,10 @@ function formatChance(value: number | undefined): string {
 /**
  * 특성 추천 결과의 확률 표 (보기 전용): 열 = 확률 5종, 줄 = 추천 뒤 확률.
  * "유니크까지" 결과면 전승 능력 칸 수 줄, 장비 하나에 같이 넣을 옵션과 장비 수 표, 자원 요약을 더한다.
- * 지금 장비 칸 수로 나눌 수 없는 결과는 조합 표 대신 장비 유니크 칸 수 줄을 보인다
+ * 지금 장비 칸 수로 나눌 수 없는 결과는 조합 표 대신 장비 유니크 칸 수 줄을 보인다.
+ * 아티팩트 배치가 모든 대상 공통 배치면 그 사실을 한 줄로 알린다
  */
-function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allocation }: Props) {
+function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allocation, gearBaseName }: Props) {
   const { t: translate } = useTranslation();
   const resources = useMemo(() => uniqueResources(calcValues, tables), [calcValues, tables]);
   const traits = useMemo(() => masteryTraits(tables.Mastery), [tables]);
@@ -188,6 +191,9 @@ function UniqueResultView({ calcValues, tables, descriptions, inputs, pick, allo
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
+      )}
+      {showUnique && gearBaseName && (
+        <Text size="xs">{translate('optimizer.gearBase.common', { base: gearBaseName })}</Text>
       )}
       {showUnique && resources && (
         <Text size="xs">

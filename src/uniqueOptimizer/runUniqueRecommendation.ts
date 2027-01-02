@@ -3,7 +3,8 @@
  * 1. 빠른 선별: 배치를 재며 칸을 옮긴다 (searchUniqueLoadouts). 배치마다 지금 특성 배분과, 확률에 맞춰 얼티밋을 바꾼 배분
  *    (makeScreenAllocation) 중 효율이 높은 쪽으로 잰다
  * 2. 최종: 선별 상위 배치마다 그 배분에서 출발해 특성 추천 (runMasteryRecommendation) 을 돌려 효율이 가장 높은 배치와 특성 배분을 고른다
- * 비교 기준은 지금 계정 그대로 (지금 칸 값, 지금 특성 배분, 카드는 비움) 의 효율
+ * 비교 기준은 지금 계정 그대로 (지금 칸 값, 지금 특성 배분, 카드는 비움) 의 효율.
+ * 아티팩트 배치를 고정하면 (fixedArtifact, 장비 기준 대상의 배치) 전승된 능력 칸과 특성만 고른다
  */
 import { masteryTraits } from '@/calc/sources/masteryRuneBuff/mastery';
 import { createTabLineCache } from '@/calc/tabLineCache';
@@ -63,10 +64,14 @@ export interface UniqueRunOptions {
   maxScreenEvaluations?: number;
   /** 특성 추천 단계를 건너뛴다 (시험, 측정용) */
   skipTraits?: boolean;
+  /** 고정할 아티팩트 배치 (확률 → 칸 수). 지금 장비 칸 수와 맞지 않으면 GEAR_BASE_MISMATCH 를 던진다 */
+  fixedArtifact?: Record<string, number>;
 }
 
 /** 세이브를 불러오지 않아 아티팩트 장비 정보가 없을 때 던지는 메시지 */
 export const NO_ARTIFACT_ITEMS = 'noArtifactItems';
+/** 고정할 아티팩트 배치의 칸 수 합이 지금 장비의 칸 수와 다를 때 던지는 메시지 */
+export const GEAR_BASE_MISMATCH = 'gearBaseMismatch';
 
 export function runUniqueRecommendation(
   values: CalcValues,
@@ -82,10 +87,21 @@ function searchUniqueRecommendation(
   values: CalcValues,
   tables: StatTables,
   inputs: OptimizerInputs,
-  { onProgress, finalCandidates = FINAL_CANDIDATES, maxScreenEvaluations, skipTraits = false }: UniqueRunOptions,
+  {
+    onProgress,
+    finalCandidates = FINAL_CANDIDATES,
+    maxScreenEvaluations,
+    skipTraits = false,
+    fixedArtifact,
+  }: UniqueRunOptions,
 ): UniqueRecommendation {
   const resources = uniqueResources(values, tables);
   if (!resources) throw new Error(NO_ARTIFACT_ITEMS);
+  if (fixedArtifact) {
+    const fixedSlots = Object.values(fixedArtifact).reduce((sum, count) => sum + count, 0);
+    const slots = resources.itemSlotCounts.reduce((sum, count) => sum + count, 0);
+    if (fixedSlots !== slots) throw new Error(GEAR_BASE_MISMATCH);
+  }
   const traits = masteryTraits(tables.Mastery);
   const allocation = allocationFromValues(values, traits);
   const evaluateValues = (next: CalcValues, at: Allocation) =>
@@ -116,6 +132,7 @@ function searchUniqueRecommendation(
     resources,
     current,
     keep: finalCandidates,
+    fixedArtifact,
     maxEvaluations: maxScreenEvaluations,
     evaluate: evaluateLoadout,
     onProgress: ({ evaluations, best }) => onProgress?.({ phase: 'screen', evaluations, efficiency: best.efficiency }),

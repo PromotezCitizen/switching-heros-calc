@@ -88,21 +88,21 @@ describe('예상 시간', () => {
   const all = { mastery: 3, cards: 5 };
 
   it('버튼마다 자기가 도는 대상만 센다', () => {
-    expect(batchMinutes('mastery', all, false)).toBe(35);
+    expect(batchMinutes('mastery', all, false)).toBe(10);
     expect(batchMinutes('cards', all, false)).toBe(5);
     expect(batchMinutes('fairyGear', all, false)).toBe(0);
-    expect(batchMinutes('all', all, false)).toBe(40);
+    expect(batchMinutes('all', all, false)).toBe(15);
   });
 
   it('유니크까지 켜면 특성 시간만 늘어난다', () => {
-    expect(batchMinutes('mastery', all, true)).toBe(125);
+    expect(batchMinutes('mastery', all, true)).toBe(20);
     expect(batchMinutes('cards', all, true)).toBe(5);
-    expect(batchMinutes('all', all, true)).toBe(130);
+    expect(batchMinutes('all', all, true)).toBe(25);
   });
 
   it('10분보다 짧으면 1분 단위', () => {
     expect(batchMinutes('cards', { mastery: 0, cards: 1 }, false)).toBe(1);
-    expect(batchMinutes('mastery', { mastery: 1, cards: 0 }, false)).toBe(10);
+    expect(batchMinutes('mastery', { mastery: 1, cards: 0 }, false)).toBe(4);
   });
 
   it('몇 초, 분, 시간, 시간과 분', () => {

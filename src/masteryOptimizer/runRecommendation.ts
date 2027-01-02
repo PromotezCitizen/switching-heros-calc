@@ -25,6 +25,7 @@ import {
   equippedPetIds,
   formationHeroAttributes,
   formationHeroGenders,
+  formationHeroJob,
   formationHeroTargetUnits,
 } from '@/calc/sources/masteryRuneBuff/ultimate';
 
@@ -37,18 +38,20 @@ export interface RunCallbacks {
   onProgress?: (progress: RecommendProgress) => void;
 }
 
-/** 입력값의 편성 (히어로 속성, 성별, 특화, 펫) 을 반영한 고정 · 무시 규칙 */
+/** 입력값의 편성 (히어로 속성, 성별, 특화, 펫, 직업 특성 기준 슬롯의 직업) 을 반영한 고정 · 무시 규칙 */
 export function formationPolicyFor(
   values: CalcValues,
   traits: MasteryTrait[],
   tables: StatTables,
   target: DamageTarget,
+  jobTraitSlot: number = CONSTS.dpm.OPTIMIZER_RULES.JOB_TRAIT_SLOT_DEFAULT,
 ): TraitPolicy {
   return traitPolicyFor(target, traits, {
     attributes: formationHeroAttributes(values, tables),
     genders: formationHeroGenders(values, tables),
     targetUnits: formationHeroTargetUnits(values, tables),
     petCounts: equippedPetCounts(equippedPetIds(values), tables.Pet),
+    jobTraitJob: formationHeroJob(values, tables, jobTraitSlot),
   });
 }
 
@@ -76,7 +79,7 @@ function searchRecommendation(
   inputs: OptimizerInputs,
   { onBase, onProgress }: RunCallbacks,
 ): Recommendation {
-  const basePolicy = formationPolicyFor(values, traits, tables, inputs.target);
+  const basePolicy = formationPolicyFor(values, traits, tables, inputs.target, inputs.jobTraitSlot);
   // 지금 프리셋은 비교 기준이다
   const current = allocationFromValues(values, traits);
   // 최대로 찍어도 100% 에 닿지 않는 확률의 특성은 먼저 찍지 않는다 (예: 매직 가드 50%). 계정 배분 위에 확률 특성만 최대로 올려 잰다

@@ -22,7 +22,12 @@ import {
   gearSignature,
   storedGearArtifact,
 } from '@/masteryOptimizer/gearBase';
-import { optimizerInputsFor, optimizerValuesFor, withUniqueOn } from '@/masteryOptimizer/optimizerInputs';
+import {
+  jobTraitSlotOf,
+  optimizerInputsFor,
+  optimizerValuesFor,
+  withUniqueOn,
+} from '@/masteryOptimizer/optimizerInputs';
 import type { RecommendMessage, RecommendRequest, RecommendResult } from '@/masteryOptimizer/recommendWorkerTypes';
 import { masteryResultKey, resultSlot, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
 import { bundleTarget, masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
@@ -161,6 +166,9 @@ export function startBatch({
   const swap = optimizerInputsFor(storeValues, BATCH_MASTERY_TARGETS[0]).damage.swap === true;
   // 유니크까지: 특성 추천이 유니크 칸도 함께 고르고, 결과는 따로 저장한다
   const withUnique = withUniqueOn(storeValues);
+  // 직업 특성 기준 슬롯: 특성 추천의 입력에 넣고, 결과와 공통 배치는 슬롯별로 따로 저장한다
+  const jobTraitSlot = jobTraitSlotOf(storeValues);
+  const masteryInputsFor = (target: DamageTarget) => ({ ...optimizerInputsFor(storeValues, target), jobTraitSlot });
   const ownedText = storeValues[OWNED_CARDS_KEY] ?? '';
   const fixedCardIds = fixedCardIdsOf(storeValues[CARD_FIXED_KEY]);
 
@@ -205,7 +213,7 @@ export function startBatch({
       efficiency: result.efficiency,
       ...(result.unique ? { unique: result.unique } : {}),
     };
-    save(masteryResultKey(target, swap, withUnique), JSON.stringify(stored));
+    save(masteryResultKey(target, swap, withUnique, jobTraitSlot), JSON.stringify(stored));
   };
 
   const done = (async (): Promise<BatchProgress> => {
@@ -283,20 +291,21 @@ export function startBatch({
         tables,
         optimizerInputsFor(storeValues, gearBase).userLevel,
       );
-      const stored = storedGearArtifact(storeValues[gearArtifactKey(swap)], signature);
+      const stored = storedGearArtifact(storeValues[gearArtifactKey(swap, jobTraitSlot)], signature);
       if (stored && stored.base === gearBase && !targets.includes(gearBase)) gearArtifact = stored.artifact;
       else {
         const base = gearBase;
         await withRunning(base, async () => {
           const result = await runWorker<RecommendRequest, RecommendResult>(
             masteryWorker,
-            { values: masteryValuesFor(base), tables, inputs: optimizerInputsFor(storeValues, base), withUnique },
+            { values: masteryValuesFor(base), tables, inputs: masteryInputsFor(base), withUnique },
             takeMasteryDone,
           );
           if (!result || stopped || !result.unique) return;
           saveMastery(base, result);
           gearArtifact = result.unique.loadout.artifact;
-          if (signature) save(gearArtifactKey(swap), JSON.stringify({ artifact: gearArtifact, base, signature }));
+          if (signature)
+            save(gearArtifactKey(swap, jobTraitSlot), JSON.stringify({ artifact: gearArtifact, base, signature }));
           if (targets.includes(base)) progress.masteryDone += 1;
         });
       }
@@ -313,7 +322,7 @@ export function startBatch({
         const request: RecommendRequest = {
           values: masteryValuesFor(target),
           tables,
-          inputs: optimizerInputsFor(storeValues, target),
+          inputs: masteryInputsFor(target),
           withUnique,
           ...(fixedArtifact ? { fixedArtifact } : {}),
         };

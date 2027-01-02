@@ -11,6 +11,7 @@ import { formatEfficiency } from '@/masteryOptimizer/formatEfficiency';
 import { TARGET_PRESET_FIELD, valuesForTarget } from '@/usb/saveImport/contentPresets';
 import { calcValuesOf } from '@/calc/storeKeys';
 import type { CalcValues } from '@/calc/types';
+import ChoiceChips from '@/components/ChoiceChips';
 import { FlagField, GroupedSelectField } from '@/components/StoreFields';
 import CardRecommendSection from '@/cardOptimizer/CardRecommendSection';
 import UniqueResultView from '@/uniqueOptimizer/UniqueResultView';
@@ -27,6 +28,7 @@ import type { DamageTarget } from '@/dpm/targetDamage';
 import { valuesWithAllocation } from '@/masteryOptimizer/evaluate';
 import { OPTIMIZER_TABLES } from '@/masteryOptimizer/optimizerTables';
 import { usedPoints } from '@/masteryOptimizer/rules';
+import { jobTraitSlotOf } from '@/masteryOptimizer/optimizerInputs';
 import { optimizerSnapshot, type OptimizerInputs } from '@/masteryOptimizer/snapshot';
 import { masteryResultKey, parseMasteryResult, type StoredMasteryResult } from '@/masteryOptimizer/storedResult';
 import {
@@ -54,7 +56,7 @@ import { useCalcStore } from '@/store/useCalcStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useUiValue } from '@/store/useUiStore';
 
-const { TARGETS, NORMAL_TARGETS, MAX_TARGETS } = CONSTS.dpm;
+const { TARGETS, NORMAL_TARGETS, MAX_TARGETS, OPTIMIZER_RULES } = CONSTS.dpm;
 const { STICKY_HEADER_HEIGHT_VAR, STICKY_HEADER_Z_INDEX } = CONSTS.display;
 /** 바로 가기로 간 칸과 위에 붙은 최적화 대상 칸 사이 간격 (px, 페이지 칸 간격 md 와 같음) */
 const SECTION_SCROLL_GAP = 16;
@@ -66,6 +68,7 @@ const TARGET_KEY = OPTIMIZER_KEYS.target;
 const TARGET_LABEL_JOINER = ', ';
 const AUTO_SWAP_KEY = OPTIMIZER_KEYS.autoSwap;
 const WITH_UNIQUE_KEY = OPTIMIZER_KEYS.withUnique;
+const JOB_TRAIT_SLOT_KEY = OPTIMIZER_KEYS.jobTraitSlot;
 /** 맨 밑 효율 내역 표에 보이는 줄 종류: 전용 스킬, 교체 스킬 */
 const SHOWN_PART_KINDS: readonly string[] = ['char', 'swap'];
 /** 추정한 값을 알리는 코드의 앞부분 (src/dpm: `estimate:<이름>:<스킬 번호>`) */
@@ -154,6 +157,7 @@ export default function OptimizerPage() {
   );
   const autoSwap = storeValues[AUTO_SWAP_KEY] !== 'false';
   const withUnique = storeValues[WITH_UNIQUE_KEY] === 'true';
+  const jobTraitSlot = jobTraitSlotOf(storeValues);
   const userLevel = readNumber(storeValues, USER_LEVEL_KEY);
   const vipLevel = readNumber(storeValues, ACCOUNT_KEYS.vipLevel);
 
@@ -170,9 +174,10 @@ export default function OptimizerPage() {
       },
     };
   }, [userLevel, vipLevel, target, autoSwap]);
+  // 직업 특성 기준 슬롯은 특성 추천의 입력에만 넣는다
   const masteryInputs = useMemo(
-    (): OptimizerInputs | null => (inputs ? { ...inputs, target: masteryTarget } : null),
-    [inputs, masteryTarget],
+    (): OptimizerInputs | null => (inputs ? { ...inputs, target: masteryTarget, jobTraitSlot } : null),
+    [inputs, masteryTarget, jobTraitSlot],
   );
 
   // 공통 장비 배치 (유니크까지): 아티팩트 유니크 배치는 값이 가장 낮은 대상에서 정해 모든 대상에 고정한다 (gearBase.ts)
@@ -180,7 +185,7 @@ export default function OptimizerPage() {
     () => (withUnique && tables.status === 'ready' ? gearSignature(masteryCalcValues, tables.data, userLevel) : null),
     [withUnique, tables, masteryCalcValues, userLevel],
   );
-  const gearText = storeValues[gearArtifactKey(autoSwap)];
+  const gearText = storeValues[gearArtifactKey(autoSwap, jobTraitSlot)];
   const gearRecord = useMemo(() => storedGearArtifact(gearText, gearSign), [gearText, gearSign]);
   /** 배치를 정하는 대상: 저장된 배치가 있으면 그 배치를 정한 대상, 없으면 지금 값이 가장 낮은 대상 */
   const gearBase = useMemo((): DamageTarget | null => {
@@ -244,7 +249,7 @@ export default function OptimizerPage() {
   }, [locked, target, chosenTarget, setStoreValue]);
   const done = recommendState.status === 'done' ? recommendState : null;
   /** 지금 최적화 대상과 자동 교체 상태에 맞는 결과 저장 칸 */
-  const resultKey = masteryResultKey(masteryTarget, autoSwap, withUnique);
+  const resultKey = masteryResultKey(masteryTarget, autoSwap, withUnique, jobTraitSlot);
   /** 계산을 시작한 때의 저장 칸: 계산 중에 대상이나 자동 교체를 바꿔도 끝난 결과는 시작한 때의 칸에 저장한다 */
   const runKeyRef = useRef(resultKey);
   /** 계산을 시작한 때의 대상 (다른 대상을 보는 동안 무엇이 계산 중인지 알리는 데 쓴다) */
@@ -297,7 +302,9 @@ export default function OptimizerPage() {
     runTargetRef.current = masteryTarget;
     if (gearNeeded) return;
     runGearRef.current =
-      withUnique && !usesGear && gearSign ? { key: gearArtifactKey(autoSwap), signature: gearSign } : null;
+      withUnique && !usesGear && gearSign
+        ? { key: gearArtifactKey(autoSwap, jobTraitSlot), signature: gearSign }
+        : null;
     recommendation.start({
       values: masteryCalcValues,
       tables: tables.data,
@@ -396,6 +403,17 @@ export default function OptimizerPage() {
           {withUnique && gearBase && (
             <Text size="sm">{translate('optimizer.gearBase.summary', { base: gearBaseName })}</Text>
           )}
+          {/* 직업 특성 기준: 고른 슬롯 히어로의 직업 특성만 찍는다. 결과는 슬롯마다 따로 저장한다 */}
+          <ChoiceChips
+            label={translate('optimizer.jobTraitSlot.label')}
+            value={String(jobTraitSlot)}
+            options={OPTIMIZER_RULES.JOB_TRAIT_SLOTS.map((slot) => ({
+              value: String(slot),
+              label: translate('optimizer.jobTraitSlot.option', { slot }),
+            }))}
+            disabled={locked}
+            onChange={(next) => next && setStoreValue(JOB_TRAIT_SLOT_KEY, next)}
+          />
           {locked && <Text size="sm">{translate('optimizer.lockedWhileRunning')}</Text>}
           {/* 유저 레벨은 계정 › 기본 정보에서 넣고 여기는 요약만. 맞는 적 수는 고정값 */}
           <Text size="sm">

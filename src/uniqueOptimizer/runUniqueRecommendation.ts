@@ -114,7 +114,7 @@ function searchUniqueRecommendation(
     allocation,
     evaluate: (at) => evaluateValues(values, at),
     userLevel: inputs.userLevel,
-    ignored: formationPolicyFor(values, traits, tables, inputs.target).ignored,
+    ignored: formationPolicyFor(values, traits, tables, inputs.target, inputs.jobTraitSlot).ignored,
   });
   // 배치 → 그 배치를 잰 배분 (특성 추천의 출발점)
   const screened = new Map<string, Allocation>();

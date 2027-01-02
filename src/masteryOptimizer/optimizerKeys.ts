@@ -12,4 +12,6 @@ export const OPTIMIZER_KEYS = {
   autoSwap: `${KEY_PREFIX}autoSwap`,
   /** 유니크까지: 특성 추천이 아티팩트 유니크 칸, 전승된 능력 칸도 함께 고른다 (저장된 값이 없으면 꺼짐) */
   withUnique: `${KEY_PREFIX}withUnique`,
+  /** 직업 특성 기준 슬롯 (저장된 값이 없으면 OPTIMIZER_RULES.JOB_TRAIT_SLOT_DEFAULT) */
+  jobTraitSlot: `${KEY_PREFIX}jobTraitSlot`,
 } as const;

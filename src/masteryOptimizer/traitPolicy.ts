@@ -1,13 +1,14 @@
 /**
  * 특성 추천의 고정 · 무시 규칙 (consts OPTIMIZER_RULES).
  * - fixed: 출발 배분에서 최대 레벨로 찍고, 탐색 중에 빼지 않는다
- * - ignored: 찍지 않는다 (무시 목록 + 체력을 올리는 얼티밋 + 편성, 대상에 맞지 않는 특성)
+ * - ignored: 찍지 않는다 (무시 목록 + 체력을 올리는 얼티밋 + 편성, 대상에 맞지 않는 특성 + 기준 슬롯 히어로의 직업이 아닌 직업 특성)
  */
 import { CONSTS } from '@/CONSTS';
 import type { MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
 import type { DamageTarget } from '@/dpm/targetDamage';
 
 const { OPTIMIZER_RULES, TARGETS } = CONSTS.dpm;
+const { JOBS } = CONSTS.heroWeaponCardPet;
 
 export interface TraitPolicy {
   fixed: ReadonlySet<string>;
@@ -27,6 +28,25 @@ export interface Formation {
   targetUnits?: readonly string[];
   /** 장착 펫 속성별 수 (equippedPetCounts) */
   petCounts?: Record<string, number>;
+  /** 직업 특성 기준 슬롯 히어로의 직업 (formationHeroJob). 없으면 직업 특성을 빼지 않는다 */
+  jobTraitJob?: string;
+}
+
+/** 특성 스탯 이름에 마디로 든 직업 (Swordsman_AttackSpeed, _per_Archer_AttackDamage). 없으면 undefined */
+export function traitJob(trait: MasteryTrait): string | undefined {
+  const parts = trait.statName.split('_');
+  return JOBS.find((job) => parts.includes(job));
+}
+
+/** 직업 특성 (얼티밋 빼고) 중 기준 슬롯 히어로의 직업이 아닌 것. 그 직업을 모르면 빼지 않는다 */
+function offJobTraits(traits: MasteryTrait[], jobTraitJob: string | undefined): readonly string[] {
+  if (!jobTraitJob || !(JOBS as readonly string[]).includes(jobTraitJob)) return [];
+  return traits
+    .filter((trait) => {
+      const job = trait.ultimate ? undefined : traitJob(trait);
+      return job !== undefined && job !== jobTraitJob;
+    })
+    .map((trait) => trait.rNo);
 }
 
 /** 장착 펫이 가장 많은 속성이 아닌 지배자 특성 */
@@ -71,6 +91,7 @@ export function traitPolicyFor(target: DamageTarget, traits: MasteryTrait[] = []
           ...offFormation('gender', formation.genders),
           ...offTargetUnit(formation.targetUnits),
           ...offPetMaster(formation.petCounts),
+          ...offJobTraits(traits, formation.jobTraitJob),
         ]
       : []),
     ...hpUltimates,

@@ -118,13 +118,20 @@ describe('공통 장비 배치 저장', () => {
 
 /** 특성 작업자가 받은 요청 (순서대로): 대상과 고정 배치 */
 let requests: { target: string; fixedArtifact?: Record<string, number> }[] = [];
+/** 특성 작업자가 받은 요청의 직업 특성 기준 슬롯 (순서대로) */
+let requestSlots: (number | undefined)[] = [];
 
 /** 요청을 적고, 대상마다 다른 아티팩트 배치를 고른 것으로 바로 끝내는 작업자 */
 class FakeWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror = null;
-  postMessage(request: { inputs: { target: string }; withUnique?: boolean; fixedArtifact?: Record<string, number> }) {
+  postMessage(request: {
+    inputs: { target: string; jobTraitSlot?: number };
+    withUnique?: boolean;
+    fixedArtifact?: Record<string, number>;
+  }) {
     requests.push({ target: request.inputs.target, fixedArtifact: request.fixedArtifact });
+    requestSlots.push(request.inputs.jobTraitSlot);
     const artifact =
       request.fixedArtifact ?? (request.inputs.target === 'attributeHero' ? HERO_ARTIFACT : BOSS_ARTIFACT);
     const loadout = { artifact, inherit: [request.inputs.target] };
@@ -145,6 +152,7 @@ async function runMasteryBatch(
   masteryTargets?: DamageTarget[],
 ): Promise<{ final: BatchProgress; saved: Record<string, string> }> {
   requests = [];
+  requestSlots = [];
   const saved: Record<string, string> = {};
   vi.stubGlobal('Worker', FakeWorker);
   const final = await startBatch({
@@ -230,5 +238,32 @@ describe('일괄 계산의 공통 장비 배치 (유니크까지)', () => {
     }).done;
     expect(requests.map((request) => request.target)).toEqual(['stageBoss']);
     expect(final.failed).toEqual([`stage: ${GEAR_BASE_MISSING}`, `attributeHero: ${GEAR_BASE_MISSING}`]);
+  });
+});
+
+describe('직업 특성 기준 슬롯 (일괄 계산, 저장 칸)', () => {
+  const SLOT_KEY = 'optimizer.jobTraitSlot';
+
+  it('저장된 값이 없거나 없는 슬롯이면 기본값 (2슬롯) 을 특성 작업자에 넘기고, 기본 칸에 저장한다', async () => {
+    const cases: Record<string, string>[] = [{}, { [SLOT_KEY]: '3' }, { [SLOT_KEY]: 'x' }];
+    for (const storeValues of cases) {
+      const { saved } = await runMasteryBatch(storeValues, 'stageBoss');
+      expect(requestSlots).toEqual([2, 2, 2]);
+      expect(saved[masteryResultKey('stage', true)]).toBeDefined();
+    }
+  });
+
+  it('1슬롯 기준이면 1 을 넘기고, 결과와 공통 배치를 1슬롯 칸에 따로 저장한다', async () => {
+    const { saved } = await runMasteryBatch({ [SLOT_KEY]: '1' }, 'stageBoss');
+    expect(requestSlots).toEqual([1, 1, 1]);
+    expect(saved[masteryResultKey('stage', true, false, 1)]).toBeDefined();
+    expect(saved[masteryResultKey('stage', true)]).toBeUndefined();
+  });
+
+  it('칸 이름: 기본값 (2슬롯) 은 그대로, 1슬롯은 끝에 슬롯이 붙는다', () => {
+    expect(masteryResultKey('stage', true, true, 2)).toBe(masteryResultKey('stage', true, true));
+    expect(masteryResultKey('stage', true, true, 1)).toBe(`${masteryResultKey('stage', true, true)}.job1`);
+    expect(gearArtifactKey(true, 2)).toBe(gearArtifactKey(true));
+    expect(gearArtifactKey(true, 1)).toBe(`${gearArtifactKey(true)}.job1`);
   });
 });

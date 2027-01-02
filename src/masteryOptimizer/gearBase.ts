@@ -15,6 +15,7 @@ import { CONSTS } from '@/CONSTS';
 import type { StatTables } from '@/data/statTables';
 import { attackStats } from '@/dpm/attackStats';
 import type { DamageInputs, DamageTarget } from '@/dpm/targetDamage';
+import { jobTraitSlotSuffix } from '@/masteryOptimizer/storedResult';
 import { masteryBundleTarget, OPTIMIZER_TARGETS } from '@/masteryOptimizer/targetBundles';
 import { baseValues, uniqueResources } from '@/uniqueOptimizer/uniqueLoadout';
 
@@ -24,7 +25,7 @@ export const GEAR_TARGETS: readonly DamageTarget[] = [...new Set(OPTIMIZER_TARGE
 /** 공통 배치가 없어 계산하지 못한 대상에 남기는 코드 */
 export const GEAR_BASE_MISSING = 'gearBaseMissing';
 
-/** 공통 배치를 저장하는 칸의 앞부분 (자동 교체 상태별) */
+/** 공통 배치를 저장하는 칸의 앞부분 (자동 교체 상태, 직업 특성 기준 슬롯별) */
 const GEAR_ARTIFACT_KEY_PREFIX = 'optimizer.gearArtifact.';
 /** 이보다 작은 차이는 같은 값으로 본다 (%) */
 const SAME_VALUE_EPSILON = 1e-6;
@@ -39,8 +40,11 @@ export interface StoredGearArtifact {
   signature: string;
 }
 
-export function gearArtifactKey(autoSwap: boolean): string {
-  return `${GEAR_ARTIFACT_KEY_PREFIX}${autoSwap ? 'swap' : 'single'}`;
+export function gearArtifactKey(
+  autoSwap: boolean,
+  jobTraitSlot: number = CONSTS.dpm.OPTIMIZER_RULES.JOB_TRAIT_SLOT_DEFAULT,
+): string {
+  return `${GEAR_ARTIFACT_KEY_PREFIX}${autoSwap ? 'swap' : 'single'}${jobTraitSlotSuffix(jobTraitSlot)}`;
 }
 
 /** 입력 표시: 유저 레벨, 장비마다의 유니크 칸 수, 칸 하나의 값. 장비 정보가 없으면 null */

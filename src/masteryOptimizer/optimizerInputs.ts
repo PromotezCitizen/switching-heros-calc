@@ -23,6 +23,13 @@ export function withUniqueOn(storeValues: Record<string, string>): boolean {
   return storeValues[`${KEY_PREFIX}withUnique`] === 'true';
 }
 
+/** 직업 특성 기준 슬롯 (저장된 값이 없거나 없는 슬롯이면 기본값) */
+export function jobTraitSlotOf(storeValues: Record<string, string>): number {
+  const { JOB_TRAIT_SLOTS, JOB_TRAIT_SLOT_DEFAULT } = CONSTS.dpm.OPTIMIZER_RULES;
+  const slot = Number(storeValues[`${KEY_PREFIX}jobTraitSlot`]);
+  return JOB_TRAIT_SLOTS.includes(slot) ? slot : JOB_TRAIT_SLOT_DEFAULT;
+}
+
 /** 자동 교체 켜짐 (저장된 값이 없으면 켜짐) */
 export function autoSwapOn(storeValues: Record<string, string>): boolean {
   return storeValues[OPTIMIZER_KEYS.AUTO_SWAP] !== 'false';

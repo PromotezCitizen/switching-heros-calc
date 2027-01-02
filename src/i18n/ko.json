@@ -501,7 +501,7 @@
       "unknown": "계산에 넣지 못한 항목이 있어요"
     },
     "recommendTitle": "추천 특성 배분",
-    "recommendHelp": "가진 포인트로 고른 콘텐츠의 대미지가 가장 높아지는 특성 배분을 찾아요. 몬스터 카드는 끼지 않은 것으로 계산하고, 카드에 붙인 배지 수만 세요.\n대미지: 적 한 마리가 받는 전용 스킬과 교체 스킬의 분당 대미지 합이에요. 공격속도는 최대로 봐요.\n걸리는 시간: {{time}}",
+    "recommendHelp": "가진 포인트로 고른 콘텐츠의 대미지가 가장 높아지는 특성 배분을 찾아요. 몬스터 카드는 지금 끼고 있는 카드의 유니크 옵션, 세트 효과, 배지를 그대로 넣어요. 카드를 바꾸면 다시 계산하세요.\n대미지: 적 한 마리가 받는 전용 스킬과 교체 스킬의 분당 대미지 합이에요. 공격속도는 최대로 봐요.\n걸리는 시간: {{time}}",
     "excluded": {
       "title": "계산에서 뺀 것과 이유",
       "items": [
@@ -522,7 +522,7 @@
         "mastery": "특성만 일괄 계산",
         "cards": "몬스터 카드만 일괄 계산",
         "fairyGear": "가호만 계산",
-        "all": "일괄 계산 (가호 → 특성 → 카드)"
+        "all": "일괄 계산 (가호 → 카드 → 특성)"
       },
       "time": {
         "seconds": "몇 초",
@@ -532,26 +532,31 @@
       },
       "title": "추천 계산",
       "stop": "일괄 계산 멈추기",
-      "help": "특성만, 몬스터 카드만: 지금 낀 가호를 기준으로 계산해요.\n일괄 계산: 가호를 먼저 고르고, 추천 가호를 기준으로 특성과 카드를 계산해요.",
+      "help": "특성만, 몬스터 카드만: 지금 낀 가호를 기준으로 계산해요.\n일괄 계산: 가호, 카드, 특성 순서로 계산해요. 카드는 추천 가호를, 특성은 추천 가호와 추천 카드를 낀 것으로 계산해요.",
       "running": {
-        "all": "일괄 계산 중… 가호 {{fairyGearDone}}/{{fairyGear}}, 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}, 계산 중: {{targets}}",
+        "all": "일괄 계산 중… 가호 {{fairyGearDone}}/{{fairyGear}}, 카드 {{cardsDone}}/{{cards}}, 특성 {{masteryDone}}/{{mastery}}, {{kind}} 계산 중: {{targets}}",
         "mastery": "특성만 일괄 계산 중… {{masteryDone}}/{{mastery}}, 계산 중: {{targets}}",
         "cards": "몬스터 카드만 일괄 계산 중… {{cardsDone}}/{{cards}}, 계산 중: {{targets}}",
         "fairyGear": "가호만 계산 중… {{fairyGearDone}}/{{fairyGear}}, 계산 중: {{targets}}"
       },
       "done": {
-        "all": "일괄 계산 끝: 가호 {{fairyGearDone}}/{{fairyGear}}, 특성 {{masteryDone}}/{{mastery}}, 카드 {{cardsDone}}/{{cards}}",
+        "all": "일괄 계산 끝: 가호 {{fairyGearDone}}/{{fairyGear}}, 카드 {{cardsDone}}/{{cards}}, 특성 {{masteryDone}}/{{mastery}}",
         "mastery": "특성만 일괄 계산 끝: {{masteryDone}}/{{mastery}}",
         "cards": "몬스터 카드만 일괄 계산 끝: {{cardsDone}}/{{cards}}",
         "fairyGear": "가호만 계산 끝: {{fairyGearDone}}/{{fairyGear}}"
       },
       "failed": "계산하지 못한 대상: {{list}}",
+      "phaseNames": {
+        "fairyGear": "가호",
+        "cards": "카드",
+        "mastery": "특성"
+      },
       "pick": {
         "mastery": "특성 대상",
         "cards": "카드 대상"
       }
     },
-    "lockedWhileRunning": "계산하는 동안에는 자동 교체를 바꿀 수 없어요. 최적화 대상은 바꿔서 다른 대상의 결과를 볼 수 있어요.",
+    "lockedWhileRunning": "계산하는 동안에는 자동 교체, 유니크까지, 직업 특성 기준을 바꿀 수 없어요. 최적화 대상은 바꿔서 다른 대상의 결과를 볼 수 있어요.",
     "recommendRunning": "계산 중… 한 번에 옮기는 포인트 {{block}}, 계산해 본 배분 {{evaluations}}개, 지금까지 찾은 가장 높은 효율 {{efficiency}}",
     "phase": {
       "skeleton": "단계마다 특성을 하나씩 최대로 찍는 중, 계산 {{evaluations}}개, 가장 높은 효율 {{efficiency}}",
@@ -576,7 +581,19 @@
       "slots": "{{count}}칸"
     },
     "withUnique": "유니크까지 (특성 추천이 아티팩트 유니크 옵션과 전승된 능력도 함께 골라요)",
-    "withUniqueHelp": "세이브를 불러와야 사용할 수 있어요.\n넣는 옵션: 관통, 스위칭 부스트, 무자비, 스킬 콤보, 매직 가드\n옵션 값: 아티팩트는 장착 장비 평균 레벨의 범위 가운데 값, 전승된 능력은 칸 등급의 최댓값\n결과는 끈 때와 따로 저장해요.",
+    "withUniqueHelp": "세이브를 불러와야 사용할 수 있어요.\n넣는 옵션: 관통, 스위칭 부스트, 무자비, 스킬 콤보, 매직 가드\n옵션 값: 아티팩트는 장착 장비 평균 레벨의 범위 가운데 값, 전승된 능력은 칸 등급의 최댓값\n아티팩트 유니크 옵션: 모든 대상에 같은 배치를 써요. 때릴 때 공격속도, 치명타 확률, 확률이 가장 낮은 대상에서 정해요.\n결과는 끈 때와 따로 저장해요.",
+    "jobTraitSlot": {
+      "label": "직업 특성 기준 (고른 슬롯 히어로의 직업에 맞는 공격속도, 공격력, 스킬 데미지, 체력 특성만 찍어요. 결과는 기준마다 따로 저장해요)",
+      "option": "{{slot}}슬롯 기준"
+    },
+    "gearBase": {
+      "summary": "공통 장비 기준: {{base}} (때릴 때 공격속도, 치명타 확률, 확률이 가장 낮은 대상)",
+      "needed": "공통 장비 배치가 아직 없어요. {{base}} 대상의 유니크까지 추천을 먼저 계산하세요.",
+      "stale": "이 결과는 지금 공통 장비 배치로 계산한 것이 아니에요. 다시 계산하세요.",
+      "mismatch": "공통 장비 배치가 지금 장비의 유니크 칸 수와 맞지 않아요. {{base}} 대상부터 다시 계산하세요.",
+      "batchMissing": "{{target}}: 공통 장비 배치를 정하지 못해 건너뛰었어요",
+      "common": "장비 유니크 옵션은 모든 대상 공통이에요 ({{base}} 대상에서 정함)."
+    },
     "cards": {
       "title": "추천 몬스터 카드",
       "help": "고정 카드를 먼저 넣고, 남은 칸의 카드와 세트 마크를 골라요. 특성은 찍지 않은 것으로 계산해요.\n카드는 지금 가진 것만, 세트 마크는 아직 못 연 세트까지 포함해요.\n걸리는 시간: {{time}}",

@@ -1,3 +1,4 @@
+import { CONSTS } from '@/CONSTS';
 import type { DamageTarget } from '@/dpm/targetDamage';
 import type { Allocation } from '@/masteryOptimizer/rules';
 import type { UniquePick } from '@/uniqueOptimizer/runUniqueRecommendation';
@@ -26,8 +27,22 @@ export function resultSlot(target: DamageTarget, autoSwap: boolean): string {
 /** 유니크까지 돌린 결과는 칸 이름 끝에 붙여 따로 저장한다 */
 const UNIQUE_SUFFIX = '.unique';
 
-export function masteryResultKey(target: DamageTarget, autoSwap: boolean, withUnique = false): string {
-  return `${RESULT_KEY_PREFIX}${resultSlot(target, autoSwap)}${withUnique ? UNIQUE_SUFFIX : ''}`;
+/** 직업 특성 기준 슬롯이 기본값이 아닌 결과는 칸 이름 끝에 슬롯을 붙여 따로 저장한다 */
+const JOB_TRAIT_SLOT_SUFFIX = '.job';
+
+export function jobTraitSlotSuffix(jobTraitSlot: number): string {
+  return jobTraitSlot === CONSTS.dpm.OPTIMIZER_RULES.JOB_TRAIT_SLOT_DEFAULT
+    ? ''
+    : `${JOB_TRAIT_SLOT_SUFFIX}${jobTraitSlot}`;
+}
+
+export function masteryResultKey(
+  target: DamageTarget,
+  autoSwap: boolean,
+  withUnique = false,
+  jobTraitSlot: number = CONSTS.dpm.OPTIMIZER_RULES.JOB_TRAIT_SLOT_DEFAULT,
+): string {
+  return `${RESULT_KEY_PREFIX}${resultSlot(target, autoSwap)}${withUnique ? UNIQUE_SUFFIX : ''}${jobTraitSlotSuffix(jobTraitSlot)}`;
 }
 
 function isLoadout(value: unknown): boolean {

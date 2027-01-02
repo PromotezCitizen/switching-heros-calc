@@ -11,7 +11,14 @@
  */
 import { CONSTS } from '@/CONSTS';
 import type { MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
-import { isUnlocked, levelOf, usedPoints, validateAllocation, type Allocation } from '@/masteryOptimizer/rules';
+import {
+  isUnlocked,
+  lastStepOf,
+  levelOf,
+  usedPoints,
+  validateAllocation,
+  type Allocation,
+} from '@/masteryOptimizer/rules';
 import type { TraitPolicy } from '@/masteryOptimizer/traitPolicy';
 
 /** 한 번에 옮겨 보는 포인트 묶음 (큰 것부터) */
@@ -22,6 +29,10 @@ const MAX_PASSES_PER_BLOCK = 2000;
 const TOP_CANDIDATES = 5;
 /** 한 묶음 크기에서 쌍 이동을 시도하는 횟수의 상한 (쌍마다 효율을 한 번씩 계산하므로 느리다) */
 const MAX_COMBO_ATTEMPTS_PER_BLOCK = 4;
+/** 한 번의 탐색에서 확률 내리기 (stepDowns) 를 시도하는 횟수의 상한 (내린 배분마다 다시 채우는 탐색을 돌리므로 느리다) */
+const MAX_STEP_DOWN_ROUNDS = 6;
+/** 확률을 내린 배분을 다시 채우는 탐색이 쓰는 가장 큰 묶음 크기 */
+const STEP_DOWN_REFILL_MAX_BLOCK = 100;
 /** 이보다 작은 효율 증가는 오른 것으로 치지 않는다 (log10 기준, 무한 반복 방지) */
 const IMPROVEMENT_EPSILON = 1e-9;
 
@@ -49,6 +60,14 @@ export interface RecommendOptions {
   retryUltimates?: ReadonlySet<string>;
   /** 확률 특성을 다음 계단까지 올리는 데 필요한 레벨 수 (makeJumpLevels). 일반 이동이 안 오를 때 한 번에 올려 본다 */
   jumpLevels?: (allocation: Allocation, trait: MasteryTrait) => number | null;
+  /**
+   * 확률 하나를 아래 기준까지 내린 배분들 (makeStepDowns, key = 확률과 기준). 일반 이동이 안 오를 때 내린 배분에서
+   * 다시 탐색해 (이 옵션 없이) 지금 최선보다 높으면 받는다. keeps 가 있으면 그것이 거짓인 이동 (내린 확률을 다시 올리는 이동) 은 빼고 탐색한다
+   */
+  stepDowns?: (
+    allocation: Allocation,
+    canRemove: (trait: MasteryTrait) => boolean,
+  ) => Array<{ key: string; allocation: Allocation; keeps?: (trial: Allocation) => boolean }>;
 }
 
 export interface RecommendProgress {
@@ -103,6 +122,20 @@ function levelsFor(trait: MasteryTrait, block: number): number {
 /** 넣어도 되는 특성 (무시 · 고정 특성은 넣지 않는다) */
 function addable(trait: MasteryTrait, policy: TraitPolicy | undefined): boolean {
   return !policy?.ignored.has(trait.rNo) && !policy?.fixed.has(trait.rNo);
+}
+
+/** 묶음 마지막 단계의 5000 특성 줄에서 같은 줄의 다른 특성이 이미 찍혀 있는가 (그 줄은 하나만 찍는다) */
+function lastStepRowTaken(traits: MasteryTrait[], allocation: Allocation, trait: MasteryTrait): boolean {
+  if (trait.ultimate || trait.maxLevel < CONSTS.dpm.OPTIMIZER_RULES.BULK_MAX_LEVEL) return false;
+  if (trait.step !== lastStepOf(traits, trait.group)) return false;
+  return traits.some(
+    (other) =>
+      other.rNo !== trait.rNo &&
+      !other.ultimate &&
+      other.group === trait.group &&
+      other.step === trait.step &&
+      levelOf(allocation, other) > 0,
+  );
 }
 
 /** 빼도 되는 특성: 고정 특성, 최대가 큰 특성 (5000), 최대가 1 인 일반 특성 (얼티밋 빼고) 은 찍은 뒤 빼지 않는다 */
@@ -200,6 +233,7 @@ export function recommendAllocation(
     chanceGuard,
     retryUltimates,
     jumpLevels,
+    stepDowns,
   } = options;
   const allowed = (from: Allocation, trial: Allocation) => !chanceGuard || chanceGuard(from, trial);
   const canAdd = (trait: MasteryTrait) => addable(trait, policy);
@@ -210,10 +244,16 @@ export function recommendAllocation(
     return evaluate(allocation);
   };
   let allocation = { ...current };
+  const rowTaken = (trait: MasteryTrait) => lastStepRowTaken(traits, allocation, trait);
   let best = measure(allocation);
   const baseEfficiency = options.baseEfficiency ?? best;
   let stopped = false;
 
+  let stepDownRounds = 0;
+  const failedStepDowns = new Set<string>();
+  // 확률을 내린 배분을 다시 채우는 탐색의 묶음 크기: 내려서 남는 포인트는 적으므로 큰 묶음은 건너뛴다
+  const smallBlocks = blockSizes.filter((size) => size <= STEP_DOWN_REFILL_MAX_BLOCK);
+  const refillBlockSizes = smallBlocks.length > 0 ? smallBlocks : blockSizes.slice(-1);
   for (const block of blockSizes) {
     let comboAttempts = 0;
     for (let pass = 0; pass < MAX_PASSES_PER_BLOCK; pass += 1) {
@@ -228,7 +268,13 @@ export function recommendAllocation(
       const adds: AddCandidate[] = [];
       for (const trait of traits) {
         const level = levelOf(allocation, trait);
-        if (!canAdd(trait) || level >= trait.maxLevel || !isUnlocked(traits, trait, allocation, userLevel)) continue;
+        if (
+          !canAdd(trait) ||
+          rowTaken(trait) ||
+          level >= trait.maxLevel ||
+          !isUnlocked(traits, trait, allocation, userLevel)
+        )
+          continue;
         const added = Math.min(levelsFor(trait, block), trait.maxLevel - level);
         const gain = measure(withLevel(allocation, trait.rNo, level + added)) - best;
         if (gain > IMPROVEMENT_EPSILON) adds.push({ trait, rate: gain / (added * trait.needPoint) });
@@ -305,7 +351,7 @@ export function recommendAllocation(
       // 일반 이동이 하나도 안 오르면: 확률 문턱 (100% 미만은 효과 0) 때문에 하나씩 올려서는 안 보이는 쌍을 동시에 올려 본다
       if (!improved && comboFamily && comboAttempts < MAX_COMBO_ATTEMPTS_PER_BLOCK) {
         comboAttempts += 1;
-        const pairFamily = (trait: MasteryTrait) => (canAdd(trait) ? comboFamily(trait) : null);
+        const pairFamily = (trait: MasteryTrait) => (canAdd(trait) && !rowTaken(trait) ? comboFamily(trait) : null);
         const combo = bestPairMove(
           traits,
           allocation,
@@ -322,6 +368,48 @@ export function recommendAllocation(
         if (combo) {
           allocation = combo.allocation;
           best = combo.value;
+          improved = true;
+        }
+      }
+      // 마지막 (1레벨) 단계에서 아무 이동도 안 오르면: 확률 하나를 아래 기준까지 내리고 남은 포인트를 다시 채워 본다
+      if (
+        !improved &&
+        stepDowns &&
+        block === blockSizes[blockSizes.length - 1] &&
+        stepDownRounds < MAX_STEP_DOWN_ROUNDS
+      ) {
+        stepDownRounds += 1;
+        let found: { allocation: Allocation; value: number } | null = null;
+        for (const lowered of stepDowns(allocation, canRemove)) {
+          // 이 탐색에서 이미 내려 봐서 안 오른 확률 기준은 다시 보지 않는다
+          if (
+            failedStepDowns.has(lowered.key) ||
+            validateAllocation(traits, lowered.allocation, userLevel, totalPoints).length > 0 ||
+            !allowed(allocation, lowered.allocation)
+          )
+            continue;
+          const keeps = lowered.keeps;
+          const refilled = recommendAllocation(traits, lowered.allocation, {
+            ...options,
+            chanceGuard: keeps ? (from, trial) => allowed(from, trial) && keeps(trial) : chanceGuard,
+            blockSizes: refillBlockSizes,
+            stepDowns: undefined,
+            onProgress: undefined,
+            baseEfficiency: undefined,
+            evaluationsBefore: 0,
+          });
+          evaluations += refilled.evaluations;
+          if (refilled.stopped) {
+            stopped = true;
+            break;
+          }
+          if (refilled.efficiency > (found?.value ?? best) + IMPROVEMENT_EPSILON)
+            found = { allocation: refilled.allocation, value: refilled.efficiency };
+          else failedStepDowns.add(lowered.key);
+        }
+        if (found) {
+          allocation = found.allocation;
+          best = found.value;
           improved = true;
         }
       }
@@ -480,6 +568,8 @@ function transfer(
   const level = levelOf(next, add);
   const added = Math.min(Math.floor(budget / add.needPoint), add.maxLevel - level);
   if (added <= 0) return null;
+  // 5000 특성은 최대까지 찍을 포인트가 될 때만 넣는다
+  if (add.maxLevel >= CONSTS.dpm.OPTIMIZER_RULES.BULK_MAX_LEVEL && added < add.maxLevel - level) return null;
   next = withLevel(next, add.rNo, level + added);
   // 넣은 뒤에도 예산을 넘지 않는다 (예산 = 안 쓴 포인트 + 뺀 포인트)
   return usedPoints(traits, next) <= usedPoints(traits, allocation) + free ? next : null;

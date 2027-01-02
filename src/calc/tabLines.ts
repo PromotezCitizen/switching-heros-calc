@@ -13,6 +13,7 @@ import {
   countExpandedLines,
   sssCardCount,
 } from '@/calc/sources/heroWeaponCardPet';
+import { tabLinesOf } from '@/calc/tabLineCache';
 import type { CalcTab, CalcValues } from '@/calc/types';
 
 const { ENEMY_COUNT_FIELD } = CONSTS.summary;
@@ -21,7 +22,7 @@ const { DAMAGE_TARGET_FIELD, TARGETS_PER_SKILL_FIELD, MY_HP_LOW_FIELD } = CONSTS
 const { MY_HP_70_SUFFIX } = CONSTS.heroWeaponCardPet.card;
 
 export function expandedTabLines(tabs: readonly CalcTab[], values: CalcValues, tables: StatTables): Line[] {
-  const allLines = tabs.flatMap((tab) => tab.lines(values, tables));
+  const allLines = tabs.flatMap((tab) => tabLinesOf(tab, values, tables));
   // 내 체력이 70% 아래로 깎여 있으면 체력 70% 이상 효과 (공격력, 스킬 데미지, 치명타 데미지) 는 꺼진다
   const lines =
     values[MY_HP_LOW_FIELD] === 'true' ? allLines.filter((line) => !line.stat?.endsWith(MY_HP_70_SUFFIX)) : allLines;

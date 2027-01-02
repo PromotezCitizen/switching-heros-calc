@@ -29,7 +29,6 @@ import {
   finalAttackMultiplierLines,
   normalMonsterFoodLines,
   attackEventBuffLines,
-  onAttackBuffLines,
   stackLines,
   superCriticalStrikeLines,
 } from '@/calc/sources/masteryRuneBuff/buff';
@@ -39,6 +38,7 @@ import {
   magicGuardLines,
   switchingBoostLines,
 } from '@/calc/sources/masteryRuneBuff/battleEffects';
+import { weaponTranscendBattleLines } from '@/calc/sources/masteryRuneBuff/weaponTranscend';
 import { chanceUltimateLines } from '@/calc/sources/masteryRuneBuff/chances';
 import { masteryLines } from '@/calc/sources/masteryRuneBuff/mastery';
 import { runeLabLines, runeLines } from '@/calc/sources/masteryRuneBuff/rune';
@@ -169,6 +169,10 @@ export const masteryRuneBuffTabs = (
       ...ownTabs.flatMap((tab) => tab.tableNames),
       CONSTS.skill.RUNE_TABLE,
       CONSTS.skill.SLOT_CONDITION_TABLE,
+      // 전용 무기 전투 효과의 중첩, 지속을 읽는 스킬 행
+      'CharSkill',
+      'ChangeSkill',
+      'CharacterAwaken',
       ...otherTableNames,
     ]),
   ];
@@ -220,8 +224,8 @@ export const masteryRuneBuffTabs = (
         // 피규어 조건형 효과 (확률 200% 초과 · 교체 등장 10초 · 기본 공격): 다른 탭 줄에 남은 피규어 원래 이름 줄에서 읽는다
         ...figureBattleLines(otherLines, values, tables, chances, magicGuardOn, translateSource),
         ...exclusiveBattleLines(values, tables, translateSource),
+        ...weaponTranscendBattleLines(values, tables, translateSource),
         ...superCriticalStrikeLines(values, tables.Mastery, translateSource, chances.superCritical),
-        ...onAttackBuffLines(otherLines, summaryTarget(values), translateSource),
         ...optionLines,
         ...multiplierLines,
         ...foodLines,

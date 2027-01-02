@@ -133,6 +133,12 @@ export function formationHeroTargetUnits(values: CalcValues, tables: StatTables)
   );
 }
 
+/** 슬롯 (1, 2) 히어로의 직업 (Character 표 job). 없는 슬롯이거나, 비었거나, 히어로 표에서 보유가 아니면 없음 */
+export function formationHeroJob(values: CalcValues, tables: StatTables, slot: number): string | undefined {
+  const field = HERO_FIELDS[slot - 1];
+  return field ? heroFirstRow(tables, slotHeroName(values, tables, field))?.job || undefined : undefined;
+}
+
 /** 1·2슬롯 두 히어로가 다 있을 때 값이 같은지 / 다른지 (한 명이면 둘 다 아님) */
 export function formationPair(formationValues: readonly string[]): { same: boolean; different: boolean } {
   const full = formationValues.length === HERO_FIELDS.length;

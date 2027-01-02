@@ -13,11 +13,12 @@ interface WorkerScope {
 const scope = self as unknown as WorkerScope;
 
 scope.onmessage = (event) => {
-  const { values, tables, inputs, withUnique } = event.data;
+  const { values, tables, inputs, withUnique, fixedArtifact } = event.data;
   try {
     if (withUnique) {
       // 유니크까지: 지금 특성으로 유니크 배치를 고른 뒤, 상위 배치마다 특성 추천
       const unique = runUniqueRecommendation(values, tables, inputs, {
+        fixedArtifact,
         onProgress: (progress) =>
           scope.postMessage({
             type: 'progress',

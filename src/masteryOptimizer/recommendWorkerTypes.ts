@@ -12,6 +12,8 @@ export interface RecommendRequest {
   inputs: OptimizerInputs;
   /** 유니크까지: 아티팩트 유니크 칸, 전승된 능력 칸도 함께 고른다 */
   withUnique?: boolean;
+  /** 유니크까지에서 고정할 아티팩트 배치 (장비 기준 대상의 배치). 없으면 아티팩트 배치도 고른다 */
+  fixedArtifact?: Record<string, number>;
 }
 
 /** 작업자가 돌려주는 결과 (유니크까지면 고른 유니크 배치가 붙는다) */

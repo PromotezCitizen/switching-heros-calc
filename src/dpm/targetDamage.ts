@@ -17,6 +17,7 @@ import { changeSkillHits } from '@/dpm/changeSkillHits';
 import { changeSkillRow } from '@/dpm/charSkillCycle';
 import { rosterAwakenField } from '@/calc/sources/hero/rosterFields';
 import { chanceOf, expectedSmite, expectedSpear, expectedSuperCritical } from '@/dpm/hitMultipliers';
+import { reachedTranscend } from '@/calc/sources/masteryRuneBuff/weaponTranscend';
 import { chancesFromLines } from '@/calc/sources/masteryRuneBuff/chances';
 import { activeCastIntervalSeconds, charSkillIntervalSeconds, normalAttackSeconds } from '@/dpm/castRate';
 import { swapCycle } from '@/dpm/swapCycle';
@@ -253,7 +254,7 @@ export function targetDamage(
       awakenLevel,
       stats.hero.changeSkillId,
     );
-    const swapHits = changeSkillHits(swapRow, ONE_TARGET);
+    const swapHits = changeSkillHits(swapRow, ONE_TARGET, reachedTranscend(values, tables).rows);
     const castsPerMinute = perMinute(swapSeconds);
     if (swapRow && swapHits.supported && swapHits.hits > 0 && castsPerMinute !== null) {
       missing.push(...(swapHits.estimates ?? []).map((estimate) => `${estimate}:${swapRow.skillId}`));

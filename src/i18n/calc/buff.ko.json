@@ -57,6 +57,26 @@
     "switchingRushSource": "스위칭 폭주 (스위칭 부스트 확률 {{chance}}% 라서 {{steps}}단계, 전체 시간의 {{percent}}% 동안 켜짐)",
     "exclusiveBossHitSource": "에이카 전용 무기 ★{{star}} 보스 적중 시 공격력",
     "exclusiveTakenSource": "에이카 전용 무기 ★{{star}} 보스가 받는 피해 증가 (전체 시간의 {{percent}}% 동안 켜짐)",
+    "weapon": {
+      "source": "{{hero}} 전용 무기 ★{{star}} {{effect}}",
+      "sourceStacks": "{{hero}} 전용 무기 ★{{star}} {{effect}} {{stacks}}중첩 (최대)",
+      "sourceShare": "{{hero}} 전용 무기 ★{{star}} {{effect}} (전체 시간의 {{percent}}% 동안 켜짐)",
+      "sourceStacksShare": "{{hero}} 전용 무기 ★{{star}} {{effect}} {{stacks}}중첩 (최대, 전체 시간의 {{percent}}% 동안 켜짐)",
+      "stats": {
+        "_per_attackDamage": "공격력",
+        "_multiply_AttackDamage": "최종 공격력 배수",
+        "attackSpeed": "공격속도",
+        "taken": "적이 받는 피해 증가",
+        "_per_HeroMonsterDamage": "히어로 몬스터에게 주는 피해",
+        "_multiply_HeroMonsterDamage": "히어로 몬스터에게 주는 피해 배수",
+        "_per_ChangeSkillDamage": "교체 스킬 데미지",
+        "_per_CharSkillDamage": "전용 스킬 데미지",
+        "_per_ActiveSkillDamage": "액티브 스킬 데미지",
+        "_per_BuffSkillDamage": "버프 스킬 데미지",
+        "_per_buffAndActiveDmg": "직업 스킬 데미지",
+        "_per_allSkillDamage": "모든 스킬 데미지"
+      }
+    },
     "superCriticalOverSource": "한계 돌파 (슈퍼 치명타 확률 {{chance}}% 라서 {{steps}}단계)",
     "spearOverSource": "초과된 힘 (관통 {{chance}}%, {{threshold}}% 초과)",
     "smiteOverSource": "무자비 폭주 (무자비 {{chance}}%, {{threshold}}% 초과)",

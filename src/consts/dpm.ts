@@ -130,6 +130,9 @@ export const DPM_CONSTS = {
       string,
       readonly string[]
     >,
+    /** 직업 특성 기준 슬롯: 고른 슬롯 히어로의 직업이 아닌 직업 특성은 찍지 않는다. 저장된 값이 없으면 DEFAULT */
+    JOB_TRAIT_SLOTS: [1, 2] as readonly number[],
+    JOB_TRAIT_SLOT_DEFAULT: 2,
     /** 펫 속성 지배자 (공격력): 장착한 펫 중 가장 많은 속성 것만 찍는다 (같은 수면 그 속성들 모두, 펫이 없으면 모두 뺌) */
     PET_MASTERS: { Fire: ['1005', '1030'], Water: ['1006', '1031'], Earth: ['1007', '1032'] } as Record<
       string,

@@ -42,6 +42,8 @@ const {
   KILL_MAX_STACKS,
   KILL_STACK_TARGET,
   KILL_ATTACK_SPEED_STAT,
+  KILL_CRITICAL_RATE_STAT,
+  CRITICAL_RATE_STAT,
   ATTACK_SPEED_STAT,
   USE_SKILL_STAT,
   USE_SKILL_MAX_STACKS,
@@ -490,6 +492,32 @@ export function cardKillSpeedLines(otherLines: Line[], label: SourceLabel, targe
       value: sum * KILL_MAX_STACKS,
     },
   ];
+}
+
+/**
+ * 전투 조건 카드의 치명타 확률 줄: 처치 시 (최대 중첩, 처치가 일어나는 대상만), 스테이지 보스 남은 시간 50% 이하 (스테이지 보스만).
+ * 슈퍼 치명타 확률에 들어가므로 확률 계산 전에 넣는다
+ */
+export function cardCriticalRateLines(
+  otherLines: Line[],
+  label: SourceLabel,
+  target: string,
+  damageTarget: string | undefined,
+): Line[] {
+  const sumOf = (stat: string) =>
+    otherLines.filter((item) => item.stat === stat).reduce((total, item) => total + Number(item.value || 0), 0);
+  const lines: Line[] = [];
+  const kill = target === KILL_STACK_TARGET ? sumOf(KILL_CRITICAL_RATE_STAT) : 0;
+  if (kill)
+    lines.push({
+      source: label('calc.card.sources.killCriticalRateStacks', { stacks: KILL_MAX_STACKS }),
+      stat: CRITICAL_RATE_STAT,
+      value: kill * KILL_MAX_STACKS,
+    });
+  const bossTime = damageTarget === STAGE_BOSS_TARGET ? sumOf(CONSTS.dpm.BOSS_TIME_SHORT.CRITICAL_RATE_STAT) : 0;
+  if (bossTime)
+    lines.push({ source: label('calc.card.sources.bossTimeCriticalRate'), stat: CRITICAL_RATE_STAT, value: bossTime });
+  return lines;
 }
 
 /**

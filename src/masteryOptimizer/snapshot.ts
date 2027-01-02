@@ -16,6 +16,8 @@ export interface OptimizerInputs {
   vipLevel: number;
   target: DamageTarget;
   damage: DamageInputs;
+  /** 직업 특성 기준 슬롯 (1, 2). 없으면 기본값 (OPTIMIZER_RULES.JOB_TRAIT_SLOT_DEFAULT) */
+  jobTraitSlot?: number;
 }
 
 export interface OptimizerSnapshot {

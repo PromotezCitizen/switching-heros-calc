@@ -223,6 +223,33 @@ describe('빠진 얼티밋 다시 켜 보기', () => {
   });
 });
 
+describe('확률 내리기 (stepDowns)', () => {
+  // 확률 특성 c 가 최대 (10) 일 때만 얼티밋 u 가 3 을 주고, g 는 레벨마다 0.25 를 준다
+  const traits = [trait('c', 1, 10, 1), trait('u', 1, 1, 5, { ultimate: true }), trait('g', 1, 20, 1)];
+  const evaluate = (allocation: Allocation): number =>
+    ((allocation.u ?? 0) > 0 && (allocation.c ?? 0) >= 10 ? 3 : 0) + (allocation.g ?? 0) * 0.25;
+  const options = { evaluate, userLevel: USER_LEVEL, totalPoints: 15, blockSizes: [1] };
+  const start = { c: 10, u: 1 };
+
+  it('없으면 1레벨씩으로는 손해만 보여 그대로 둔다', () => {
+    expect(recommendAllocation(traits, start, options).allocation).toEqual(start);
+  });
+
+  it('있으면 확률을 내리고 얼티밋을 끈 배분에서 다시 채워, 더 높으면 받는다', () => {
+    const stepDowns = (allocation: Allocation) => ((allocation.c ?? 0) > 0 ? [{ key: 'c', allocation: {} }] : []);
+    const result = recommendAllocation(traits, start, { ...options, stepDowns });
+    expect(result.allocation).toEqual({ g: 15 });
+    expect(result.efficiency).toBe(3.75);
+  });
+
+  it('다시 채운 배분이 더 낮으면 받지 않는다', () => {
+    const stepDowns = () => [{ key: 'c', allocation: {} }];
+    const weak = (allocation: Allocation): number =>
+      ((allocation.u ?? 0) > 0 && (allocation.c ?? 0) >= 10 ? 9 : 0) + (allocation.g ?? 0) * 0.25;
+    expect(recommendAllocation(traits, start, { ...options, evaluate: weak, stepDowns }).allocation).toEqual(start);
+  });
+});
+
 describe('포인트 정리 (같은 값을 올리는 특성을 싼 쪽으로)', () => {
   // 싼 특성: 레벨당 1%, 10포인트. 비싼 특성: 레벨당 0.5%, 30포인트
   const cheap = trait('34', 1, 20, 10, { statName: 'chanceUp' });
@@ -253,5 +280,29 @@ describe('포인트 정리 (같은 값을 올리는 특성을 싼 쪽으로)', (
 
   it('확률 바닥 검사가 막으면 바꾸지 않는다', () => {
     expect(cheaperAllocation(traits, { '34': 18, '209': 8 }, { ...options, chanceGuard: () => false })).toBeNull();
+  });
+});
+
+describe('마지막 단계의 5000 특성 줄', () => {
+  const opener = trait('1', 1, 6);
+  const first = trait('116', 2, 5000);
+  const second = trait('118', 2, 5000);
+  const traits = [opener, first, second];
+  /** 둘째 특성의 값이 더 큰 가짜 효율 */
+  const evaluate = (allocation: Allocation): number =>
+    (allocation['1'] ?? 0) * 0.001 + (allocation['116'] ?? 0) * 0.01 + (allocation['118'] ?? 0) * 0.02;
+  const search = (start: Allocation, totalPoints: number) =>
+    recommendAllocation(traits, start, { evaluate, userLevel: USER_LEVEL, totalPoints }).allocation;
+
+  it('하나가 찍혀 있으면 포인트가 남아도 같은 줄의 다른 특성에 넣지 않는다', () => {
+    expect(search({ '1': 6, '116': 5000 }, 9000)).toEqual({ '1': 6, '116': 5000 });
+  });
+
+  it('최대까지 찍을 포인트가 안 되면 넣지 않는다 (중간 레벨을 만들지 않는다)', () => {
+    expect(search({ '1': 6 }, 4000)).toEqual({ '1': 6 });
+  });
+
+  it('포인트가 되면 값이 큰 쪽 하나만 최대로 찍는다', () => {
+    expect(search({ '1': 6 }, 9000)).toEqual({ '1': 6, '118': 5000 });
   });
 });

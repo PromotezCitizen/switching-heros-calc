@@ -223,6 +223,33 @@ describe('빠진 얼티밋 다시 켜 보기', () => {
   });
 });
 
+describe('확률 내리기 (stepDowns)', () => {
+  // 확률 특성 c 가 최대 (10) 일 때만 얼티밋 u 가 3 을 주고, g 는 레벨마다 0.25 를 준다
+  const traits = [trait('c', 1, 10, 1), trait('u', 1, 1, 5, { ultimate: true }), trait('g', 1, 20, 1)];
+  const evaluate = (allocation: Allocation): number =>
+    ((allocation.u ?? 0) > 0 && (allocation.c ?? 0) >= 10 ? 3 : 0) + (allocation.g ?? 0) * 0.25;
+  const options = { evaluate, userLevel: USER_LEVEL, totalPoints: 15, blockSizes: [1] };
+  const start = { c: 10, u: 1 };
+
+  it('없으면 1레벨씩으로는 손해만 보여 그대로 둔다', () => {
+    expect(recommendAllocation(traits, start, options).allocation).toEqual(start);
+  });
+
+  it('있으면 확률을 내리고 얼티밋을 끈 배분에서 다시 채워, 더 높으면 받는다', () => {
+    const stepDowns = (allocation: Allocation) => ((allocation.c ?? 0) > 0 ? [{ key: 'c', allocation: {} }] : []);
+    const result = recommendAllocation(traits, start, { ...options, stepDowns });
+    expect(result.allocation).toEqual({ g: 15 });
+    expect(result.efficiency).toBe(3.75);
+  });
+
+  it('다시 채운 배분이 더 낮으면 받지 않는다', () => {
+    const stepDowns = () => [{ key: 'c', allocation: {} }];
+    const weak = (allocation: Allocation): number =>
+      ((allocation.u ?? 0) > 0 && (allocation.c ?? 0) >= 10 ? 9 : 0) + (allocation.g ?? 0) * 0.25;
+    expect(recommendAllocation(traits, start, { ...options, evaluate: weak, stepDowns }).allocation).toEqual(start);
+  });
+});
+
 describe('포인트 정리 (같은 값을 올리는 특성을 싼 쪽으로)', () => {
   // 싼 특성: 레벨당 1%, 10포인트. 비싼 특성: 레벨당 0.5%, 30포인트
   const cheap = trait('34', 1, 20, 10, { statName: 'chanceUp' });

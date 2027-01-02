@@ -7,6 +7,7 @@ import {
   chanceNameOfTrait,
   makeChanceGuard,
   makeJumpLevels,
+  makeStepDowns,
   unreachableChanceTraits,
 } from '@/masteryOptimizer/evaluate';
 import { CONSTS } from '@/CONSTS';
@@ -51,7 +52,7 @@ export function formationPolicyFor(
   });
 }
 
-/** 대상 하나의 특성 추천: 빈 배분 출발 + 지금 배분 출발 중 효율이 높은 쪽 */
+/** 대상 하나의 특성 추천: 빈 배분에서 출발해 찾는다 */
 export function runMasteryRecommendation(
   values: CalcValues,
   tables: StatTables,
@@ -91,10 +92,12 @@ function searchRecommendation(
   );
   const policy = { ...basePolicy, chanceFirst: new Set([...chanceFirst].filter((rNo) => !unreachable.has(rNo))) };
   const totalPoints = totalMasteryPoints(tables, inputs.userLevel, inputs.vipLevel);
-  // 확률 바닥: 100% 이상이던 확률, 켜진 얼티밋이 넘고 있던 문턱 아래로 내리지 않는다
+  // 확률 바닥: 100% 이상이던 확률은 100% 아래로 내리지 않는다
   const chanceGuard = makeChanceGuard(values, traits, tables, inputs.target, inputs.damage);
   // 확률 특성을 다음 계단 (10% 단위, 120 · 150 · 200) 까지 한 번에 올리는 레벨 수
   const jumpLevels = makeJumpLevels(values, traits, tables, inputs.target, inputs.damage);
+  // 확률을 아래 기준 (10% 계단, 120 · 150 · 200 문턱, 100%) 까지 한 번에 내린 배분들
+  const stepDowns = makeStepDowns(values, traits, tables, inputs.target, inputs.damage, inputs.userLevel, totalPoints);
   // 탐색 끝에 다시 켜 볼 얼티밋: 확률 관련 (80% · 120% 초과 개수, 150% · 200% 문턱)
   const { CHANCE_ULTIMATES, CHANCE_COUNT_ULTIMATES } = CONSTS.masteryRuneBuff;
   const retryUltimates = new Set(
@@ -127,6 +130,7 @@ function searchRecommendation(
       chanceGuard,
       retryUltimates,
       jumpLevels,
+      stepDowns,
       onProgress: (progress) => onProgress?.(progress),
     });
   // 탐색 뒤 포인트 정리: 같은 확률을 올리는 특성을 1% 당 포인트가 싼 쪽으로 바꾸고, 아낀 포인트로 다시 탐색한다.

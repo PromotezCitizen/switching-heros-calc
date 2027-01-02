@@ -11,7 +11,14 @@
  */
 import { CONSTS } from '@/CONSTS';
 import type { MasteryTrait } from '@/calc/sources/masteryRuneBuff/mastery';
-import { isUnlocked, levelOf, usedPoints, validateAllocation, type Allocation } from '@/masteryOptimizer/rules';
+import {
+  isUnlocked,
+  lastStepOf,
+  levelOf,
+  usedPoints,
+  validateAllocation,
+  type Allocation,
+} from '@/masteryOptimizer/rules';
 import type { TraitPolicy } from '@/masteryOptimizer/traitPolicy';
 
 /** 한 번에 옮겨 보는 포인트 묶음 (큰 것부터) */
@@ -115,6 +122,20 @@ function levelsFor(trait: MasteryTrait, block: number): number {
 /** 넣어도 되는 특성 (무시 · 고정 특성은 넣지 않는다) */
 function addable(trait: MasteryTrait, policy: TraitPolicy | undefined): boolean {
   return !policy?.ignored.has(trait.rNo) && !policy?.fixed.has(trait.rNo);
+}
+
+/** 묶음 마지막 단계의 5000 특성 줄에서 같은 줄의 다른 특성이 이미 찍혀 있는가 (그 줄은 하나만 찍는다) */
+function lastStepRowTaken(traits: MasteryTrait[], allocation: Allocation, trait: MasteryTrait): boolean {
+  if (trait.ultimate || trait.maxLevel < CONSTS.dpm.OPTIMIZER_RULES.BULK_MAX_LEVEL) return false;
+  if (trait.step !== lastStepOf(traits, trait.group)) return false;
+  return traits.some(
+    (other) =>
+      other.rNo !== trait.rNo &&
+      !other.ultimate &&
+      other.group === trait.group &&
+      other.step === trait.step &&
+      levelOf(allocation, other) > 0,
+  );
 }
 
 /** 빼도 되는 특성: 고정 특성, 최대가 큰 특성 (5000), 최대가 1 인 일반 특성 (얼티밋 빼고) 은 찍은 뒤 빼지 않는다 */
@@ -223,6 +244,7 @@ export function recommendAllocation(
     return evaluate(allocation);
   };
   let allocation = { ...current };
+  const rowTaken = (trait: MasteryTrait) => lastStepRowTaken(traits, allocation, trait);
   let best = measure(allocation);
   const baseEfficiency = options.baseEfficiency ?? best;
   let stopped = false;
@@ -246,7 +268,13 @@ export function recommendAllocation(
       const adds: AddCandidate[] = [];
       for (const trait of traits) {
         const level = levelOf(allocation, trait);
-        if (!canAdd(trait) || level >= trait.maxLevel || !isUnlocked(traits, trait, allocation, userLevel)) continue;
+        if (
+          !canAdd(trait) ||
+          rowTaken(trait) ||
+          level >= trait.maxLevel ||
+          !isUnlocked(traits, trait, allocation, userLevel)
+        )
+          continue;
         const added = Math.min(levelsFor(trait, block), trait.maxLevel - level);
         const gain = measure(withLevel(allocation, trait.rNo, level + added)) - best;
         if (gain > IMPROVEMENT_EPSILON) adds.push({ trait, rate: gain / (added * trait.needPoint) });
@@ -323,7 +351,7 @@ export function recommendAllocation(
       // 일반 이동이 하나도 안 오르면: 확률 문턱 (100% 미만은 효과 0) 때문에 하나씩 올려서는 안 보이는 쌍을 동시에 올려 본다
       if (!improved && comboFamily && comboAttempts < MAX_COMBO_ATTEMPTS_PER_BLOCK) {
         comboAttempts += 1;
-        const pairFamily = (trait: MasteryTrait) => (canAdd(trait) ? comboFamily(trait) : null);
+        const pairFamily = (trait: MasteryTrait) => (canAdd(trait) && !rowTaken(trait) ? comboFamily(trait) : null);
         const combo = bestPairMove(
           traits,
           allocation,
@@ -540,6 +568,8 @@ function transfer(
   const level = levelOf(next, add);
   const added = Math.min(Math.floor(budget / add.needPoint), add.maxLevel - level);
   if (added <= 0) return null;
+  // 5000 특성은 최대까지 찍을 포인트가 될 때만 넣는다
+  if (add.maxLevel >= CONSTS.dpm.OPTIMIZER_RULES.BULK_MAX_LEVEL && added < add.maxLevel - level) return null;
   next = withLevel(next, add.rNo, level + added);
   // 넣은 뒤에도 예산을 넘지 않는다 (예산 = 안 쓴 포인트 + 뺀 포인트)
   return usedPoints(traits, next) <= usedPoints(traits, allocation) + free ? next : null;

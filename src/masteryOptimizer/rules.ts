@@ -47,7 +47,7 @@ export function previousStepCleared(traits: MasteryTrait[], trait: MasteryTrait,
 const lastStepCache = new WeakMap<MasteryTrait[], Record<string, number>>();
 
 /** 묶음마다 마지막 단계 (일반 특성의 가장 큰 단계, 지금 표는 18) */
-function lastStepOf(traits: MasteryTrait[], group: string): number {
+export function lastStepOf(traits: MasteryTrait[], group: string): number {
   let steps = lastStepCache.get(traits);
   if (!steps) {
     steps = {};

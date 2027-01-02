@@ -282,3 +282,27 @@ describe('포인트 정리 (같은 값을 올리는 특성을 싼 쪽으로)', (
     expect(cheaperAllocation(traits, { '34': 18, '209': 8 }, { ...options, chanceGuard: () => false })).toBeNull();
   });
 });
+
+describe('마지막 단계의 5000 특성 줄', () => {
+  const opener = trait('1', 1, 6);
+  const first = trait('116', 2, 5000);
+  const second = trait('118', 2, 5000);
+  const traits = [opener, first, second];
+  /** 둘째 특성의 값이 더 큰 가짜 효율 */
+  const evaluate = (allocation: Allocation): number =>
+    (allocation['1'] ?? 0) * 0.001 + (allocation['116'] ?? 0) * 0.01 + (allocation['118'] ?? 0) * 0.02;
+  const search = (start: Allocation, totalPoints: number) =>
+    recommendAllocation(traits, start, { evaluate, userLevel: USER_LEVEL, totalPoints }).allocation;
+
+  it('하나가 찍혀 있으면 포인트가 남아도 같은 줄의 다른 특성에 넣지 않는다', () => {
+    expect(search({ '1': 6, '116': 5000 }, 9000)).toEqual({ '1': 6, '116': 5000 });
+  });
+
+  it('최대까지 찍을 포인트가 안 되면 넣지 않는다 (중간 레벨을 만들지 않는다)', () => {
+    expect(search({ '1': 6 }, 4000)).toEqual({ '1': 6 });
+  });
+
+  it('포인트가 되면 값이 큰 쪽 하나만 최대로 찍는다', () => {
+    expect(search({ '1': 6 }, 9000)).toEqual({ '1': 6, '118': 5000 });
+  });
+});
